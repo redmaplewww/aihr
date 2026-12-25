@@ -1,51 +1,53 @@
-# M2 设计文档：简历多源采集、防注入保真解析与双态脱敏
+# M2 设计文档：多通道简历采集、防注入解析、双态脱敏与初筛级联发起
 
 ## 0. 三档双向对齐追溯表
 
 | 主干能力项 | 本设计档 (`design.md`) | 功能与演示档 (`functional.md`) | 实现与任务单 (`implementation.md`) |
 |---|---|---|---|
-| 多格式与受控中文 ZIP 解包 + `SHA-256` 幂等去重 | `M2-DES-01` | `M2-FN-01` / `M2-DEMO-01` | `M2-IMPL-01` / `M2-TC-01` |
-| 字体乱码熵门禁与 `QUARANTINE_RETRY` 错误隔离 | `M2-DES-02` | `M2-FN-02` / `M2-DEMO-02` | `M2-IMPL-02` / `M2-TC-02` |
-| PDF/DOCX/HTML 隐藏白字与微字号 Prompt 注入扫描 | `M2-DES-03` | `M2-FN-03` / `M2-DEMO-03` | `M2-IMPL-03` / `M2-TC-03` |
-| `IdentityVault` / `BlindEvalView` 双态脱敏与回邮逐字核验 | `M2-DES-04` | `M2-FN-04` / `M2-DEMO-04` | `M2-IMPL-04` / `M2-TC-04` |
+| 岗位标尺前置握手、多格式/中文 ZIP 解包与 `SHA-256` 幂等去重 | `M2-DES-01` | `M2-FN-01` / `M2-DEMO-01` | `M2-IMPL-01` / `M2-TC-01` |
+| 字体乱码熵门禁与 `QUARANTINE_RETRY` 停驻保护（阻断错误交接） | `M2-DES-02` | `M2-FN-02` / `M2-DEMO-02` | `M2-IMPL-02` / `M2-TC-02` |
+| PDF/DOCX/HTML 隐藏白字与微字号 Prompt 注入取证传递 | `M2-DES-03` | `M2-FN-03` / `M2-DEMO-03` | `M2-IMPL-03` / `M2-TC-03` |
+| 双态分流脱敏、回邮逐字核验与向 `M0` 发布 `resume.parsed` 交接 | `M2-DES-04` | `M2-FN-04` / `M2-DEMO-04` | `M2-IMPL-04` / `M2-TC-04` |
 
 ---
 
-## 1. 模块定位与严格边界
+## 1. 模块定位与上下游交接耦合契约
 
-- **职责**：将外部投递或批量上传的原始文件安全转化为干净、去偏见且带防篡改审计标记的 `ParsedResumeEnvelope` 信封；预留标准 `ImapReadonlyAdapter` 接口供未来挂载企业邮箱。
-- **明确不做什么（Non-Goals）**：
-  - 不抽取技术主张、不计算简历分数、不决定淘汰或发函（纯客观解析与隐私剥离边界）。
+- **核心职责**：全系统的简历入口防线与身份盲审分流器。将公开投递或批量上传的原始文件转化为结构化、防篡改标记齐备的 `ParsedResumeEnvelope` 并启动初筛自动级联。
+- **强依赖上游交接输入（Upstream Preconditions）**：
+  - 依赖 `M0` `EnvelopeDepot` 与 **`M1` `BlueprintSnapshot`**：任何投递或导入请求进入 `M2` 时，**必须先调用 `depot.require_blueprint(job_slug)` 核验目标岗位已配置有效标尺**（若岗位不存在则抛 `HandoffPreconditionError` / HTTP `404` 拒绝接收孤儿简历），并将当时的 `blueprint.version` 写入 `ParsedResumeEnvelope.blueprint_version`。
+- **向下游输出的交接契约与耦合波及面**：
+  1. **将 `ParsedResumeEnvelope` 写入 `M0 EnvelopeDepot`**：
+     - **`BlindEvalView`（盲评脱敏视图）交接给 `M3` 与 `M4`**：抹除姓名/手机/邮箱/年龄性别，**强制保留精确到月的 `YYYY.MM - YYYY.MM` 时间跨度与代码仓 URL**（若误删将直接导致下游 `M3` 年代穿越与 Git/AST 探针失灵！）；
+     - **`tampering_signals[]`（隐藏层白字/微字越狱铁证）交接给 `M4`**：供 `M4` 调用 `M1` 硬门禁端口触发 `GATE_PROMPT_INJECTION` 硬淘汰；
+     - **`IdentityVault`（实名与 `email_verified` 核验结论）受控交接给 `M5` 与 `M8`**：仅供 `M5` 外发通知防退信校验与 `M8` 终审卷宗归档，严禁流入 `M3/M4` 盲审评估。
+  2. **按状态门控发布 `HandoffBus` 事件**：
+     - 当 `parse_status == "OK"` 时，立即发布 **`resume.parsed`** 事件，自动级联触发下游 `M3` 执行五探针静态取证；
+     - 当 `parse_status == "QUARANTINE_RETRY"`（文件损坏或高熵乱码）时，**仅存入交接仓隔离停驻，绝不发布向 `M3/M4` 流转的算分触发事件**，从根源阻断坏件塌缩为候选人低分。
+- **明确不做什么（Non-Goals）**：不在本模块提取工程伤疤或计算能力分，不直接对外发信。
 
 ---
 
 ## 2. 核心架构机制设计
 
-### M2-DES-01：多格式保真提取与受控 ZIP 防炸弹解包
-- 支持 `.pdf`（PyMuPDF `fitz`）、`.docx`（`python-docx`）、`.md`、`.txt`、`.html`，以及受控单层 `.zip` 批量包（硬安全边界：单包最多 `50` 个文件、解压总字节 `<= 50MB`、拦截 `..` 路径穿越与嵌套压缩包；兼容 `CP437 -> GBK` 中文简历文件名解码）。
-- 同一 `job_slug` 下按原始文件 `source_sha256` 幂等判重，避免重复建档消耗算力。
+### M2-DES-01：岗位标尺前置握手、多格式解析与受控 ZIP 防炸弹解包
+- 先调 `depot.require_blueprint(job_slug)` 完成岗位握手；支持 `.pdf`（PyMuPDF）、`.docx`、`.md`、`.txt`、`.html` 及单层 `.zip`（上限 `50` 文件 / `50MB`、防 `..` 穿越、兼容 `CP437 -> GBK` 中文名）；同 `job_slug + source_sha256` 幂等返回既有档案。
 
-### M2-DES-02：字体乱码熵门禁（根治“损坏 PDF 被判 10 分”反模式）
-- 废除“字符数 > 100 即视为正常”的脆弱判断：计算提取文本的有效中英文/数字覆盖率与 Unicode PUA 私有区（`\uE000-\uF8FF`）/替换符（`\uFFFD`）乱码占比。
-- 一旦文件损坏或乱码率越界，生成的 `ParsedResumeEnvelope` 必须置 `parse_status="QUARANTINE_RETRY"` 并填明 `quarantine_reason`，同批次其他正常文件不受影响，且严禁把乱码文本传给下游评分器。
+### M2-DES-02：字体乱码熵门禁与隔离停驻重传
+- 统计有效中英文字符覆盖率与 Unicode PUA 私有区（`\uE000-\uF8FF`）/替换符（`\uFFFD`）占比；损坏或乱码件独立置为 `QUARANTINE_RETRY`（混装 ZIP 中不牵连同包正常文件），支持重传同候选人新文件恢复后重新触发 `resume.parsed` 交接。
 
 ### M2-DES-03：绘制层/样式层隐藏白字 Prompt 注入扫描
-- 专门针对求职者在简历底部塞入 `1pt` 纯白字诱导大模型给满分的作弊手法：
-  - **PDF**：逐 span 扫描 `fontsize < 2.0`、RGB 接近白底 `(R>245, G>245, B>245)` 或坐标超出页面 `CropBox/MediaBox` 的绘制文字；
-  - **DOCX / HTML**：扫描 `font.hidden`、`< 2pt`、`display:none`、`opacity:0`、`visibility:hidden`、`font-size:0|1px` 节点文本。
-- 检出隐藏诱导文本或命中越狱特征时，记录结构化 `TamperingSignal(signal_type, location, excerpt)` 随信封移交下游硬门禁。
+- 扫描 PDF `fontsize < 2.0`、近白底色 `(R>245,G>245,B>245)`、页外坐标文字及 DOCX/HTML `hidden / display:none / opacity:0 / 1px` 节点，结合 `M0` `detect_prompt_injection_text` 输出带页码与原文片段的 `TamperingSignal`。
 
-### M2-DES-04：双态脱敏与回邮地址原文逐字回查
-- **解决“全涂白无法核验时间线”悖论**：
-  - `IdentityVault` 隔离保存姓名、邮箱、手机号；
-  - `BlindEvalView` 剥离姓名、手机、邮箱、身份证、年龄/出生年月、性别、婚育（防评审偏见），但**完整保留精确到月的工作/教育时间段（`YYYY.MM - YYYY.MM`）、企业体量描述与 GitHub/项目 URL**。
-- **零幻觉回邮铁律**：候选人回邮地址必须在【投递表单显式填写的 `contact_email`】或【简历可见正文】中**逐字出现**并通过语法/域名校验，否则 `email_verified=False`，从源头封死后续退信风险。
+### M2-DES-04：双态分流脱敏、回邮逐字核验与交接发布
+- 回邮必须在【表单 `contact_email`】或【简历可见正文】逐字出现且语法域名合法方置 `email_verified=True`；封存信封入 `M0 EnvelopeDepot` 并对 `OK` 档案发射 `resume.parsed`。
 
 ```mermaid
 flowchart LR
-    Raw["上传单文件 / 中文名 ZIP"] --> Unpack["受控解包 + SHA-256 幂等核查"]
-    Unpack --> Parse["多格式解析 + 隐藏白字/微字号扫描"]
-    Parse -->|"字体乱码 / 文件损坏"| Quar["ParsedResumeEnvelope\n(parse_status=QUARANTINE_RETRY)"]
-    Parse -->|"文本层健康"| Redact["双态脱敏 (实名仓 + 盲评视图)\n+ 回邮原文逐字回查"]
-    Redact --> Env["ParsedResumeEnvelope (parse_status=OK)"]
+    BP["上游 M1 BlueprintSnapshot\n(经 M0 depot.require_blueprint 握手)"] --> Unpack["M2 解包 + SHA-256 幂等"]
+    Raw["公开投递 / 中文名 ZIP"] --> Unpack
+    Unpack --> Scan["多格式解析 + 乱码熵检测\n+ 1pt 白字越狱扫描"]
+    Scan -->|"乱码 / 损坏"| Quar["写入 M0 EnvelopeDepot\nparse_status=QUARANTINE_RETRY\n(停驻隔离 · 不触发下游算分)"]
+    Scan -->|"文本健康"| Dual["双态脱敏 + 回邮原文逐字核验\n写入 M0 EnvelopeDepot (OK)"]
+    Dual -->|"emit(resume.parsed)"| Down["下游自动交接:\nBlindEvalView -> M3/M4\nIdentityVault -> M5/M8"]
 ```

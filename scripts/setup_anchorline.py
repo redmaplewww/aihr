@@ -76,7 +76,7 @@ def main() -> int:
     print("  - Offline Workbench : .anchorline/WORKBENCH.html")
     print("  - Live Web Hub      : python tools/anchorline/scripts/anchorline_cli.py --root . hub --port 18920 --open")
     print("  - Desktop Corner HUD: python tools/anchorline/scripts/anchorline_cli.py --root . hud")
-    print("  - Claim Module Focus: python tools/anchorline/scripts/anchorline_cli.py --root . focus --nodes PRD-000,FN-000,CD-000 --summary \"...\"")
+    print("  - Claim Module Focus: python tools/anchorline/scripts/anchorline_cli.py --root . focus --nodes PRD-001,FN-000,CD-000 --summary \"...\"")
 
     if opts.open_hub:
         return _run_cli(["hub", "--port", "18920", "--open"])

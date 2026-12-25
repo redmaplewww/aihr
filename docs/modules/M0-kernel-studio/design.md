@@ -1,48 +1,61 @@
-# M0 设计文档：微内核、跨模块信封底座与工作流演示外壳
+# M0 设计文档：微内核、跨模块信封交接仓、阶段事件总线与拓扑沙盘外壳
 
 ## 0. 三档双向对齐追溯表
 
 | 主干能力项 | 本设计档 (`design.md`) | 功能与演示档 (`functional.md`) | 实现与任务单 (`implementation.md`) |
 |---|---|---|---|
-| 八大不可变跨模块信封契约 | `M0-DES-01` | `M0-FN-01` / `M0-DEMO-01` | `M0-IMPL-01` / `M0-TC-01` |
-| 分模块独立表迁移与 SQLite WAL 核心 | `M0-DES-02` | `M0-FN-02` | `M0-IMPL-02` / `M0-TC-02` |
-| 无状态公共安全原语（HMAC / 防注入 / LLM 网关） | `M0-DES-03` | `M0-FN-03` / `M0-DEMO-02` | `M0-IMPL-03` / `M0-TC-03` |
-| 动态模块注册中心与工作流演示沙盘外壳 | `M0-DES-04` | `M0-FN-04` / `M0-DEMO-03` | `M0-IMPL-04` / `M0-TC-04` |
+| 八大不可变跨模块交接信封契约 | `M0-DES-01` | `M0-FN-01` / `M0-DEMO-01` | `M0-IMPL-01` / `M0-TC-01` |
+| 分模块前缀表迁移与 SQLite WAL 核心 | `M0-DES-02` | `M0-FN-02` | `M0-IMPL-02` / `M0-TC-02` |
+| 无状态公共安全原语（HMAC 用途隔离 / 防注入 / LLM 网关） | `M0-DES-03` | `M0-FN-03` / `M0-DEMO-02` | `M0-IMPL-03` / `M0-TC-03` |
+| 跨模块信封交接仓 `EnvelopeDepot` 与双模事件总线 `HandoffBus` | `M0-DES-04` | `M0-FN-04` / `M0-DEMO-03` | `M0-IMPL-04` / `M0-TC-04` |
+| 动态模块注册中心与四段式交接拓扑演示外壳 | `M0-DES-05` | `M0-FN-05` / `M0-DEMO-04` | `M0-IMPL-05` / `M0-TC-05` |
 
 ---
 
-## 1. 模块定位与严格边界
+## 1. 模块定位与全系统交接枢纽职责
 
-- **职责**：提供零业务逻辑的微内核运行底座与浏览器端「九模块工作流全景拓扑与单模块步进演示外壳」，解决早期版本“所有业务耦合在 `schemas.py` / `db.py` / `pipeline.py` 且前端看不到工作流程”的结构痛点。
+- **核心职责**：作为 `M1..M8` 八大业务模块**唯一合法的契约与交接中枢**，既把各模块的内部计算逻辑与私有表物理隔离开（防全局大泥球），又通过统一的 **`EnvelopeDepot`（信封交接仓）** 与 **`HandoffBus`（阶段交接事件总线）** 把模块之间的上下游数据读取、前置状态握手与级联触发牢牢接通（防无交接断头孤岛）。
 - **明确不做什么（Non-Goals）**：
-  - 不实现任何具体岗位配置、简历解析、打分公式、笔试题包或面试话术；
-  - 不定义业务私有表（仅提供 `ModuleMigrationRunner` 供 `M1..M8` 各自注册以 `m{i}_` 为前缀的专属表）。
+  - 不在内核硬编码任何具体岗位评分权重、笔试题面或面试话术；
+  - 不替业务模块维护内部中间态工作表（业务私有表归属各模块 `m1_*..m8_*`，内核仅维护跨模块正式交接仓 `m0_envelopes`、交接轨迹表 `m0_handoff_events` 与迁移账本 `m0_schema_migrations`）。
 
 ---
 
-## 2. 核心架构机制设计
+## 2. 上下游耦合关系与波及冲击面
 
-### M0-DES-01：八大不可变跨模块信封契约（Immutable Envelopes）
-- 所有跨模块传递的数据结构统一定义为 `frozen=True` 的 Pydantic v2 信封（详见 `00-BASELINE-CHARTER.md` 第二节：`BlueprintSnapshot`、`ParsedResumeEnvelope`、`ForensicLedgerEnvelope`、`ScoringRouteEnvelope`、`InvitationTokenEnvelope`、`ExamAssessmentEnvelope`、`InterviewAssessmentEnvelope`、`ExecutiveDossierEnvelope`）。
-- **设计不变量**：消费方模块拿到的信封实例不可原地篡改（防隐式副作用污染）；每个信封携带 `schema_version: str = "1.0"` 与 `produced_at: str`。
+- **上游输入**：接收 `M1..M8` 注册的模块描述符（`AIHRModuleDescriptor`）、`M1` 注册的 `HardGateEvaluatorPort`、以及各模块产出的 8 类不可变信封与 7 类交接事件。
+- **下游消费者（全量耦合中心）**：`M1..M8` 全部单向依赖 `M0`（`CD-001..008 -> CD-000`）。**任何对 `M0` 信封字段签名或 `EnvelopeDepot` 前置握手语义的修改都会直接波及对应上下游模块，属于最高等级受保护契约**。
+
+---
+
+## 3. 核心架构机制设计
+
+### M0-DES-01：八大不可变跨模块交接信封（Immutable Envelopes）
+- 统一在 `backend/aihr/kernel/envelopes.py` 定义 `ConfigDict(frozen=True)` 的八大信封模型（详见 `00-BASELINE-CHARTER.md` 第二节），携带 `schema_version="1.0"` 与 `produced_at`。消费方模块拿到信封后不可原地篡改，彻底消除跨模块隐式副作用。
 
 ### M0-DES-02：分模块独立表迁移与 SQLite WAL 连接内核
-- 连接层统一强制执行 `PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=15000;`。
-- 内核维护一张轻量迁移账本表 `m0_schema_migrations(module_id, version, applied_at)`；每个已挂载业务模块仅允许注册以自身前缀（如 `m2_`）命名的表，从架构上杜绝单文件 700 行全局 `db.py`。
+- 连接层强制开启 `PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=15000;`。
+- `apply_module_migrations(module_id, migrations)` 强制校验 DDL 表名前缀必须匹配 `{module_id.lower()}_`（如 `M3` 只能建 `m3_*` 表，越权建其他前缀表直接抛 `ValueError`）。
 
 ### M0-DES-03：无状态公共安全与网关原语收口
-- 将此前引起跨模块反向依赖（如面试模块反向导入笔试模块）的三个纯技术无状态工具下沉至内核：
-  1. `security.py`：`HMAC-SHA256` 令牌签发与用途隔离验签（强制绑定 `purpose="EXAM" | "INTERVIEW"`，防跨阶段令牌混用）+ 通用提示词越狱模式纯函数检测 `detect_prompt_injection_text()`；
-  2. `llm_gateway.py`：基于 `httpx` 状态码精确分类（`429/500/502/503/504/Timeout -> LLMTransientError`，`400/401/422 -> LLMContractError`，严禁 `'503' in str(err)` 子串误判）的 OpenAI 兼容客户端协议。
+- `security.py`：`sign_purpose_token` / `verify_purpose_token`（强制绑定 `purpose="EXAM" | "INTERVIEW"` 防跨阶段令牌混用）+ `detect_prompt_injection_text()` 越狱指令纯函数检测。
+- `llm_gateway.py`：严格按 HTTP `status_code` 区分 `LLMTransientError`（429/5xx/Timeout -> 交接停驻 `QUARANTINE_RETRY`）与 `LLMContractError`（400/401/422），严禁 `'503' in str(exc)` 子串误判。
 
-### M0-DES-04：动态模块插件装配与工作流演示沙盘协议
-- 定义 `AIHRModuleDescriptor` 协议：`module_id` (`"M1".."M8"`)、`title`、`upstream_envelopes`、`produced_envelope`、`router` (`APIRouter`)、`migrations`、`list_demo_scenarios()`、`run_demo_scenario(scenario_id)`。
-- **渐进点亮不变量**：当仅开发完 `M0`（或 `M0..M2`）时，未开发模块在拓扑图上诚实显示 `PENDING`（未挂载），已挂载模块自动点亮 `ACTIVE` 并可直接点击运行其 `demo_scenarios`，绝不因下游模块尚未开发而导致系统无法启动。
+### M0-DES-04：跨模块信封交接仓 `EnvelopeDepot` 与双模阶段交接总线 `HandoffBus`
+- **`EnvelopeDepot`（`m0_envelopes`）**：
+  - 统一提供 `publish_*` 封存接口与 `require_blueprint`、`require_parsed_resume(require_ok=True)`、`get_forensic_ledger`、`require_scoring_route`、`require_active_invitation(signed_token, expected_type)`、`get_exam_assessment`、`get_interview_assessment` 强类型前置读取接口，以及 `register_hard_gate_evaluator` / `evaluate_hard_gates` 只读端口桥接。
+  - **前置握手硬守卫**：当下游请求的信封尚未产出，或前置状态未达准入条件（如简历处于 `QUARANTINE_RETRY`、邀请函仍处于 `PENDING_APPROVAL` 未批复），统一抛出 `HandoffPreconditionError(missing_stage, expected_status, detail)`，全局映射为 **HTTP `409 Conflict`**。
+- **`HandoffBus`（`m0_handoff_events`）**：
+  - 支持 **`cascade=True`（正式自动级联）**：按 `M2(resume.parsed) -> M3(forensics.completed) -> M4(scoring.routed) -> M5(invitation.updated)` 与 `M6(exam.graded) -> M5(面试函回流) / M8`、`M7(interview.completed) -> M8` 自动调用已挂载下游订阅处理器；遇人工闸门或异常隔离自动停驻；若下游模块尚未开发挂载，记录 `status="AWAITING_DOWNSTREAM_MODULE"` 优雅停靠。
+  - 支持 **`cascade=False`（单模块沙盘隔离喂入）**：允许任意单模块在独立临时 `EnvelopeDepot` 中预置上游种子信封运行回放，既能测本模块逻辑，又能验上下游交接契约。
+
+### M0-DES-05：动态模块插件装配与四段式交接演示外壳
+- `ModuleRegistry` 汇总各模块的 `upstream_envelopes`、`produced_envelope`、`subscribed_events`、`emitted_events` 与挂载状态，生成完整有向交接拓扑图，驱动前端 `/studio` 统一四段式沙盘组件。
 
 ```mermaid
 flowchart LR
-    Boot["run_server.py 启动"] --> Reg["M0 ModuleRegistry 扫描已实现模块"]
-    Reg --> Mig["按模块前缀独立执行 SQLite WAL 迁移"]
-    Reg --> API["挂载 /api/m0/* 与各模块 /api/m{i}/*"]
-    API --> UI["前端全景拓扑画布 /studio\n点亮已就绪模块 + 单步回放 Demo 信封流"]
+    Up["上游模块 Mx"] -->|"1. depot.publish(Envelope)\n2. bus.emit(event)"| Kernel["M0 微内核枢纽\nm0_envelopes + m0_handoff_events"]
+    Kernel -->|"下游已挂载 & 守卫通过"| Down["自动级联触发下游模块 My\ndepot.require_*(前置握手)"]
+    Kernel -->|"遇灰区 / APPROVAL_GATE / 乱码"| Halt["HALTED_AT_GATE\n停驻等待人工拍板或重传"]
+    Kernel -->|"下游模块尚未下发开发"| Park["AWAITING_DOWNSTREAM_MODULE\n持久化交接记录零报错"]
 ```

@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 5a28f107f77b5e0a80f091e6cdab0b01cfc52069809b4b02540abbc05350c438 -->
-<!-- anchorline-doc-sha256: d0504d18948eab3b4eae33598bdbe5aace45474cb849a2fd390a150f1094a2d8 -->
+<!-- anchorline-source-sha256: 816300f9d741e238836f4f65549618bbe85b52b7810c90598911a12f3fd93111 -->
+<!-- anchorline-doc-sha256: 5c10067683bf34694dfa21e55f3998643241427e9c4bd04903eda9d69442ef41 -->
 # AIHR 模块化智能招聘攻防系统 · 架构图与最高基线文档总索引
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v1.0) ｜ **Revision**：`r14` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v1.0) ｜ **Revision**：`r5` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 核心架构视图（先看图，再按需读文档）

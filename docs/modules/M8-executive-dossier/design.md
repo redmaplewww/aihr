@@ -1,42 +1,48 @@
-# M8 设计文档：法庭级三维验真终审卷宗与全局漏斗决策看板
+# M8 设计文档：全链路信封汇聚、法庭级三维验真终审卷宗与全局漏斗驾驶舱
 
 ## 0. 三档双向对齐追溯表
 
 | 主干能力项 | 本设计档 (`design.md`) | 功能与演示档 (`functional.md`) | 实现与任务单 (`implementation.md`) |
 |---|---|---|---|
-| 跨阶段只读信封汇聚与五档定性/三维水分挤压裁决算法 | `M8-DES-01` | `M8-FN-01` / `M8-DEMO-01` | `M8-IMPL-01` / `M8-TC-01` |
-| 核心主张 vs 实测供词对质矩阵、三大决定性切片与终面弹药 | `M8-DES-02` | `M8-FN-02` / `M8-DEMO-02` | `M8-IMPL-02` / `M8-TC-02` |
-| 全局招聘转化漏斗与终审榜单聚合（优雅兼容部分阶段档案） | `M8-DES-03` | `M8-FN-03` / `M8-DEMO-03` | `M8-IMPL-03` / `M8-TC-03` |
+| 全链路 `M1..M7` 只读信封自动汇聚、水分挤压量化与五档终审定性 | `M8-DES-01` | `M8-FN-01` / `M8-DEMO-01` | `M8-IMPL-01` / `M8-TC-01` |
+| 跨三关【简历 × 笔试/代码 × 面试】主张对质矩阵、三大切片与终面弹药 | `M8-DES-02` | `M8-FN-02` / `M8-DEMO-02` | `M8-IMPL-02` / `M8-TC-02` |
+| 全局 `M2..M8` 闭合招聘转化漏斗与阶段性档案优雅兼容聚合 | `M8-DES-03` | `M8-FN-03` / `M8-DEMO-03` | `M8-IMPL-03` / `M8-TC-03` |
 
 ---
 
-## 1. 模块定位与严格边界
+## 1. 模块定位与全链路七路交接收口契约
 
-- **职责**：全链路的最终汇报收口层。纯只读汇聚 `M1..M7` 各模块已落盘的标准信封快照，合成一页即可拍板的《候选人三维验真终审卷宗》（`ExecutiveDossierEnvelope`）与全局转化漏斗看板。
-- **明确不做什么（Non-Goals）**：
-  - 不反向修改 `M2..M7` 任何上游信封或状态；
-  - 若候选人中途止步于初筛或笔试，按实际已产出的信封诚实生成阶段性卷宗快照，绝不捏造未发生阶段的分数。
+- **核心职责**：全系统所有上游模块交接产物的**终审汇报合龙层**。自动订阅考核完赛事件，从 `M0 EnvelopeDepot` 纯只读拉齐 `M1..M7` 七路不可变信封，把跨三关挤压水分的全过程浓缩为一屏可拍板的《候选人三维验真终审卷宗》（`ExecutiveDossierEnvelope`）与全局闭合转化漏斗。
+- **强依赖全链路上游交接输入与双事件订阅（7-Way Upstream Coupling）**：
+  - **订阅 `M0 HandoffBus` 的 `exam.graded` 与 `interview.completed` 事件**（笔试完赛即自动生成/刷新阶段性卷宗，面试完赛即自动合成终审完整卷宗）：
+    1. **`M1` `BlueprintSnapshot`**：获取岗位标题、各维度权重基准与终审及格标尺；
+    2. **`M2` `ParsedResumeEnvelope`**：受控解封 `IdentityVault` 候选人姓名/回邮用于终审展示，并统计入库与 `QUARANTINE_RETRY` 乱码隔离人数；
+    3. **`M3` `ForensicLedgerEnvelope`**：提取【简历原文主张】及【Git 提交熵 / AST 假代码行号实证】；
+    4. **`M4` `ScoringRouteEnvelope`**：提取初筛表观能力分 `claimed_capability_score` 及初筛五态分流分布；
+    5. **`M5` `InvitationTokenEnvelope`**：聚合待批复、已发送与无效邮箱阻断触达状态；
+    6. **`M6` `ExamAssessmentEnvelope`**：提取笔试四级沙箱得分、`locked_commitments[]` 参数承诺与 `90s` 本人 Diff 盲测答辩记录；
+    7. **`M7` `InterviewAssessmentEnvelope`**：提取经五级剥洋葱、诱饵测试与跨材料对质后的 `verified_capability_score`、`verified_authenticity_confidence` 及关键交锋原话切片。
+- **向下游交付契约**：将 `ExecutiveDossierEnvelope` 写入 `M0 EnvelopeDepot`（发布 `dossier.synthesized`）供老板/用人主管终审拍板，保持对 `M1..M7` 100% 纯只读零反向写副作用。
 
 ---
 
 ## 2. 核心架构机制设计
 
-### M8-DES-01：三维验真坐标、水分挤压量与五档终审定性
-- **水分挤压量化**：对比 `M4` 初筛表观能力分 `claimed_capability_score` 与经 `M6` 笔试沙箱 + `M7` 对抗面试挤压后的真实硬实力 `verified_capability_score`，计算 `water_squeezed_delta = claimed - verified`。
-- **AI 协同画像三分类**：`GENUINE_AI_DRIVER`（能驾驭 AI 且吃透每行改动与底层边界） / `PACKAGED_TEMPLATE_JUNIOR`（教程套皮或背题包装型初级） / `HIGH_RISK_FAB_OR_COPILOT`（核心造假、笔试代写穿帮或高频提词器傀儡）。
-- **五档终审定性**：`STRONG_RECOMMEND`、`RECOMMEND_DOWNGRADED`（挤干水分后可按真实定级面谈）、`GRAY_HUMAN_REVIEW`、`REJECT_FABRICATION`、`REJECT_CAPABILITY`。
+### M8-DES-01：水分挤压量化、AI 协同画像与五档终审定性
+- 计算 **`water_squeezed_delta = round(claimed_capability_score - verified_capability_score, 1)`**（精准量化笔试与面试挤掉了多少简历包装水分！）。
+- 划分三类 AI 协同画像（`GENUINE_AI_DRIVER` / `PACKAGED_TEMPLATE_JUNIOR` / `HIGH_RISK_FAB_OR_COPILOT`）与五档定性（`STRONG_RECOMMEND`、`RECOMMEND_DOWNGRADED`、`GRAY_HUMAN_REVIEW`、`REJECT_FABRICATION`、`REJECT_CAPABILITY`）。
 
-### M8-DES-02：法庭级证据链三件套
-1. `claim_reality_matrix`：逐行对齐【简历原话】×【Git/笔试实测证据】×【面试追问供词】×【坐实/挤水/穿帮裁决】，每行保留来源信封引用便于一键溯源。
-2. `decisive_moments`：按判别力优先级自动摘取最多 3 段关键交锋切片（如“20 秒答出代码行级追问”“当场驳斥 KV-Cache 诱饵”或“顺杆认领伪概念诱饵”）。
-3. `final_round_ammo`：基于剩余未见底边界或锁定的供词，自动生成 2～3 条供老板真人终面 15 分钟直击要害的追问建议。
+### M8-DES-02：法庭级三维供词对质三件套
+- `claim_reality_matrix[]`：逐行并排对齐 `M3` 简历原话 × `M3/M6` 代码与笔试实测 × `M7` 面试供词 × 最终核证结论（每格绑定源信封锚点可溯源）；
+- `decisive_moments[]`：按判别权重自动提炼 Top-3 决定性交锋切片；
+- `final_round_ammo[]`：针对剩余边界生成 2～3 条供老板真人终面直击要害的具体追问问题。
 
-### M8-DES-03：全局漏斗与榜单只读聚合
-- 汇总各模块信封计数，生成从投递入库、解析隔离、静态验真过线、发函批复、笔试通过、面试完成到终审推荐的真实动态漏斗与排行视图。
+### M8-DES-03：全局 `M2..M8` 闭合转化漏斗与半程档案优雅降级
+- 直接扫描 `M0 EnvelopeDepot` 中各阶段信封真实状态生成全链路闭合计数漏斗；对中途止步于初筛或笔试的候选人诚实生成阶段性快照并标注未考环节，绝不崩溃或捏造分数。
 
 ```mermaid
 flowchart TD
-    E2["M2 解析信封"] & E3["M3 取证信封"] & E4["M4 双轴信封"] & E6["M6 笔试信封"] & E7["M7 面试信封"] --> Agg["M8 只读信封汇聚器"]
-    Agg --> Dossier["ExecutiveDossierEnvelope\n(三维坐标 + 水分挤压 + 对质表 + 三大切片 + 终面弹药)"]
-    Agg --> Funnel["全局招聘漏斗与终审排行榜"]
+    Bus["M0 HandoffBus 事件触发:\nexam.graded / interview.completed"] --> Agg["M8 DossierSynthesizer\n从 M0 EnvelopeDepot 纯只读拉齐 M1..M7 全套信封"]
+    Agg --> Dossier["ExecutiveDossierEnvelope\n(五档定性 + 水分挤压差值 + 三维对质表 + 三大切片 + 终面弹药)"]
+    Agg --> Funnel["全局 M2->M8 闭合转化漏斗与核验真分排行榜"]
 ```
