@@ -1,5 +1,5 @@
-%% anchorline-source-sha256: 7c14eba874c463e82d0460e86e5721ee2b90fd8d0e6479dbc8347a45057e556f
-%% anchorline-mmd-sha256: 39ce4726920c03f4f14346f573af804fb441ff5d5c5cf7b98fe2191edce0ad09
+%% anchorline-source-sha256: 1f428067ce1830bfbed0c149eb27ec2e408ab78b266dfdc49cc77607a2884394
+%% anchorline-mmd-sha256: 36278263e0839ece594eb3b79fa760ec83d923793ac877a387d740128e4fa1e8
 flowchart TB
   subgraph L1_PRD["L1 产品使用逻辑 · PRD-*"]
     PRD_001["PRD-001 · 全流程进度总控台与单模块分步演示"]
@@ -151,5 +151,6 @@ flowchart TB
   classDef st_drift fill:#FEE2E2,stroke:#B91C1C,color:#18181B
   classDef st_planned fill:#F4F4F5,stroke:#52525B,color:#18181B
   classDef st_delta fill:#FFEDD5,stroke:#C2410C,color:#18181B,stroke-width:2px
-  class CD_000,FN_000,PRD_001,PRM_001,PRM_002,PRM_003,PRM_004,WF_001,WF_002,WF_003,WF_004 st_active
+  class CD_000,FN_000,PRD_001 st_verified
   class BND_001,BND_002,BND_003,BND_004,BND_005,CD_001,CD_002,CD_003,CD_004,CD_005,CD_006,CD_007,CD_008,CD_009,CD_010,FN_001,FN_002,FN_003,FN_004,FN_005,FN_006,FN_007,FN_008,FN_009,FN_010,PRD_002,PRD_003,PRD_004,PRD_005,PRD_006,PRD_007 st_planned
+  class PRM_001,PRM_002,PRM_003,PRM_004,WF_001,WF_002,WF_003,WF_004 st_active

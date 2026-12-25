@@ -5,7 +5,7 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 6,
+    "revision": 16,
     "baseline_version": "v2.0",
     "sandbox_whitelist": [
       "scratch/**",
@@ -25,7 +25,7 @@
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-25T18:16:49+00:00"
+    "updated_at": "2026-12-25T18:48:36+00:00"
   },
   "boundaries": [
     {
@@ -362,7 +362,7 @@
       ],
       "short_label": "总控台与流程演示",
       "short_title": "流程总控台与单模块演示",
-      "status": "active",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m0_kernel_studio.py"
       ],
@@ -797,7 +797,7 @@
       "state_transitions": [
         "PUBLISHED -> DISPATCHED -> CASCADED | HALTED | AWAITING_DOWNSTREAM_MODULE"
       ],
-      "status": "active",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m0_kernel_studio.py"
       ],
@@ -1458,7 +1458,7 @@
       "plain_summary": "M0 系统底座：统一保管 10 类交接档案、9 类事件总线与 3 个只读端口，提供总控台。",
       "short_label": "M0 底座与总控台",
       "short_title": "M0 系统底座与流程总控台",
-      "status": "active",
+      "status": "verified",
       "test_paths": [
         "tests/conftest.py",
         "tests/modules/test_m0_kernel_studio.py"
@@ -2388,27 +2388,142 @@
       "FN-000",
       "CD-000"
     ],
-    "active_summary": "完成 AIHR v2.0 十一模块基线与 33 份三档对齐文档（含 M3 全量 LLM 审查与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 自进化引擎、M4 六维防失衡评分、M6 18 分钟轻量实战笔试完整试卷方案与 M7 七层追问+三位一体前端防作弊护栏）。",
+    "active_summary": "收口 M0：将 TRACEABILITY-INDEX.md 重命名为 01-TRACEABILITY-INDEX.md 以对齐 CD-000.owned_paths (docs/0*.md) 并同步 AGENTS.md 引用",
     "editing_scope_paths": [
       "AGENTS.md",
-      "README.md",
-      "docs/**"
+      "docs/01-TRACEABILITY-INDEX.md",
+      "docs/TRACEABILITY-INDEX.md",
+      "pyproject.toml",
+      "run_server.py",
+      "backend/aihr/__init__.py",
+      "backend/aihr/config.py",
+      "backend/aihr/app.py",
+      "backend/aihr/kernel/**",
+      "backend/aihr/modules/__init__.py",
+      "backend/aihr/modules/m0_studio/**",
+      "frontend/package.json",
+      "frontend/tsconfig.json",
+      "frontend/vite.config.mjs",
+      "frontend/index.html",
+      "frontend/src/main.tsx",
+      "frontend/src/App.tsx",
+      "frontend/src/kernel/**",
+      "tests/conftest.py",
+      "tests/modules/test_m0_kernel_studio.py"
     ],
-    "intent_statement": "按 2026-12-26 评审要求升级至十一模块 v2.0 基线并落盘 BND-005 硬红线，未编写任何业务代码。",
+    "intent_statement": "修复 PATH-03 孤儿文件告警，完成 Batch 1 M0 验收封版",
     "next_direction": {
       "immediate_next": [
-        "等待用户下一轮审阅敲定 v2.0 文档与 M6 试卷方案",
-        "用户批准后按依赖顺序启动 M0 编码开发"
+        "重命名 docs/TRACEABILITY-INDEX.md -> docs/01-TRACEABILITY-INDEX.md 并更新 AGENTS.md",
+        "执行 baseline_audit_change 与 anchorline check --strict 确认 8/8 PASS",
+        "复跑 pytest 并创建 module-m0-verified 提交与回退标签"
       ],
       "recommended_node_ids": [],
-      "upcoming_milestone_id": "MS-01",
+      "upcoming_milestone_id": "MS-00",
       "blockers": []
     },
     "owner": "agent",
-    "updated_at": "2026-12-25T18:15:37+00:00"
+    "updated_at": "2026-12-25T18:44:30+00:00"
   },
   "pending_amendments": [],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "EVD-001",
+      "track": "code",
+      "target_ids": [
+        "CD-000"
+      ],
+      "command_or_method": "tsc --noEmit && vite build && compileall && pytest tests/modules/test_m0_kernel_studio.py -v --tb=short",
+      "result_summary": "前端 TypeScript 零错误、vite build 362ms 产包、Python compileall 零错误、M0 全套 6 项单测 0.70s 全绿（含 10 类 frozen 信封、WAL 分表隔离、HMAC 防串用、HTTP 409/403、3 大只读端口、优雅停靠与 TRACE 锚点全量扫描）。",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-25T18:40:01+00:00",
+      "code_tree_sha256": "1bad508de5d31ec8",
+      "code_sha_by_target": {
+        "CD-000": "1bad508de5d31ec8"
+      }
+    },
+    {
+      "id": "EVD-002",
+      "track": "function",
+      "target_ids": [
+        "FN-000"
+      ],
+      "command_or_method": "POST /api/m0/demo/M0-DEMO-01..04 + POST /api/m0/test-precondition-409 + GET /api/m0/topology + GET /api/m0/health",
+      "result_summary": "四组内置演示剧本（M0-DEMO-01..04）真实执行通过：前置隔离/未批复握手返回 HTTP 409、三大只读端口联调成功、未挂载下游记 AWAITING_DOWNSTREAM_MODULE、拓扑返回 11 模块与 17 条交接边。",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-25T18:40:38+00:00",
+      "code_tree_sha256": "1bad508de5d31ec8",
+      "code_sha_by_target": {
+        "FN-000": "1bad508de5d31ec8"
+      }
+    },
+    {
+      "id": "EVD-003",
+      "track": "product",
+      "target_ids": [
+        "PRD-001"
+      ],
+      "command_or_method": "browser subagent QA on http://127.0.0.1:8765/studio",
+      "result_summary": "浏览器实测 6/6 全过，零 console 报错、零失败请求：纯中文 11 模块衔接图、点击交接边原生弹窗、四格面板回放 M0-DEMO-01..04、待开发模块诚实提示、系统运行状态弹窗显示 WAL 与 m0_* 表及 3 个只读端口。",
+      "artifact_path": "C:/Users/zzg/.gemini/antigravity/brain/01284a31-fc91-4013-833f-563b561fa93b/browser_evidence/f72a4c00-4c18-4fdd-897b-d14095b985fc/final_step_15.png",
+      "passed": true,
+      "recorded_at": "2026-12-25T18:40:54+00:00",
+      "code_tree_sha256": "e9ab306352da9982",
+      "code_sha_by_target": {
+        "PRD-001": "e9ab306352da9982"
+      }
+    },
+    {
+      "id": "EVD-004",
+      "track": "code",
+      "target_ids": [
+        "CD-000"
+      ],
+      "command_or_method": "tsc --noEmit && vite build && python -m compileall -q backend tests run_server.py && python -m pytest tests/modules/test_m0_kernel_studio.py -v --tb=short",
+      "result_summary": "M0 内核与总控台源码编译通过（tsc 0 错、vite build 362ms、compileall 0 错），docs/01-TRACEABILITY-INDEX.md 锚点对齐且 AGENTS.md 同步后 6/6 pytest 全绿（0.56s）。",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-25T18:48:14+00:00",
+      "code_tree_sha256": "3d70fee295195c1b",
+      "code_sha_by_target": {
+        "CD-000": "3d70fee295195c1b"
+      }
+    },
+    {
+      "id": "EVD-005",
+      "track": "function",
+      "target_ids": [
+        "FN-000"
+      ],
+      "command_or_method": "python -m pytest tests/modules/test_m0_kernel_studio.py -v --tb=short",
+      "result_summary": "M0-TC-01..05 全量通过（10 类不可变信封、HandoffBus 级联/停靠、三大只读端口、409 前置阻断、HMAC 隔离与 LLM 严格异常分类）及源码 # TRACE: 锚点核验 6/6 全绿。",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-25T18:48:29+00:00",
+      "code_tree_sha256": "3d70fee295195c1b",
+      "code_sha_by_target": {
+        "FN-000": "3d70fee295195c1b"
+      }
+    },
+    {
+      "id": "EVD-006",
+      "track": "product",
+      "target_ids": [
+        "PRD-001"
+      ],
+      "command_or_method": "浏览器子代理端到端交互验真 http://127.0.0.1:8765/studio（纯中文四格演示、11 模块拓扑、409 拦截弹窗、零控制台报错）",
+      "result_summary": "11 模块拓扑与三大只读端口连线清晰展示，四格分步沙盘演示通过，HTTP 409 前置阻断弹窗正常，6/6 项界面验真全部通过，零控制台与网络错误。",
+      "artifact_path": "C:/Users/zzg/.gemini/antigravity/brain/01284a31-fc91-4013-833f-563b561fa93b/browser_evidence/f72a4c00-4c18-4fdd-897b-d14095b985fc/final_step_15.png",
+      "passed": true,
+      "recorded_at": "2026-12-25T18:48:36+00:00",
+      "code_tree_sha256": "65fde0b8626fc75c",
+      "code_sha_by_target": {
+        "PRD-001": "65fde0b8626fc75c"
+      }
+    }
+  ],
   "amendments": [],
   "change_audits": [
     {
@@ -3038,6 +3153,1398 @@
       },
       "stale_verified_nodes": [],
       "honest_verified_pct": 100.0
+    },
+    {
+      "id": "CHG-002",
+      "created_at": "2026-12-25T18:41:59+00:00",
+      "diff_scope": "working",
+      "git_ref": "HEAD",
+      "summary": "完成 Batch 1 M0 系统底座与流程总控台全部代码、前端构建、6 项单测、TRACE 锚点校验与浏览器实测验收",
+      "changed_files": [
+        {
+          "path": "backend/aihr/__init__.py",
+          "status": "A",
+          "additions": 4,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-DES-01 / M0-IMPL-01 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"AIHR 后端根包。\"\"\"\n   3 | \n   4 | __version__ = \"0.2.0\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/app.py",
+          "status": "A",
+          "additions": 74,
+          "deletions": 0,
+          "symbols": [
+            "+create_app"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-04 / M0-FN-05 / M0-DES-04 / M0-DES-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"AIHR FastAPI 薄装配器：挂载内核异常处理、M0 路由与前端静态托管。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from pathlib import Path\n   7 | \n   8 | from fastapi import FastAPI, Request\n   9 | from fastapi.responses import FileResponse, JSONResponse\n  10 | from fastapi.staticfiles import StaticFiles\n  11 | \n  12 | from aihr.config import AIHRSettings\n  13 | from aihr.kernel.db_core import SQLiteKernel\n  14 | from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError\n  15 | from aihr.kernel.handoff import HandoffBus\n  16 | from aihr.kernel.registry import ModuleRegistry\n  17 | from aihr.kernel.security import TokenSecurityError\n  18 | from aihr.modules.m0_studio.router import build_m0_router\n  19 | \n  20 | \n  21 | def create_app(settings: AIHRSettings | None = None) -> FastAPI:\n  22 |     cfg = settings or AIHRSettings()\n  23 |     app = FastAPI(title=\"AIHR 招聘工作流总台\", version=\"0.2.0\")\n  24 | \n  25 |     kernel = SQLiteKernel(cfg.db_path)\n  26 |     depot = EnvelopeDepot(kernel, token_secret=cfg.token_secret)\n  27 |     handoff_bus = HandoffBus(kernel)\n  28 |     registry = ModuleRegistry()\n  29 | \n  30 |     app.state.settings = cfg\n  31 |     app.state.kernel = kernel\n  32 |     app.state.depot = depot\n  33 |     app.state.handoff_bus = handoff_bus\n  34 |     app.state.registry = registry\n  35 | \n  36 |     @app.exception_handler(HandoffPreconditionError)\n  37 |     async def _handoff_precondition_handler(_req: Request, exc: HandoffPreconditionError) -> JSONResponse:\n  38 |         # TRACE: M0-FN-04 -> 前置交接未就绪统一返回 HTTP 409 Conflict\n  39 |         return JSONResponse(status_code=409, content=exc.to_dict())\n  40 | ",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/config.py",
+          "status": "A",
+          "additions": 36,
+          "deletions": 0,
+          "symbols": [
+            "+AIHRSettings"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-02 / M0-FN-03 / M0-DES-02 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"运行时环境配置（零明文密钥入库，所有生产密钥均由环境变量注入）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import os\n   7 | import secrets\n   8 | from dataclasses import dataclass, field\n   9 | from pathlib import Path\n  10 | \n  11 | PROJECT_ROOT = Path(__file__).resolve().parents[2]\n  12 | _DEFAULT_DEV_SECRET = secrets.token_urlsafe(32)\n  13 | \n  14 | \n  15 | @dataclass(frozen=True)\n  16 | class AIHRSettings:\n  17 |     \"\"\"AIHR 应用运行配置。\"\"\"\n  18 | \n  19 |     db_path: Path = field(\n  20 |         default_factory=lambda: Path(os.environ.get(\"AIHR_DB_PATH\", str(PROJECT_ROOT / \"data\" / \"aihr.sqlite3\")))\n  21 |     )\n  22 |     token_secret: str = field(\n  23 |         default_factory=lambda: os.environ.get(\"AIHR_TOKEN_SECRET\", _DEFAULT_DEV_SECRET)\n  24 |     )\n  25 |     llm_api_key: str = field(default_factory=lambda: os.environ.get(\"AIHR_LLM_API_KEY\", \"\"))\n  26 |     llm_base_url: str = field(\n  27 |         default_factory=lambda: os.environ.get(\"AIHR_LLM_BASE_URL\", \"https://api.openai.com/v1\")\n  28 |     )\n  29 |     llm_model: str = field(default_factory=lambda: os.environ.get(\"AIHR_LLM_MODEL\", \"\"))\n  30 |     host: str = field(default_factory=lambda: os.environ.get(\"AIHR_HOST\", \"127.0.0.1\"))\n  31 |     port: int = field(default_factory=lambda: int(os.environ.get(\"AIHR_PORT\", \"8765\")))\n  32 |     frontend_dist: Path = field(default_factory=lambda: PROJECT_ROOT / \"frontend\" / \"dist\")\n  33 | \n  34 |     @property\n  35 |     def llm_configured(self) -> bool:\n  36 |         return bool(self.llm_api_key.strip() and self.llm_model.strip())",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/__init__.py",
+          "status": "A",
+          "additions": 2,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-FN-02 / M0-FN-03 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"M0 微内核公共导出入口。\"\"\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/db_core.py",
+          "status": "A",
+          "additions": 160,
+          "deletions": 0,
+          "symbols": [
+            "+SQLiteKernel",
+            "+_validate_ddl_prefix"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-02 / M0-DES-02 / M0-IMPL-02 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"SQLite WAL 连接内核与分模块表名前缀强校验迁移器。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import re\n   7 | import sqlite3\n   8 | from contextlib import contextmanager\n   9 | from pathlib import Path\n  10 | from typing import Any, Iterator\n  11 | \n  12 | from .envelopes import utc_now_iso\n  13 | \n  14 | _CREATE_TABLE_RE = re.compile(\n  15 |     r\"\\bCREATE\\s+(?:TEMP\\s+|TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?[`\\\"\\[]?([A-Za-z_][A-Za-z0-9_]*)[`\\\"\\]]?\",\n  16 |     re.IGNORECASE,\n  17 | )\n  18 | _CREATE_INDEX_ON_RE = re.compile(\n  19 |     r\"\\bCREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?[`\\\"\\[]?[A-Za-z_][A-Za-z0-9_]*[`\\\"\\]]?\\s+ON\\s+[`\\\"\\[]?([A-Za-z_][A-Za-z0-9_]*)[`\\\"\\]]?\",\n  20 |     re.IGNORECASE,\n  21 | )\n  22 | \n  23 | _M0_MIGRATIONS: list[tuple[int, str]] = [\n  24 |     (\n  25 |         1,\n  26 |         \"\"\"\n  27 |         CREATE TABLE IF NOT EXISTS m0_schema_migrations (\n  28 |             module_id TEXT NOT NULL,\n  29 |             version INTEGER NOT NULL,\n  30 |             applied_at TEXT NOT NULL,\n  31 |             PRIMARY KEY (module_id, version)\n  32 |         );\n  33 |         \"\"\",\n  34 |     ),\n  35 |     (\n  36 |         2,\n  37 |         \"\"\"\n  38 |         CREATE TABLE IF NOT EXISTS m0_envelopes (\n  39 |             envelope_type TEXT NOT NULL,\n  40 |             subject_id TEXT NOT NULL,",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/depot.py",
+          "status": "A",
+          "additions": 299,
+          "deletions": 0,
+          "symbols": [
+            "+EnvelopeDepot",
+            "+HandoffPreconditionError"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-04 / M0-DES-04 / M0-IMPL-04 / M0-DEMO-03 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"跨模块信封交接仓（EnvelopeDepot）与三大内核只读端口桥接器。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import json\n   7 | from typing import Any, Callable, Literal, TypeVar\n   8 | \n   9 | from pydantic import BaseModel\n  10 | \n  11 | from .db_core import SQLiteKernel\n  12 | from .envelopes import (\n  13 |     BlueprintSnapshot,\n  14 |     EvolutionRuleEnvelope,\n  15 |     ExamAssessmentEnvelope,\n  16 |     ExecutiveDossierEnvelope,\n  17 |     ForensicLedgerEnvelope,\n  18 |     HardGateCheckInput,\n  19 |     HardGateHit,\n  20 |     InterviewAssessmentEnvelope,\n  21 |     InvitationTokenEnvelope,\n  22 |     KnowledgeQueryResult,\n  23 |     ParsedResumeEnvelope,\n  24 |     ScoringRouteEnvelope,\n  25 | )\n  26 | from .security import TokenPurpose, verify_purpose_token\n  27 | \n  28 | TEnvelope = TypeVar(\"TEnvelope\", bound=BaseModel)\n  29 | \n  30 | HardGateEvaluatorPort = Callable[[BlueprintSnapshot, HardGateCheckInput], list[HardGateHit]]\n  31 | KnowledgeBasePort = Callable[..., KnowledgeQueryResult]\n  32 | EvolutionRulePort = Callable[[str | None, str | None], list[EvolutionRuleEnvelope]]\n  33 | \n  34 | \n  35 | class HandoffPreconditionError(Exception):\n  36 |     \"\"\"前置交接信封缺失或状态未达标阻断（全局映射 HTTP 409 Conflict）。\"\"\"\n  37 | \n  38 |     def __init__(self, missing_stage: str, expected_status: str, detail: str) -> None:\n  39 |         super().__init__(detail)\n  40 |         self.missing_stage = missing_stage",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/envelopes.py",
+          "status": "A",
+          "additions": 483,
+          "deletions": 0,
+          "symbols": [
+            "+AgentOpsCheckResult",
+            "+AiUsageProfile",
+            "+AntiCheatEvent",
+            "+BlindEvalViewData",
+            "+BlueprintSnapshot",
+            "+ConfidenceAdjustment",
+            "+DemoRunResult",
+            "+DimensionScore",
+            "+DockerBlindUxReport",
+            "+EvolutionRuleEnvelope",
+            "+ExamAssessmentEnvelope",
+            "+ExecutiveDossierEnvelope"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-DES-01 / M0-IMPL-01 / M0-DEMO-01 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"十大不可变跨模块交接信封、共享枚举与四格沙盘契约（对齐 docs/00-BASELINE-CHARTER.md 第二节）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from datetime import datetime, timezone\n   7 | from enum import Enum\n   8 | from typing import Any, Literal\n   9 | \n  10 | from pydantic import BaseModel, ConfigDict, Field\n  11 | \n  12 | \n  13 | def utc_now_iso() -> str:\n  14 |     return datetime.now(timezone.utc).isoformat()\n  15 | \n  16 | \n  17 | class _FrozenEnvelope(BaseModel):\n  18 |     \"\"\"所有跨模块交接信封基类：严格只读，下游严禁原地篡改上游原件。\"\"\"\n  19 | \n  20 |     model_config = ConfigDict(frozen=True)\n  21 |     schema_version: str = \"2.0\"\n  22 |     produced_at: str = Field(default_factory=utc_now_iso)\n  23 | \n  24 | \n  25 | # ---------- 共享枚举 ----------\n  26 | \n  27 | \n  28 | class RouteDecision(str, Enum):\n  29 |     QUARANTINE_RETRY = \"QUARANTINE_RETRY\"\n  30 |     HARD_REJECTED = \"HARD_REJECTED\"\n  31 |     ARCHIVED_LOW_FIT = \"ARCHIVED_LOW_FIT\"\n  32 |     PAUSED_GRAY_REVIEW = \"PAUSED_GRAY_REVIEW\"\n  33 |     EXAM_ELIGIBLE = \"EXAM_ELIGIBLE\"\n  34 | \n  35 | \n  36 | class RiskTier(str, Enum):\n  37 |     LOW = \"LOW\"\n  38 |     MEDIUM = \"MEDIUM\"\n  39 |     HIGH = \"HIGH\"\n  40 |     CRITICAL = \"CRITICAL\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/handoff.py",
+          "status": "A",
+          "additions": 198,
+          "deletions": 0,
+          "symbols": [
+            "+HandoffBus",
+            "+HandoffEvent"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-04 / M0-DES-04 / M0-IMPL-04 / M0-DEMO-03 / M0-DEMO-04 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"双模阶段交接事件总线（HandoffBus）：支持正式级联推进与未挂载下游优雅停靠。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import json\n   7 | import uuid\n   8 | from dataclasses import dataclass\n   9 | from typing import Callable\n  10 | \n  11 | from .db_core import SQLiteKernel\n  12 | from .envelopes import HandoffEventRecord, HandoffEventType, utc_now_iso\n  13 | \n  14 | \n  15 | @dataclass(frozen=True)\n  16 | class HandoffEvent:\n  17 |     event_id: str\n  18 |     event_type: HandoffEventType\n  19 |     producer_module: str\n  20 |     subject_id: str\n  21 |     payload_summary: str = \"\"\n  22 |     cascade: bool = True\n  23 | \n  24 | \n  25 | HandoffHandler = Callable[[HandoffEvent], None]\n  26 | \n  27 | DEFAULT_EVENT_TARGETS: dict[HandoffEventType, list[str]] = {\n  28 |     HandoffEventType.BLUEPRINT_PUBLISHED: [\"M2\", \"M3\", \"M4\", \"M5\", \"M6\", \"M7\"],\n  29 |     HandoffEventType.RESUME_PARSED: [\"M3\", \"M9\"],\n  30 |     HandoffEventType.KNOWLEDGE_INDEXED: [\"M3\", \"M10\"],\n  31 |     HandoffEventType.FORENSICS_COMPLETED: [\"M4\", \"M10\"],\n  32 |     HandoffEventType.SCORING_ROUTED: [\"M5\", \"M10\"],\n  33 |     HandoffEventType.INVITATION_UPDATED: [\"M6\", \"M7\", \"M10\"],\n  34 |     HandoffEventType.EXAM_GRADED: [\"M5\", \"M8\", \"M10\"],\n  35 |     HandoffEventType.INTERVIEW_COMPLETED: [\"M8\", \"M10\"],\n  36 |     HandoffEventType.DOSSIER_SYNTHESIZED: [\"M9\", \"M10\"],\n  37 |     HandoffEventType.EVOLUTION_RULE_PUBLISHED: [\"M3\", \"M9\"],\n  38 | }\n  39 | \n  40 | ",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/llm_gateway.py",
+          "status": "A",
+          "additions": 101,
+          "deletions": 0,
+          "symbols": [
+            "+LLMContractError",
+            "+LLMGatewayError",
+            "+LLMTransientError",
+            "+OpenAICompatibleGateway",
+            "+classify_httpx_error"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-03 / M0-DES-03 / M0-IMPL-03 / M0-DEMO-02 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"OpenAI 兼容大模型网关与严格按 HTTP status_code 分类的错误判定器。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import json\n   7 | from typing import Any\n   8 | \n   9 | import httpx\n  10 | \n  11 | \n  12 | class LLMGatewayError(Exception):\n  13 |     \"\"\"大模型网关异常基类。\"\"\"\n  14 | \n  15 | \n  16 | class LLMTransientError(LLMGatewayError):\n  17 |     \"\"\"瞬态限流/服务不可用/超时错误（必须停驻 QUARANTINE_RETRY，严禁塌缩低分或降级正则）。\"\"\"\n  18 | \n  19 |     def __init__(self, message: str, status_code: int | None = None) -> None:\n  20 |         super().__init__(message)\n  21 |         self.status_code = status_code\n  22 | \n  23 | \n  24 | class LLMContractError(LLMGatewayError):\n  25 |     \"\"\"确定性契约/鉴权/参数错误（400/401/403/404/422）。\"\"\"\n  26 | \n  27 |     def __init__(self, message: str, status_code: int | None = None) -> None:\n  28 |         super().__init__(message)\n  29 |         self.status_code = status_code\n  30 | \n  31 | \n  32 | def classify_httpx_error(exc: Exception) -> LLMTransientError | LLMContractError:\n  33 |     \"\"\"严格读取 HTTP status_code 或异常类型分类，严禁使用 `'503' in str(exc)` 子串误判。\"\"\"\n  34 |     if isinstance(exc, (httpx.TimeoutException, httpx.ConnectError, httpx.NetworkError)):\n  35 |         return LLMTransientError(f\"模型网关网络或超时异常：{type(exc).__name__}\", status_code=None)\n  36 |     if isinstance(exc, httpx.HTTPStatusError):\n  37 |         code = exc.response.status_code\n  38 |         if code == 429 or 500 <= code <= 599:\n  39 |             return LLMTransientError(f\"模型网关瞬态故障（HTTP {code}）\", status_code=code)\n  40 |         return LLMContractError(f\"模型请求契约或鉴权错误（HTTP {code}）\", status_code=code)",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/registry.py",
+          "status": "A",
+          "additions": 270,
+          "deletions": 0,
+          "symbols": [
+            "+AIHRModuleDescriptor",
+            "+HandoffEdgeDescriptor",
+            "+ModuleRegistry",
+            "+build_default_descriptors",
+            "+build_default_edges"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-05 / M0-DES-05 / M0-IMPL-05 / M0-DEMO-04 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"十一模块注册中心与全链路有向交接拓扑蓝图。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from dataclasses import dataclass, field\n   7 | from typing import Any, Callable\n   8 | \n   9 | from fastapi import FastAPI\n  10 | \n  11 | from .db_core import SQLiteKernel\n  12 | from .depot import EnvelopeDepot\n  13 | from .handoff import HandoffBus\n  14 | \n  15 | ModuleMountFn = Callable[[FastAPI, SQLiteKernel, EnvelopeDepot, HandoffBus], None]\n  16 | \n  17 | \n  18 | @dataclass\n  19 | class AIHRModuleDescriptor:\n  20 |     module_id: str\n  21 |     title: str\n  22 |     short_summary: str\n  23 |     depends_on_modules: list[str] = field(default_factory=list)\n  24 |     upstream_envelopes: list[str] = field(default_factory=list)\n  25 |     produced_envelope: str = \"\"\n  26 |     subscribed_events: list[str] = field(default_factory=list)\n  27 |     emitted_events: list[str] = field(default_factory=list)\n  28 |     doc_path: str = \"\"\n  29 |     demo_ids: list[str] = field(default_factory=list)\n  30 |     mounted: bool = False\n  31 |     order: int = 0\n  32 |     mount: ModuleMountFn | None = None\n  33 | \n  34 |     def to_public_dict(self) -> dict[str, Any]:\n  35 |         return {\n  36 |             \"module_id\": self.module_id,\n  37 |             \"title\": self.title,\n  38 |             \"short_summary\": self.short_summary,\n  39 |             \"depends_on_modules\": self.depends_on_modules,\n  40 |             \"upstream_envelopes\": self.upstream_envelopes,",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/security.py",
+          "status": "A",
+          "additions": 101,
+          "deletions": 0,
+          "symbols": [
+            "+TokenSecurityError",
+            "+_b64url_decode",
+            "+_b64url_encode",
+            "+detect_prompt_injection_text",
+            "+sign_purpose_token",
+            "+verify_purpose_token"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-03 / M0-DES-03 / M0-IMPL-03 / M0-DEMO-02 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"无状态安全原语：HMAC 跨用途隔离签名令牌与越狱指令纯函数检测。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import base64\n   7 | import hashlib\n   8 | import hmac\n   9 | import json\n  10 | import re\n  11 | import time\n  12 | from typing import Any, Literal\n  13 | \n  14 | TokenPurpose = Literal[\"EXAM\", \"INTERVIEW\"]\n  15 | \n  16 | \n  17 | class TokenSecurityError(Exception):\n  18 |     \"\"\"令牌篡改、过期或跨用途混用异常（全局映射 HTTP 403）。\"\"\"\n  19 | \n  20 | \n  21 | def _b64url_encode(raw: bytes) -> str:\n  22 |     return base64.urlsafe_b64encode(raw).rstrip(b\"=\").decode(\"ascii\")\n  23 | \n  24 | \n  25 | def _b64url_decode(encoded: str) -> bytes:\n  26 |     pad = \"=\" * (-len(encoded) % 4)\n  27 |     return base64.urlsafe_b64decode(encoded + pad)\n  28 | \n  29 | \n  30 | def sign_purpose_token(\n  31 |     payload: dict[str, Any],\n  32 |     purpose: TokenPurpose,\n  33 |     secret: str,\n  34 |     ttl_seconds: int = 7 * 24 * 3600,\n  35 |     *,\n  36 |     now_ts: int | None = None,\n  37 | ) -> str:\n  38 |     if purpose not in (\"EXAM\", \"INTERVIEW\"):\n  39 |         raise TokenSecurityError(f\"不支持的令牌用途域：{purpose}\")\n  40 |     if not secret:",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/modules/__init__.py",
+          "status": "A",
+          "additions": 2,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-05 / M0-DES-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"AIHR 业务模块包（后续模块按 M1..M10 顺序逐批挂载）。\"\"\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/modules/m0_studio/__init__.py",
+          "status": "A",
+          "additions": 2,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"M0 总控台 API 与内置四格演示剧本包。\"\"\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/modules/m0_studio/demo_cases.py",
+          "status": "A",
+          "additions": 422,
+          "deletions": 0,
+          "symbols": [
+            "+_make_sample_envelopes",
+            "+_run_demo_01",
+            "+_run_demo_02",
+            "+_run_demo_03",
+            "+_run_demo_04",
+            "+run_m0_demo"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-FN-03 / M0-FN-04 / M0-FN-05 / M0-DEMO-01 / M0-DEMO-02 / M0-DEMO-03 / M0-DEMO-04 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"M0 内置四个真实可执行演示剧本（在临时隔离 SQLite + Depot + HandoffBus 上真实运行）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import tempfile\n   7 | import time\n   8 | from pathlib import Path\n   9 | from typing import Any\n  10 | \n  11 | import httpx\n  12 | from pydantic import ValidationError\n  13 | \n  14 | from aihr.kernel.db_core import SQLiteKernel\n  15 | from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError\n  16 | from aihr.kernel.envelopes import (\n  17 |     BlindEvalViewData,\n  18 |     BlueprintSnapshot,\n  19 |     CANONICAL_ENVELOPE_CLASSES,\n  20 |     DemoRunResult,\n  21 |     EvolutionRuleEnvelope,\n  22 |     ExamAssessmentEnvelope,\n  23 |     ExecutiveDossierEnvelope,\n  24 |     ForensicLedgerEnvelope,\n  25 |     HandoffEventRecord,\n  26 |     HandoffEventType,\n  27 |     HardGateCheckInput,\n  28 |     HardGateHit,\n  29 |     InterviewAssessmentEnvelope,\n  30 |     InvitationTokenEnvelope,\n  31 |     KnowledgeAssetType,\n  32 |     KnowledgeQueryHit,\n  33 |     KnowledgeQueryResult,\n  34 |     KnowledgeSyncEnvelope,\n  35 |     ParsedResumeEnvelope,\n  36 |     RubricDimension,\n  37 |     ScoringRouteEnvelope,\n  38 |     WorkflowStepTrace,\n  39 | )\n  40 | from aihr.kernel.handoff import HandoffBus",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/modules/m0_studio/router.py",
+          "status": "A",
+          "additions": 92,
+          "deletions": 0,
+          "symbols": [
+            "+PreconditionProbeRequest",
+            "+build_m0_router"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-FN-02 / M0-FN-03 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"M0 REST API 路由（前缀 /api/m0）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from typing import Any, Literal\n   7 | \n   8 | from fastapi import APIRouter, HTTPException\n   9 | from pydantic import BaseModel\n  10 | \n  11 | from aihr.config import AIHRSettings\n  12 | from aihr.kernel.db_core import SQLiteKernel\n  13 | from aihr.kernel.depot import EnvelopeDepot\n  14 | from aihr.kernel.handoff import HandoffBus\n  15 | from aihr.kernel.registry import ModuleRegistry\n  16 | \n  17 | from .demo_cases import DEMO_CATALOG, run_m0_demo\n  18 | \n  19 | \n  20 | class PreconditionProbeRequest(BaseModel):\n  21 |     kind: Literal[\"missing_blueprint\", \"quarantined_resume\", \"pending_invitation\"]\n  22 |     subject_id: str = \"probe_missing\"\n  23 | \n  24 | \n  25 | def build_m0_router(\n  26 |     settings: AIHRSettings,\n  27 |     kernel: SQLiteKernel,\n  28 |     depot: EnvelopeDepot,\n  29 |     handoff_bus: HandoffBus,\n  30 |     registry: ModuleRegistry,\n  31 | ) -> APIRouter:\n  32 |     router = APIRouter(prefix=\"/api/m0\", tags=[\"M0 系统底座与总控台\"])\n  33 | \n  34 |     @router.get(\"/health\")\n  35 |     def get_health() -> dict[str, Any]:\n  36 |         # TRACE: M0-FN-02\n  37 |         return {\n  38 |             \"status\": \"ok\",\n  39 |             \"baseline_version\": \"v2.0\",\n  40 |             \"db\": kernel.health_info(),",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "docs/TRACEABILITY-INDEX.md",
+          "status": "M",
+          "additions": 8,
+          "deletions": 8,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "diff --git a/docs/TRACEABILITY-INDEX.md b/docs/TRACEABILITY-INDEX.md\nindex a8822b4..1257d60 100644\n--- a/docs/TRACEABILITY-INDEX.md\n+++ b/docs/TRACEABILITY-INDEX.md\n@@ -7,10 +7,10 @@\n 1. **源码锚点规范**：\n    - Python 文件头部与核心类/函数/路由处标注：`# TRACE: M{i}-FN-0k / M{i}-DES-0k / M{i}-IMPL-0k -> docs/modules/M{i}-<slug>/functional.md`\n    - TypeScript/React 文件头部与核心组件处标注：`// TRACE: M{i}-FN-0k / M{i}-DEMO-0k -> docs/modules/M{i}-<slug>/functional.md`\n-   - 自动化测试通过正则扫描验证该模块全部 `M{i}-FN-*` 与 `M{i}-DEMO-*` 均在真实源码中有对应 `TRACE:` 锚点。\n+   - 自动化测试校验该模块全部 `M{i}-FN-*` 与 `M{i}-DEMO-*` 在真实源码中均存在 `TRACE:` 锚点。\n 2. **随时一键回退标签（Git Tags）**：\n    - `baseline-v2.0-docs`：纯文档与 `v2.0` 基线起点（零业务代码，随时可回到干净基线）。\n-   - `module-m0-verified`：`M0` 底座与流程总控台通过全部单测、构建、浏览器实测与 8 关门禁后的稳定锚点（待本轮落地）。\n+   - `module-m0-verified`：`M0` 底座与流程总控台通过全部单测、构建、浏览器实测与 8 关门禁后的稳定锚点。\n    - 常用回退命令：`git status` → `git switch -c rollback-work <tag>`（安全新建分支回看/修改，不丢失现有历史）。\n \n ---\n@@ -19,7 +19,7 @@\n \n | 模块 | 中文名称 | 功能文档入口 | 代码状态 | 验收回退标签 |\n |---|---|---|---|---|\n-| `M0` | 系统底座与流程总控台 | [functional.md](./modules/M0-kernel-studio/functional.md) | 编码中 | `module-m0-verified`（待打标） |\n+| `M0` | 系统底座与流程总控台 | [functional.md](./modules/M0-kernel-studio/functional.md) | 已实现并验收 | `module-m0-verified` |\n | `M1` | 岗位要求与淘汰红线 | [functional.md](./modules/M1-blueprint-gates/functional.md) | 待开发 | — |\n | `M2` | 简历收集与隐私脱敏 | [functional.md](./modules/M2-ingestion-redaction/functional.md) | 待开发 | — |\n | `M9` | 招聘全景知识库 | [functional.md](./modules/M9-knowledge-hub/functional.md) | 待开发 | — |\n@@ -37,8 +37,8 @@\n \n | 功能 / 演示编号 | 对应文档章节 | 后端文件与关键符号 | 前端文件与组件 | 自动化测试 |\n |---|---|---|---|---|\n-| `M0-FN-01` / `M0-DEMO-01` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | （编码完成后回填精确路径与符号） | — | `M0-TC-01` |\n-| `M0-FN-02` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | （编码完成后回填精确路径与符号） | — | `M0-TC-02` |\n-| `M0-FN-03` / `M0-DEMO-02` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | （编码完成后回填精确路径与符号） | — | `M0-TC-03` |\n-| `M0-FN-04` / `M0-DEMO-03` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | （编码完成后回填精确路径与符号） | — | `M0-TC-04` |\n-| `M0-FN-05` / `M0-DEMO-04` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | （编码完成后回填精确路径与符号） | — | `M0-TC-05` |\n+| `M0-FN-01` / `M0-DEMO-01` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | [envelopes.py](../backend/aihr/kernel/envelopes.py) (`CANONICAL_ENVELOPE_CLASSES`, 10 类 frozen 信封, `DemoRunResult`) · [demo_cases.py](../backend/aihr/modules/m0_studio/demo_cases.py) (`_run_demo_01`) | [StepPlayer.tsx](../frontend/src/kernel/StepPlayer.tsx) · [types.ts](../frontend/src/kernel/types.ts) | `test_m0_tc_01_ten_frozen_envelopes_and_demo_01` |\n+| `M0-FN-02` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | [db_core.py](../backend/aihr/kernel/db_core.py) (`SQLiteKernel`, `apply_module_migrations`, `health_info`) · [router.py](../backend/aihr/modules/m0_studio/router.py) (`GET /api/m0/health`) | [App.tsx](../frontend/src/App.tsx)（「系统运行状态」弹窗） | `test_m0_tc_02_sqlite_wal_and_table_prefix_guard` |\n+| `M0-FN-03` / `M0-DEMO-02` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | [security.py](../backend/aihr/kernel/security.py) (`sign_purpose_token`, `verify_purpose_token`, `detect_prompt_injection_text`) · [llm_gateway.py](../backend/aihr/kernel/llm_gateway.py) (`OpenAICompatibleGateway`, `classify_httpx_error`) · [demo_cases.py](../backend/aihr/modules/m0_studio/demo_cases.py) (`_run_demo_02`) | [StepPlayer.tsx](../frontend/src/kernel/StepPlayer.tsx) | `test_m0_tc_03_hmac_purpose_isolation_and_error_classification` |\n+| `M0-FN-04` / `M0-DEMO-03` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | [depot.py](../backend/aihr/kernel/depot.py) (`EnvelopeDepot`, `HandoffPreconditionError`, 3 大只读端口) · [handoff.py](../backend/aihr/kernel/handoff.py) (`HandoffBus`, `emit`, `subscribe`) · [app.py](../backend/aihr/app.py) (`HTTP 409/403` 全局处理器) · [demo_cases.py](../backend/aihr/modules/m0_studio/demo_cases.py) (`_run_demo_03`) | [App.tsx](../frontend/src/App.tsx)（「候选人流转追踪」弹窗） · [StepPlayer.tsx](../frontend/src/kernel/StepPlayer.tsx) | `test_m0_tc_04_depot_precondition_409_ports_and_handoff_cascade` |\n+| `M0-FN-05` / `M0-DEMO-04` | [M0 functional.md](./modules/M0-kernel-studio/functional.md) | [registry.py](../backend/aihr/kernel/registry.py) (`ModuleRegistry`, `build_default_descriptors`, `build_default_edges`) · [router.py](../backend/aihr/modules/m0_studio/router.py) (`GET /api/m0/topology`, `/demos`, `POST /demo/{id}`) · [demo_cases.py](../backend/aihr/modules/m0_studio/demo_cases.py) (`_run_demo_04`) · [run_server.py](../run_server.py) | [TopologyBar.tsx](../frontend/src/kernel/TopologyBar.tsx) · [NativeDialog.tsx](../frontend/src/kernel/NativeDialog.tsx) · [styles.css](../frontend/src/kernel/styles.css) | `test_m0_tc_05_parking_topology_ui_hygiene_and_health` · `test_m0_traceability_anchors_present` |",
+          "mapped_code_ids": [],
+          "is_orphan": true,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/index.html",
+          "status": "A",
+          "additions": 12,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | <!doctype html>\n   2 | <html lang=\"zh-CN\">\n   3 |   <head>\n   4 |     <meta charset=\"UTF-8\" />\n   5 |     <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n   6 |     <title>AIHR 招聘工作流总台</title>\n   7 |   </head>\n   8 |   <body>\n   9 |     <div id=\"root\"></div>\n  10 |     <script type=\"module\" src=\"/src/main.tsx\"></script>\n  11 |   </body>\n  12 | </html>",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/package.json",
+          "status": "A",
+          "additions": 22,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | {\n   2 |   \"name\": \"aihr-studio\",\n   3 |   \"private\": true,\n   4 |   \"version\": \"0.2.0\",\n   5 |   \"type\": \"module\",\n   6 |   \"scripts\": {\n   7 |     \"dev\": \"vite --config vite.config.mjs --configLoader native\",\n   8 |     \"build\": \"vite build --config vite.config.mjs --configLoader native\",\n   9 |     \"typecheck\": \"tsc --noEmit\"\n  10 |   },\n  11 |   \"dependencies\": {\n  12 |     \"react\": \"^19.0.0\",\n  13 |     \"react-dom\": \"^19.0.0\"\n  14 |   },\n  15 |   \"devDependencies\": {\n  16 |     \"@types/react\": \"^19.2.18\",\n  17 |     \"@types/react-dom\": \"^19.2.4\",\n  18 |     \"@vitejs/plugin-react\": \"^4.0.0\",\n  19 |     \"typescript\": \"^5.0.0\",\n  20 |     \"vite\": \"^6.0.0\"\n  21 |   }\n  22 | }",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/App.tsx",
+          "status": "A",
+          "additions": 255,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-01 / M0-FN-02 / M0-FN-03 / M0-FN-04 / M0-FN-05 / M0-DEMO-01 / M0-DEMO-02 / M0-DEMO-03 / M0-DEMO-04 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import { useEffect, useState } from \"react\";\n   4 | import { getDemos, getHealth, getRecentEvents, getSubjectHandoffs, getTopology, runM0Demo } from \"./kernel/api\";\n   5 | import { NativeDialog } from \"./kernel/NativeDialog\";\n   6 | import { StepPlayer } from \"./kernel/StepPlayer\";\n   7 | import { TopologyBar } from \"./kernel/TopologyBar\";\n   8 | import type {\n   9 |   DemoCatalogItem,\n  10 |   DemoRunResult,\n  11 |   HandoffEventRecord,\n  12 |   HealthInfo,\n  13 |   SubjectHandoffs,\n  14 |   TopologySnapshot,\n  15 | } from \"./kernel/types\";\n  16 | \n  17 | export default function App() {\n  18 |   const [topology, setTopology] = useState<TopologySnapshot | null>(null);\n  19 |   const [demos, setDemos] = useState<DemoCatalogItem[]>([]);\n  20 |   const [selectedModuleId, setSelectedModuleId] = useState(\"M0\");\n  21 |   const [activeScenarioId, setActiveScenarioId] = useState(\"\");\n  22 |   const [demoResult, setDemoResult] = useState<DemoRunResult | null>(null);\n  23 |   const [running, setRunning] = useState(false);\n  24 |   const [errorMsg, setErrorMsg] = useState(\"\");\n  25 | \n  26 |   const [healthOpen, setHealthOpen] = useState(false);\n  27 |   const [health, setHealth] = useState<HealthInfo | null>(null);\n  28 |   const [recentEvents, setRecentEvents] = useState<HandoffEventRecord[]>([]);\n  29 | \n  30 |   const [traceOpen, setTraceOpen] = useState(false);\n  31 |   const [subjectInput, setSubjectInput] = useState(\"cand_demo_001\");\n  32 |   const [traceData, setTraceData] = useState<SubjectHandoffs | null>(null);\n  33 |   const [traceError, setTraceError] = useState(\"\");\n  34 | \n  35 |   useEffect(() => {\n  36 |     Promise.all([getTopology(), getDemos()])\n  37 |       .then(([topo, demoResp]) => {\n  38 |         setTopology(topo);\n  39 |         setDemos(demoResp.demos);\n  40 |       })",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/NativeDialog.tsx",
+          "status": "A",
+          "additions": 48,
+          "deletions": 0,
+          "symbols": [
+            "+NativeDialog"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import React, { useEffect, useRef } from \"react\";\n   4 | \n   5 | interface NativeDialogProps {\n   6 |   open: boolean;\n   7 |   title: string;\n   8 |   onClose: () => void;\n   9 |   children: React.ReactNode;\n  10 | }\n  11 | \n  12 | export function NativeDialog({ open, title, onClose, children }: NativeDialogProps) {\n  13 |   const dialogRef = useRef<HTMLDialogElement | null>(null);\n  14 | \n  15 |   useEffect(() => {\n  16 |     const el = dialogRef.current;\n  17 |     if (!el) return;\n  18 |     if (open && !el.open) {\n  19 |       el.showModal();\n  20 |     } else if (!open && el.open) {\n  21 |       el.close();\n  22 |     }\n  23 |   }, [open]);\n  24 | \n  25 |   return (\n  26 |     <dialog\n  27 |       ref={dialogRef}\n  28 |       className=\"native-dialog\"\n  29 |       onCancel={(e) => {\n  30 |         e.preventDefault();\n  31 |         onClose();\n  32 |       }}\n  33 |       onClick={(e) => {\n  34 |         if (e.target === dialogRef.current) {\n  35 |           onClose();\n  36 |         }\n  37 |       }}\n  38 |     >\n  39 |       <div className=\"dialog-header\">\n  40 |         <h3 className=\"dialog-title\">{title}</h3>",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/StepPlayer.tsx",
+          "status": "A",
+          "additions": 112,
+          "deletions": 0,
+          "symbols": [
+            "+StepPlayer"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-01 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import type { DemoCatalogItem, DemoRunResult } from \"./types\";\n   4 | \n   5 | interface StepPlayerProps {\n   6 |   demos: DemoCatalogItem[];\n   7 |   activeScenarioId: string;\n   8 |   running: boolean;\n   9 |   result: DemoRunResult | null;\n  10 |   onRunScenario: (scenarioId: string) => void;\n  11 | }\n  12 | \n  13 | const STEP_STATUS_LABEL: Record<string, string> = {\n  14 |   PASS: \"通过\",\n  15 |   WARN: \"注意\",\n  16 |   BLOCKED: \"拦截\",\n  17 |   INFO: \"记录\",\n  18 | };\n  19 | \n  20 | export function StepPlayer({ demos, activeScenarioId, running, result, onRunScenario }: StepPlayerProps) {\n  21 |   return (\n  22 |     <section className=\"panel\" aria-label=\"四格流程演示框\">\n  23 |       <h2 className=\"panel-heading\">M0 系统底座演示（四格流程透视）</h2>\n  24 |       <div className=\"four-grid\">\n  25 |         <div className=\"cell-card grid-samples\">\n  26 |           <h3 className=\"cell-title\">1. 选测试案例</h3>\n  27 |           <div className=\"demo-list\">\n  28 |             {demos.map((demo) => (\n  29 |               <button\n  30 |                 key={demo.scenario_id}\n  31 |                 type=\"button\"\n  32 |                 className={`demo-item ${activeScenarioId === demo.scenario_id ? \"active\" : \"\"}`}\n  33 |                 disabled={running}\n  34 |                 onClick={() => onRunScenario(demo.scenario_id)}\n  35 |               >\n  36 |                 <div className=\"demo-item-title\">\n  37 |                   {demo.scenario_id} · {demo.title}\n  38 |                 </div>\n  39 |                 <div className=\"demo-item-summary\">{demo.summary}</div>\n  40 |               </button>",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/TopologyBar.tsx",
+          "status": "A",
+          "additions": 97,
+          "deletions": 0,
+          "symbols": [
+            "+TopologyBar"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import { useState } from \"react\";\n   4 | import { NativeDialog } from \"./NativeDialog\";\n   5 | import type { HandoffEdge, ModuleDescriptor, TopologySnapshot } from \"./types\";\n   6 | \n   7 | interface TopologyBarProps {\n   8 |   topology: TopologySnapshot;\n   9 |   selectedModuleId: string;\n  10 |   onSelectModule: (moduleId: string) => void;\n  11 | }\n  12 | \n  13 | export function TopologyBar({ topology, selectedModuleId, onSelectModule }: TopologyBarProps) {\n  14 |   const [activeEdge, setActiveEdge] = useState<HandoffEdge | null>(null);\n  15 | \n  16 |   return (\n  17 |     <section className=\"panel\" aria-label=\"十一模块流程衔接图\">\n  18 |       <div className=\"panel-heading\">\n  19 |         <span>十一模块流程衔接图（已上线 {topology.mounted_count} / {topology.module_count}）</span>\n  20 |       </div>\n  21 | \n  22 |       <div className=\"topology-grid\" role=\"tablist\" aria-label=\"选择模块\">\n  23 |         {topology.modules.map((mod: ModuleDescriptor) => {\n  24 |           const isSelected = mod.module_id === selectedModuleId;\n  25 |           return (\n  26 |             <button\n  27 |               key={mod.module_id}\n  28 |               type=\"button\"\n  29 |               role=\"tab\"\n  30 |               aria-selected={isSelected}\n  31 |               className={`module-node ${isSelected ? \"selected\" : \"\"}`}\n  32 |               onClick={() => onSelectModule(mod.module_id)}\n  33 |             >\n  34 |               <div className=\"module-node-top\">\n  35 |                 <span className=\"module-id\">{mod.module_id}</span>\n  36 |                 <span className={`status-tag ${mod.mounted ? \"mounted\" : \"pending\"}`}>\n  37 |                   {mod.mounted ? \"已上线\" : \"待开发\"}\n  38 |                 </span>\n  39 |               </div>\n  40 |               <span className=\"module-title\">{mod.title}</span>",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/api.ts",
+          "status": "A",
+          "additions": 45,
+          "deletions": 0,
+          "symbols": [
+            "+getDemos",
+            "+getHealth",
+            "+getRecentEvents",
+            "+getSubjectHandoffs",
+            "+getTopology",
+            "+runM0Demo"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-02 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import type {\n   4 |   DemoCatalogItem,\n   5 |   DemoRunResult,\n   6 |   HandoffEventRecord,\n   7 |   HealthInfo,\n   8 |   SubjectHandoffs,\n   9 |   TopologySnapshot,\n  10 | } from \"./types\";\n  11 | \n  12 | async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {\n  13 |   const resp = await fetch(url, init);\n  14 |   if (!resp.ok) {\n  15 |     const errText = await resp.text();\n  16 |     throw new Error(`请求失败（HTTP ${resp.status}）：${errText}`);\n  17 |   }\n  18 |   return (await resp.json()) as T;\n  19 | }\n  20 | \n  21 | export function getTopology(): Promise<TopologySnapshot> {\n  22 |   return fetchJson<TopologySnapshot>(\"/api/m0/topology\");\n  23 | }\n  24 | \n  25 | export function getHealth(): Promise<HealthInfo> {\n  26 |   return fetchJson<HealthInfo>(\"/api/m0/health\");\n  27 | }\n  28 | \n  29 | export function getDemos(): Promise<{ module_id: string; demos: DemoCatalogItem[] }> {\n  30 |   return fetchJson<{ module_id: string; demos: DemoCatalogItem[] }>(\"/api/m0/demos\");\n  31 | }\n  32 | \n  33 | export function runM0Demo(scenarioId: string): Promise<DemoRunResult> {\n  34 |   return fetchJson<DemoRunResult>(`/api/m0/demo/${encodeURIComponent(scenarioId)}`, {\n  35 |     method: \"POST\",\n  36 |   });\n  37 | }\n  38 | \n  39 | export function getRecentEvents(limit = 30): Promise<{ events: HandoffEventRecord[] }> {\n  40 |   return fetchJson<{ events: HandoffEventRecord[] }>(`/api/m0/events?limit=${limit}`);",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/css.d.ts",
+          "status": "A",
+          "additions": 2,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | declare module \"*.css\";",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/styles.css",
+          "status": "A",
+          "additions": 399,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | /* TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md */\n   2 | \n   3 | :root {\n   4 |   --bg: #f6f7f9;\n   5 |   --surface: #ffffff;\n   6 |   --surface-subtle: #f1f3f6;\n   7 |   --border: #d9dee6;\n   8 |   --text: #18202c;\n   9 |   --text-muted: #526072;\n  10 |   --accent: #0f62fe;\n  11 |   --accent-soft: #eaf1ff;\n  12 |   --ok: #137333;\n  13 |   --ok-soft: #e6f4ea;\n  14 |   --warn: #b06000;\n  15 |   --warn-soft: #fef3e1;\n  16 |   --danger: #b3261e;\n  17 |   --danger-soft: #fce8e6;\n  18 |   --radius: 10px;\n  19 | }\n  20 | \n  21 | * {\n  22 |   box-sizing: border-box;\n  23 | }\n  24 | \n  25 | body {\n  26 |   margin: 0;\n  27 |   font-family: \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif;\n  28 |   background: var(--bg);\n  29 |   color: var(--text);\n  30 |   line-height: 1.5;\n  31 | }\n  32 | \n  33 | .studio-shell {\n  34 |   max-width: 1380px;\n  35 |   margin: 0 auto;\n  36 |   padding: 20px 24px 40px;\n  37 | }\n  38 | \n  39 | .studio-topbar {\n  40 |   display: flex;",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/types.ts",
+          "status": "A",
+          "additions": 100,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-01 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | export interface ModuleDescriptor {\n   4 |   module_id: string;\n   5 |   title: string;\n   6 |   short_summary: string;\n   7 |   depends_on_modules: string[];\n   8 |   upstream_envelopes: string[];\n   9 |   produced_envelope: string;\n  10 |   subscribed_events: string[];\n  11 |   emitted_events: string[];\n  12 |   doc_path: string;\n  13 |   demo_ids: string[];\n  14 |   mounted: boolean;\n  15 |   order: number;\n  16 | }\n  17 | \n  18 | export interface HandoffEdge {\n  19 |   edge_id: string;\n  20 |   from_module: string;\n  21 |   to_module: string;\n  22 |   carrier: string;\n  23 |   channel_type: string;\n  24 |   precondition: string;\n  25 |   summary: string;\n  26 | }\n  27 | \n  28 | export interface TopologySnapshot {\n  29 |   baseline_version: string;\n  30 |   module_count: number;\n  31 |   mounted_count: number;\n  32 |   ports: Record<string, boolean>;\n  33 |   modules: ModuleDescriptor[];\n  34 |   edges: HandoffEdge[];\n  35 | }\n  36 | \n  37 | export interface DemoCatalogItem {\n  38 |   scenario_id: string;\n  39 |   title: string;\n  40 |   summary: string;",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/main.tsx",
+          "status": "A",
+          "additions": 12,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import { StrictMode } from \"react\";\n   4 | import { createRoot } from \"react-dom/client\";\n   5 | import App from \"./App\";\n   6 | import \"./kernel/styles.css\";\n   7 | \n   8 | createRoot(document.getElementById(\"root\")!).render(\n   9 |   <StrictMode>\n  10 |     <App />\n  11 |   </StrictMode>\n  12 | );",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/tsconfig.json",
+          "status": "A",
+          "additions": 17,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | {\n   2 |   \"compilerOptions\": {\n   3 |     \"target\": \"ES2022\",\n   4 |     \"useDefineForClassFields\": true,\n   5 |     \"lib\": [\"ES2022\", \"DOM\", \"DOM.Iterable\"],\n   6 |     \"module\": \"ESNext\",\n   7 |     \"skipLibCheck\": true,\n   8 |     \"moduleResolution\": \"bundler\",\n   9 |     \"allowImportingTsExtensions\": true,\n  10 |     \"isolatedModules\": true,\n  11 |     \"moduleDetection\": \"force\",\n  12 |     \"noEmit\": true,\n  13 |     \"jsx\": \"react-jsx\",\n  14 |     \"strict\": true\n  15 |   },\n  16 |   \"include\": [\"src\"]\n  17 | }",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/vite.config.mjs",
+          "status": "A",
+          "additions": 16,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | import { defineConfig } from \"vite\";\n   2 | import react from \"@vitejs/plugin-react\";\n   3 | \n   4 | export default defineConfig({\n   5 |   plugins: [react()],\n   6 |   server: {\n   7 |     port: 5173,\n   8 |     proxy: {\n   9 |       \"/api\": \"http://127.0.0.1:8765\",\n  10 |     },\n  11 |   },\n  12 |   build: {\n  13 |     outDir: \"dist\",\n  14 |     emptyOutDir: true,\n  15 |   },\n  16 | });",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "pyproject.toml",
+          "status": "A",
+          "additions": 20,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | [build-system]\n   2 | requires = [\"setuptools>=61.0\"]\n   3 | build-backend = \"setuptools.build_meta\"\n   4 | \n   5 | [project]\n   6 | name = \"aihr\"\n   7 | version = \"0.2.0\"\n   8 | description = \"AIHR 十一模块逻辑解耦、显式交接与全链路 AI 招聘核验系统\"\n   9 | requires-python = \">=3.10\"\n  10 | dependencies = [\n  11 |     \"fastapi>=0.110.0\",\n  12 |     \"uvicorn>=0.27.0\",\n  13 |     \"pydantic>=2.6.0\",\n  14 |     \"httpx>=0.26.0\",\n  15 | ]\n  16 | \n  17 | [tool.pytest.ini_options]\n  18 | pythonpath = [\"backend\"]\n  19 | testpaths = [\"tests\"]\n  20 | addopts = \"-q --tb=short\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "run_server.py",
+          "status": "A",
+          "additions": 23,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-05 / M0-DES-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"AIHR 本地服务启动入口（默认监听 http://127.0.0.1:8765）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import sys\n   7 | from pathlib import Path\n   8 | \n   9 | import uvicorn\n  10 | \n  11 | ROOT = Path(__file__).resolve().parent\n  12 | BACKEND_DIR = ROOT / \"backend\"\n  13 | if str(BACKEND_DIR) not in sys.path:\n  14 |     sys.path.insert(0, str(BACKEND_DIR))\n  15 | \n  16 | from aihr.app import create_app  # noqa: E402\n  17 | from aihr.config import AIHRSettings  # noqa: E402\n  18 | \n  19 | settings = AIHRSettings()\n  20 | app = create_app(settings)\n  21 | \n  22 | if __name__ == \"__main__\":\n  23 |     uvicorn.run(app, host=settings.host, port=settings.port, log_level=\"info\")",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "tests/conftest.py",
+          "status": "A",
+          "additions": 29,
+          "deletions": 0,
+          "symbols": [
+            "+client",
+            "+tmp_settings"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-TC-01..05 -> docs/modules/M0-kernel-studio/implementation.md\n   2 | \"\"\"AIHR 测试公共夹具：隔离临时 SQLite 数据库与 FastAPI TestClient。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from pathlib import Path\n   7 | \n   8 | import pytest\n   9 | from fastapi.testclient import TestClient\n  10 | \n  11 | from aihr.app import create_app\n  12 | from aihr.config import AIHRSettings\n  13 | \n  14 | \n  15 | @pytest.fixture()\n  16 | def tmp_settings(tmp_path: Path) -> AIHRSettings:\n  17 |     return AIHRSettings(\n  18 |         db_path=tmp_path / \"test_aihr.sqlite3\",\n  19 |         token_secret=\"unit-test-hmac-secret-do-not-use-in-prod\",\n  20 |         llm_api_key=\"\",\n  21 |         llm_model=\"\",\n  22 |     )\n  23 | \n  24 | \n  25 | @pytest.fixture()\n  26 | def client(tmp_settings: AIHRSettings) -> TestClient:\n  27 |     app = create_app(tmp_settings)\n  28 |     with TestClient(app) as test_client:\n  29 |         yield test_client",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "tests/modules/test_m0_kernel_studio.py",
+          "status": "A",
+          "additions": 250,
+          "deletions": 0,
+          "symbols": [
+            "+test_m0_tc_01_ten_frozen_envelopes_and_demo_01",
+            "+test_m0_tc_02_sqlite_wal_and_table_prefix_guard",
+            "+test_m0_tc_03_hmac_purpose_isolation_and_error_classification",
+            "+test_m0_tc_04_depot_precondition_409_ports_and_handoff_cascade",
+            "+test_m0_tc_05_parking_topology_ui_hygiene_and_health",
+            "+test_m0_traceability_anchors_present"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-TC-01 / M0-TC-02 / M0-TC-03 / M0-TC-04 / M0-TC-05 -> docs/modules/M0-kernel-studio/implementation.md\n   2 | \"\"\"M0 系统底座与流程总控台自动化验收测试矩阵（零 mock 核心逻辑、零 skip）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import pathlib\n   7 | \n   8 | import httpx\n   9 | import pytest\n  10 | from fastapi.testclient import TestClient\n  11 | from pydantic import ValidationError\n  12 | \n  13 | from aihr.config import AIHRSettings\n  14 | from aihr.kernel.db_core import SQLiteKernel\n  15 | from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError\n  16 | from aihr.kernel.envelopes import (\n  17 |     BlindEvalViewData,\n  18 |     BlueprintSnapshot,\n  19 |     CANONICAL_ENVELOPE_CLASSES,\n  20 |     EvolutionRuleEnvelope,\n  21 |     ExamAssessmentEnvelope,\n  22 |     ExecutiveDossierEnvelope,\n  23 |     ForensicLedgerEnvelope,\n  24 |     HandoffEventType,\n  25 |     HardGateCheckInput,\n  26 |     HardGateHit,\n  27 |     InterviewAssessmentEnvelope,\n  28 |     InvitationTokenEnvelope,\n  29 |     KnowledgeAssetType,\n  30 |     KnowledgeQueryHit,\n  31 |     KnowledgeQueryResult,\n  32 |     KnowledgeSyncEnvelope,\n  33 |     ParsedResumeEnvelope,\n  34 |     RubricDimension,\n  35 |     ScoringRouteEnvelope,\n  36 | )\n  37 | from aihr.kernel.handoff import HandoffBus\n  38 | from aihr.kernel.llm_gateway import LLMContractError, LLMTransientError, classify_httpx_error\n  39 | from aihr.kernel.security import (\n  40 |     TokenSecurityError,",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        }
+      ],
+      "anchor_files_touched": [
+        ".anchorline/WORKBENCH.html",
+        ".anchorline/baseline.json",
+        ".anchorline/baseline_texts.json",
+        ".anchorline/diagrams/change-delta.svg",
+        ".anchorline/diagrams/master-mindmap.mmd",
+        ".anchorline/diagrams/master-mindmap.svg",
+        ".anchorline/diagrams/project-flowchart.mmd",
+        ".anchorline/diagrams/project-flowchart.svg",
+        ".anchorline/docs/00-SUPREME-BASELINE.md",
+        ".anchorline/docs/01-PRODUCT-USAGE-LOGIC.md",
+        ".anchorline/docs/02-FUNCTION-WORKFLOW-PROMPT.md",
+        ".anchorline/docs/03-CODE-ARCHITECTURE-BOUNDARY.md",
+        ".anchorline/docs/04-COUPLING-MATRIX-AND-ADR.md",
+        ".anchorline/docs/README.md"
+      ],
+      "impacted_nodes": {
+        "code_ids": [
+          "CD-000"
+        ],
+        "function_ids": [
+          "FN-000",
+          "FN-001",
+          "FN-002",
+          "FN-003",
+          "FN-004",
+          "FN-005",
+          "FN-006",
+          "FN-007",
+          "FN-008",
+          "FN-009",
+          "FN-010"
+        ],
+        "workflow_ids": [
+          "WF-001",
+          "WF-002",
+          "WF-003",
+          "WF-004"
+        ],
+        "prompt_ids": [
+          "PRM-001",
+          "PRM-002",
+          "PRM-003",
+          "PRM-004"
+        ],
+        "product_ids": [
+          "PRD-001",
+          "PRD-002",
+          "PRD-003",
+          "PRD-004",
+          "PRD-005",
+          "PRD-006",
+          "PRD-007"
+        ]
+      },
+      "usage_logic_verdict": "PLANNED_PROGRESSION",
+      "usage_logic_verdict_label": "按基线推进使用逻辑（符合既定路线）",
+      "usage_logic_details": [
+        "改动沿既定路线推进建设中产品节点 ['PRD-001', 'PRD-002', 'PRD-003', 'PRD-004', 'PRD-005', 'PRD-006', 'PRD-007']，未破坏任何已锁定公共入口、工作流或提示词契约。"
+      ],
+      "path_compliance_verdict": "NON_COMPLIANT_DRIFT_BLOCKED",
+      "path_compliance_verdict_label": "工作路径不合格（触发最高基线阻断）",
+      "gate_counts": {
+        "pass": 7,
+        "warn": 0,
+        "fail": 1,
+        "total": 8
+      },
+      "gate_results": [
+        {
+          "id": "PATH-01",
+          "name": "最高基线结构与定锁门禁",
+          "status": "PASS",
+          "detail": "基线已定锁 (v2.0)，宪章指纹校验通过"
+        },
+        {
+          "id": "PATH-02",
+          "name": "架构图与解释文档同源新鲜度",
+          "status": "PASS",
+          "detail": "全部架构图 (SVG / Mermaid .mmd) 与双向索引解释文档均与 baseline.json 哈希一致 (fresh)"
+        },
+        {
+          "id": "PATH-03",
+          "name": "焦点认领与代码改动收敛",
+          "status": "FAIL",
+          "detail": "未映射进 CD-* 的孤儿文件: docs/TRACEABILITY-INDEX.md"
+        },
+        {
+          "id": "PATH-04",
+          "name": "非目标红线与模块解耦边界",
+          "status": "PASS",
+          "detail": "零 BND-* 禁区触碰，零跨模块禁止依赖 (forbidden_dependencies) 违规"
+        },
+        {
+          "id": "PATH-05",
+          "name": "产品使用逻辑防漂移门禁",
+          "status": "PASS",
+          "detail": "按基线推进使用逻辑（符合既定路线） — 改动沿既定路线推进建设中产品节点 ['PRD-001', 'PRD-002', 'PRD-003', 'PRD-004', 'PRD-005', 'PRD-006', 'PRD-007']，未破坏任何已锁定公共入口、工作流或提示词契约。"
+        },
+        {
+          "id": "PATH-06",
+          "name": "软件工作流与系统提示词参照一致性",
+          "status": "PASS",
+          "detail": "已核验 4 条工作流与 4 条系统提示词，全部与基线一致"
+        },
+        {
+          "id": "PATH-07",
+          "name": "代码·功能·产品三线验真证据门",
+          "status": "PASS",
+          "detail": "所有标为 verified 的节点均具备对应轨道实测证据（累计 3 条 EVD-*）"
+        },
+        {
+          "id": "PATH-08",
+          "name": "下一步航向与交接连续性",
+          "status": "PASS",
+          "detail": "已明确 3 项下一步推进指令"
+        }
+      ],
+      "prompt_workflow_drift": [],
+      "orphan_files": [
+        "docs/TRACEABILITY-INDEX.md"
+      ],
+      "out_of_focus_files": [],
+      "forbidden_coupling_hits": [],
+      "boundary_hits": [],
+      "sandbox_files": [],
+      "pending_amendments": [],
+      "anchor_reconcile": {
+        "ok": true,
+        "drifted_count": 0,
+        "drifted_anchors": [],
+        "by_id": {}
+      },
+      "stale_verified_nodes": [],
+      "honest_verified_pct": 100.0
+    },
+    {
+      "id": "CHG-003",
+      "created_at": "2026-12-25T18:45:46+00:00",
+      "diff_scope": "working",
+      "git_ref": "HEAD",
+      "summary": "将 docs/TRACEABILITY-INDEX.md 重命名为 docs/01-TRACEABILITY-INDEX.md 并同步 AGENTS.md 引用，复核 M0 全量 8 项工作路径门禁",
+      "changed_files": [
+        {
+          "path": "backend/aihr/__init__.py",
+          "status": "A",
+          "additions": 4,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-DES-01 / M0-IMPL-01 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"AIHR 后端根包。\"\"\"\n   3 | \n   4 | __version__ = \"0.2.0\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/app.py",
+          "status": "A",
+          "additions": 74,
+          "deletions": 0,
+          "symbols": [
+            "+create_app"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-04 / M0-FN-05 / M0-DES-04 / M0-DES-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"AIHR FastAPI 薄装配器：挂载内核异常处理、M0 路由与前端静态托管。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from pathlib import Path\n   7 | \n   8 | from fastapi import FastAPI, Request\n   9 | from fastapi.responses import FileResponse, JSONResponse\n  10 | from fastapi.staticfiles import StaticFiles\n  11 | \n  12 | from aihr.config import AIHRSettings\n  13 | from aihr.kernel.db_core import SQLiteKernel\n  14 | from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError\n  15 | from aihr.kernel.handoff import HandoffBus\n  16 | from aihr.kernel.registry import ModuleRegistry\n  17 | from aihr.kernel.security import TokenSecurityError\n  18 | from aihr.modules.m0_studio.router import build_m0_router\n  19 | \n  20 | \n  21 | def create_app(settings: AIHRSettings | None = None) -> FastAPI:\n  22 |     cfg = settings or AIHRSettings()\n  23 |     app = FastAPI(title=\"AIHR 招聘工作流总台\", version=\"0.2.0\")\n  24 | \n  25 |     kernel = SQLiteKernel(cfg.db_path)\n  26 |     depot = EnvelopeDepot(kernel, token_secret=cfg.token_secret)\n  27 |     handoff_bus = HandoffBus(kernel)\n  28 |     registry = ModuleRegistry()\n  29 | \n  30 |     app.state.settings = cfg\n  31 |     app.state.kernel = kernel\n  32 |     app.state.depot = depot\n  33 |     app.state.handoff_bus = handoff_bus\n  34 |     app.state.registry = registry\n  35 | \n  36 |     @app.exception_handler(HandoffPreconditionError)\n  37 |     async def _handoff_precondition_handler(_req: Request, exc: HandoffPreconditionError) -> JSONResponse:\n  38 |         # TRACE: M0-FN-04 -> 前置交接未就绪统一返回 HTTP 409 Conflict\n  39 |         return JSONResponse(status_code=409, content=exc.to_dict())\n  40 | ",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/config.py",
+          "status": "A",
+          "additions": 36,
+          "deletions": 0,
+          "symbols": [
+            "+AIHRSettings"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-02 / M0-FN-03 / M0-DES-02 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"运行时环境配置（零明文密钥入库，所有生产密钥均由环境变量注入）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import os\n   7 | import secrets\n   8 | from dataclasses import dataclass, field\n   9 | from pathlib import Path\n  10 | \n  11 | PROJECT_ROOT = Path(__file__).resolve().parents[2]\n  12 | _DEFAULT_DEV_SECRET = secrets.token_urlsafe(32)\n  13 | \n  14 | \n  15 | @dataclass(frozen=True)\n  16 | class AIHRSettings:\n  17 |     \"\"\"AIHR 应用运行配置。\"\"\"\n  18 | \n  19 |     db_path: Path = field(\n  20 |         default_factory=lambda: Path(os.environ.get(\"AIHR_DB_PATH\", str(PROJECT_ROOT / \"data\" / \"aihr.sqlite3\")))\n  21 |     )\n  22 |     token_secret: str = field(\n  23 |         default_factory=lambda: os.environ.get(\"AIHR_TOKEN_SECRET\", _DEFAULT_DEV_SECRET)\n  24 |     )\n  25 |     llm_api_key: str = field(default_factory=lambda: os.environ.get(\"AIHR_LLM_API_KEY\", \"\"))\n  26 |     llm_base_url: str = field(\n  27 |         default_factory=lambda: os.environ.get(\"AIHR_LLM_BASE_URL\", \"https://api.openai.com/v1\")\n  28 |     )\n  29 |     llm_model: str = field(default_factory=lambda: os.environ.get(\"AIHR_LLM_MODEL\", \"\"))\n  30 |     host: str = field(default_factory=lambda: os.environ.get(\"AIHR_HOST\", \"127.0.0.1\"))\n  31 |     port: int = field(default_factory=lambda: int(os.environ.get(\"AIHR_PORT\", \"8765\")))\n  32 |     frontend_dist: Path = field(default_factory=lambda: PROJECT_ROOT / \"frontend\" / \"dist\")\n  33 | \n  34 |     @property\n  35 |     def llm_configured(self) -> bool:\n  36 |         return bool(self.llm_api_key.strip() and self.llm_model.strip())",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/__init__.py",
+          "status": "A",
+          "additions": 2,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-FN-02 / M0-FN-03 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"M0 微内核公共导出入口。\"\"\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/db_core.py",
+          "status": "A",
+          "additions": 160,
+          "deletions": 0,
+          "symbols": [
+            "+SQLiteKernel",
+            "+_validate_ddl_prefix"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-02 / M0-DES-02 / M0-IMPL-02 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"SQLite WAL 连接内核与分模块表名前缀强校验迁移器。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import re\n   7 | import sqlite3\n   8 | from contextlib import contextmanager\n   9 | from pathlib import Path\n  10 | from typing import Any, Iterator\n  11 | \n  12 | from .envelopes import utc_now_iso\n  13 | \n  14 | _CREATE_TABLE_RE = re.compile(\n  15 |     r\"\\bCREATE\\s+(?:TEMP\\s+|TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?[`\\\"\\[]?([A-Za-z_][A-Za-z0-9_]*)[`\\\"\\]]?\",\n  16 |     re.IGNORECASE,\n  17 | )\n  18 | _CREATE_INDEX_ON_RE = re.compile(\n  19 |     r\"\\bCREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?[`\\\"\\[]?[A-Za-z_][A-Za-z0-9_]*[`\\\"\\]]?\\s+ON\\s+[`\\\"\\[]?([A-Za-z_][A-Za-z0-9_]*)[`\\\"\\]]?\",\n  20 |     re.IGNORECASE,\n  21 | )\n  22 | \n  23 | _M0_MIGRATIONS: list[tuple[int, str]] = [\n  24 |     (\n  25 |         1,\n  26 |         \"\"\"\n  27 |         CREATE TABLE IF NOT EXISTS m0_schema_migrations (\n  28 |             module_id TEXT NOT NULL,\n  29 |             version INTEGER NOT NULL,\n  30 |             applied_at TEXT NOT NULL,\n  31 |             PRIMARY KEY (module_id, version)\n  32 |         );\n  33 |         \"\"\",\n  34 |     ),\n  35 |     (\n  36 |         2,\n  37 |         \"\"\"\n  38 |         CREATE TABLE IF NOT EXISTS m0_envelopes (\n  39 |             envelope_type TEXT NOT NULL,\n  40 |             subject_id TEXT NOT NULL,",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/depot.py",
+          "status": "A",
+          "additions": 299,
+          "deletions": 0,
+          "symbols": [
+            "+EnvelopeDepot",
+            "+HandoffPreconditionError"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-04 / M0-DES-04 / M0-IMPL-04 / M0-DEMO-03 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"跨模块信封交接仓（EnvelopeDepot）与三大内核只读端口桥接器。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import json\n   7 | from typing import Any, Callable, Literal, TypeVar\n   8 | \n   9 | from pydantic import BaseModel\n  10 | \n  11 | from .db_core import SQLiteKernel\n  12 | from .envelopes import (\n  13 |     BlueprintSnapshot,\n  14 |     EvolutionRuleEnvelope,\n  15 |     ExamAssessmentEnvelope,\n  16 |     ExecutiveDossierEnvelope,\n  17 |     ForensicLedgerEnvelope,\n  18 |     HardGateCheckInput,\n  19 |     HardGateHit,\n  20 |     InterviewAssessmentEnvelope,\n  21 |     InvitationTokenEnvelope,\n  22 |     KnowledgeQueryResult,\n  23 |     ParsedResumeEnvelope,\n  24 |     ScoringRouteEnvelope,\n  25 | )\n  26 | from .security import TokenPurpose, verify_purpose_token\n  27 | \n  28 | TEnvelope = TypeVar(\"TEnvelope\", bound=BaseModel)\n  29 | \n  30 | HardGateEvaluatorPort = Callable[[BlueprintSnapshot, HardGateCheckInput], list[HardGateHit]]\n  31 | KnowledgeBasePort = Callable[..., KnowledgeQueryResult]\n  32 | EvolutionRulePort = Callable[[str | None, str | None], list[EvolutionRuleEnvelope]]\n  33 | \n  34 | \n  35 | class HandoffPreconditionError(Exception):\n  36 |     \"\"\"前置交接信封缺失或状态未达标阻断（全局映射 HTTP 409 Conflict）。\"\"\"\n  37 | \n  38 |     def __init__(self, missing_stage: str, expected_status: str, detail: str) -> None:\n  39 |         super().__init__(detail)\n  40 |         self.missing_stage = missing_stage",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/envelopes.py",
+          "status": "A",
+          "additions": 483,
+          "deletions": 0,
+          "symbols": [
+            "+AgentOpsCheckResult",
+            "+AiUsageProfile",
+            "+AntiCheatEvent",
+            "+BlindEvalViewData",
+            "+BlueprintSnapshot",
+            "+ConfidenceAdjustment",
+            "+DemoRunResult",
+            "+DimensionScore",
+            "+DockerBlindUxReport",
+            "+EvolutionRuleEnvelope",
+            "+ExamAssessmentEnvelope",
+            "+ExecutiveDossierEnvelope"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-DES-01 / M0-IMPL-01 / M0-DEMO-01 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"十大不可变跨模块交接信封、共享枚举与四格沙盘契约（对齐 docs/00-BASELINE-CHARTER.md 第二节）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from datetime import datetime, timezone\n   7 | from enum import Enum\n   8 | from typing import Any, Literal\n   9 | \n  10 | from pydantic import BaseModel, ConfigDict, Field\n  11 | \n  12 | \n  13 | def utc_now_iso() -> str:\n  14 |     return datetime.now(timezone.utc).isoformat()\n  15 | \n  16 | \n  17 | class _FrozenEnvelope(BaseModel):\n  18 |     \"\"\"所有跨模块交接信封基类：严格只读，下游严禁原地篡改上游原件。\"\"\"\n  19 | \n  20 |     model_config = ConfigDict(frozen=True)\n  21 |     schema_version: str = \"2.0\"\n  22 |     produced_at: str = Field(default_factory=utc_now_iso)\n  23 | \n  24 | \n  25 | # ---------- 共享枚举 ----------\n  26 | \n  27 | \n  28 | class RouteDecision(str, Enum):\n  29 |     QUARANTINE_RETRY = \"QUARANTINE_RETRY\"\n  30 |     HARD_REJECTED = \"HARD_REJECTED\"\n  31 |     ARCHIVED_LOW_FIT = \"ARCHIVED_LOW_FIT\"\n  32 |     PAUSED_GRAY_REVIEW = \"PAUSED_GRAY_REVIEW\"\n  33 |     EXAM_ELIGIBLE = \"EXAM_ELIGIBLE\"\n  34 | \n  35 | \n  36 | class RiskTier(str, Enum):\n  37 |     LOW = \"LOW\"\n  38 |     MEDIUM = \"MEDIUM\"\n  39 |     HIGH = \"HIGH\"\n  40 |     CRITICAL = \"CRITICAL\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/handoff.py",
+          "status": "A",
+          "additions": 198,
+          "deletions": 0,
+          "symbols": [
+            "+HandoffBus",
+            "+HandoffEvent"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-04 / M0-DES-04 / M0-IMPL-04 / M0-DEMO-03 / M0-DEMO-04 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"双模阶段交接事件总线（HandoffBus）：支持正式级联推进与未挂载下游优雅停靠。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import json\n   7 | import uuid\n   8 | from dataclasses import dataclass\n   9 | from typing import Callable\n  10 | \n  11 | from .db_core import SQLiteKernel\n  12 | from .envelopes import HandoffEventRecord, HandoffEventType, utc_now_iso\n  13 | \n  14 | \n  15 | @dataclass(frozen=True)\n  16 | class HandoffEvent:\n  17 |     event_id: str\n  18 |     event_type: HandoffEventType\n  19 |     producer_module: str\n  20 |     subject_id: str\n  21 |     payload_summary: str = \"\"\n  22 |     cascade: bool = True\n  23 | \n  24 | \n  25 | HandoffHandler = Callable[[HandoffEvent], None]\n  26 | \n  27 | DEFAULT_EVENT_TARGETS: dict[HandoffEventType, list[str]] = {\n  28 |     HandoffEventType.BLUEPRINT_PUBLISHED: [\"M2\", \"M3\", \"M4\", \"M5\", \"M6\", \"M7\"],\n  29 |     HandoffEventType.RESUME_PARSED: [\"M3\", \"M9\"],\n  30 |     HandoffEventType.KNOWLEDGE_INDEXED: [\"M3\", \"M10\"],\n  31 |     HandoffEventType.FORENSICS_COMPLETED: [\"M4\", \"M10\"],\n  32 |     HandoffEventType.SCORING_ROUTED: [\"M5\", \"M10\"],\n  33 |     HandoffEventType.INVITATION_UPDATED: [\"M6\", \"M7\", \"M10\"],\n  34 |     HandoffEventType.EXAM_GRADED: [\"M5\", \"M8\", \"M10\"],\n  35 |     HandoffEventType.INTERVIEW_COMPLETED: [\"M8\", \"M10\"],\n  36 |     HandoffEventType.DOSSIER_SYNTHESIZED: [\"M9\", \"M10\"],\n  37 |     HandoffEventType.EVOLUTION_RULE_PUBLISHED: [\"M3\", \"M9\"],\n  38 | }\n  39 | \n  40 | ",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/llm_gateway.py",
+          "status": "A",
+          "additions": 101,
+          "deletions": 0,
+          "symbols": [
+            "+LLMContractError",
+            "+LLMGatewayError",
+            "+LLMTransientError",
+            "+OpenAICompatibleGateway",
+            "+classify_httpx_error"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-03 / M0-DES-03 / M0-IMPL-03 / M0-DEMO-02 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"OpenAI 兼容大模型网关与严格按 HTTP status_code 分类的错误判定器。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import json\n   7 | from typing import Any\n   8 | \n   9 | import httpx\n  10 | \n  11 | \n  12 | class LLMGatewayError(Exception):\n  13 |     \"\"\"大模型网关异常基类。\"\"\"\n  14 | \n  15 | \n  16 | class LLMTransientError(LLMGatewayError):\n  17 |     \"\"\"瞬态限流/服务不可用/超时错误（必须停驻 QUARANTINE_RETRY，严禁塌缩低分或降级正则）。\"\"\"\n  18 | \n  19 |     def __init__(self, message: str, status_code: int | None = None) -> None:\n  20 |         super().__init__(message)\n  21 |         self.status_code = status_code\n  22 | \n  23 | \n  24 | class LLMContractError(LLMGatewayError):\n  25 |     \"\"\"确定性契约/鉴权/参数错误（400/401/403/404/422）。\"\"\"\n  26 | \n  27 |     def __init__(self, message: str, status_code: int | None = None) -> None:\n  28 |         super().__init__(message)\n  29 |         self.status_code = status_code\n  30 | \n  31 | \n  32 | def classify_httpx_error(exc: Exception) -> LLMTransientError | LLMContractError:\n  33 |     \"\"\"严格读取 HTTP status_code 或异常类型分类，严禁使用 `'503' in str(exc)` 子串误判。\"\"\"\n  34 |     if isinstance(exc, (httpx.TimeoutException, httpx.ConnectError, httpx.NetworkError)):\n  35 |         return LLMTransientError(f\"模型网关网络或超时异常：{type(exc).__name__}\", status_code=None)\n  36 |     if isinstance(exc, httpx.HTTPStatusError):\n  37 |         code = exc.response.status_code\n  38 |         if code == 429 or 500 <= code <= 599:\n  39 |             return LLMTransientError(f\"模型网关瞬态故障（HTTP {code}）\", status_code=code)\n  40 |         return LLMContractError(f\"模型请求契约或鉴权错误（HTTP {code}）\", status_code=code)",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/registry.py",
+          "status": "A",
+          "additions": 270,
+          "deletions": 0,
+          "symbols": [
+            "+AIHRModuleDescriptor",
+            "+HandoffEdgeDescriptor",
+            "+ModuleRegistry",
+            "+build_default_descriptors",
+            "+build_default_edges"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-05 / M0-DES-05 / M0-IMPL-05 / M0-DEMO-04 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"十一模块注册中心与全链路有向交接拓扑蓝图。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from dataclasses import dataclass, field\n   7 | from typing import Any, Callable\n   8 | \n   9 | from fastapi import FastAPI\n  10 | \n  11 | from .db_core import SQLiteKernel\n  12 | from .depot import EnvelopeDepot\n  13 | from .handoff import HandoffBus\n  14 | \n  15 | ModuleMountFn = Callable[[FastAPI, SQLiteKernel, EnvelopeDepot, HandoffBus], None]\n  16 | \n  17 | \n  18 | @dataclass\n  19 | class AIHRModuleDescriptor:\n  20 |     module_id: str\n  21 |     title: str\n  22 |     short_summary: str\n  23 |     depends_on_modules: list[str] = field(default_factory=list)\n  24 |     upstream_envelopes: list[str] = field(default_factory=list)\n  25 |     produced_envelope: str = \"\"\n  26 |     subscribed_events: list[str] = field(default_factory=list)\n  27 |     emitted_events: list[str] = field(default_factory=list)\n  28 |     doc_path: str = \"\"\n  29 |     demo_ids: list[str] = field(default_factory=list)\n  30 |     mounted: bool = False\n  31 |     order: int = 0\n  32 |     mount: ModuleMountFn | None = None\n  33 | \n  34 |     def to_public_dict(self) -> dict[str, Any]:\n  35 |         return {\n  36 |             \"module_id\": self.module_id,\n  37 |             \"title\": self.title,\n  38 |             \"short_summary\": self.short_summary,\n  39 |             \"depends_on_modules\": self.depends_on_modules,\n  40 |             \"upstream_envelopes\": self.upstream_envelopes,",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/kernel/security.py",
+          "status": "A",
+          "additions": 101,
+          "deletions": 0,
+          "symbols": [
+            "+TokenSecurityError",
+            "+_b64url_decode",
+            "+_b64url_encode",
+            "+detect_prompt_injection_text",
+            "+sign_purpose_token",
+            "+verify_purpose_token"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-03 / M0-DES-03 / M0-IMPL-03 / M0-DEMO-02 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"无状态安全原语：HMAC 跨用途隔离签名令牌与越狱指令纯函数检测。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import base64\n   7 | import hashlib\n   8 | import hmac\n   9 | import json\n  10 | import re\n  11 | import time\n  12 | from typing import Any, Literal\n  13 | \n  14 | TokenPurpose = Literal[\"EXAM\", \"INTERVIEW\"]\n  15 | \n  16 | \n  17 | class TokenSecurityError(Exception):\n  18 |     \"\"\"令牌篡改、过期或跨用途混用异常（全局映射 HTTP 403）。\"\"\"\n  19 | \n  20 | \n  21 | def _b64url_encode(raw: bytes) -> str:\n  22 |     return base64.urlsafe_b64encode(raw).rstrip(b\"=\").decode(\"ascii\")\n  23 | \n  24 | \n  25 | def _b64url_decode(encoded: str) -> bytes:\n  26 |     pad = \"=\" * (-len(encoded) % 4)\n  27 |     return base64.urlsafe_b64decode(encoded + pad)\n  28 | \n  29 | \n  30 | def sign_purpose_token(\n  31 |     payload: dict[str, Any],\n  32 |     purpose: TokenPurpose,\n  33 |     secret: str,\n  34 |     ttl_seconds: int = 7 * 24 * 3600,\n  35 |     *,\n  36 |     now_ts: int | None = None,\n  37 | ) -> str:\n  38 |     if purpose not in (\"EXAM\", \"INTERVIEW\"):\n  39 |         raise TokenSecurityError(f\"不支持的令牌用途域：{purpose}\")\n  40 |     if not secret:",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/modules/__init__.py",
+          "status": "A",
+          "additions": 2,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-05 / M0-DES-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"AIHR 业务模块包（后续模块按 M1..M10 顺序逐批挂载）。\"\"\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/modules/m0_studio/__init__.py",
+          "status": "A",
+          "additions": 2,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"M0 总控台 API 与内置四格演示剧本包。\"\"\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/modules/m0_studio/demo_cases.py",
+          "status": "A",
+          "additions": 422,
+          "deletions": 0,
+          "symbols": [
+            "+_make_sample_envelopes",
+            "+_run_demo_01",
+            "+_run_demo_02",
+            "+_run_demo_03",
+            "+_run_demo_04",
+            "+run_m0_demo"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-FN-03 / M0-FN-04 / M0-FN-05 / M0-DEMO-01 / M0-DEMO-02 / M0-DEMO-03 / M0-DEMO-04 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"M0 内置四个真实可执行演示剧本（在临时隔离 SQLite + Depot + HandoffBus 上真实运行）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import tempfile\n   7 | import time\n   8 | from pathlib import Path\n   9 | from typing import Any\n  10 | \n  11 | import httpx\n  12 | from pydantic import ValidationError\n  13 | \n  14 | from aihr.kernel.db_core import SQLiteKernel\n  15 | from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError\n  16 | from aihr.kernel.envelopes import (\n  17 |     BlindEvalViewData,\n  18 |     BlueprintSnapshot,\n  19 |     CANONICAL_ENVELOPE_CLASSES,\n  20 |     DemoRunResult,\n  21 |     EvolutionRuleEnvelope,\n  22 |     ExamAssessmentEnvelope,\n  23 |     ExecutiveDossierEnvelope,\n  24 |     ForensicLedgerEnvelope,\n  25 |     HandoffEventRecord,\n  26 |     HandoffEventType,\n  27 |     HardGateCheckInput,\n  28 |     HardGateHit,\n  29 |     InterviewAssessmentEnvelope,\n  30 |     InvitationTokenEnvelope,\n  31 |     KnowledgeAssetType,\n  32 |     KnowledgeQueryHit,\n  33 |     KnowledgeQueryResult,\n  34 |     KnowledgeSyncEnvelope,\n  35 |     ParsedResumeEnvelope,\n  36 |     RubricDimension,\n  37 |     ScoringRouteEnvelope,\n  38 |     WorkflowStepTrace,\n  39 | )\n  40 | from aihr.kernel.handoff import HandoffBus",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "backend/aihr/modules/m0_studio/router.py",
+          "status": "A",
+          "additions": 92,
+          "deletions": 0,
+          "symbols": [
+            "+PreconditionProbeRequest",
+            "+build_m0_router"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-01 / M0-FN-02 / M0-FN-03 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"M0 REST API 路由（前缀 /api/m0）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from typing import Any, Literal\n   7 | \n   8 | from fastapi import APIRouter, HTTPException\n   9 | from pydantic import BaseModel\n  10 | \n  11 | from aihr.config import AIHRSettings\n  12 | from aihr.kernel.db_core import SQLiteKernel\n  13 | from aihr.kernel.depot import EnvelopeDepot\n  14 | from aihr.kernel.handoff import HandoffBus\n  15 | from aihr.kernel.registry import ModuleRegistry\n  16 | \n  17 | from .demo_cases import DEMO_CATALOG, run_m0_demo\n  18 | \n  19 | \n  20 | class PreconditionProbeRequest(BaseModel):\n  21 |     kind: Literal[\"missing_blueprint\", \"quarantined_resume\", \"pending_invitation\"]\n  22 |     subject_id: str = \"probe_missing\"\n  23 | \n  24 | \n  25 | def build_m0_router(\n  26 |     settings: AIHRSettings,\n  27 |     kernel: SQLiteKernel,\n  28 |     depot: EnvelopeDepot,\n  29 |     handoff_bus: HandoffBus,\n  30 |     registry: ModuleRegistry,\n  31 | ) -> APIRouter:\n  32 |     router = APIRouter(prefix=\"/api/m0\", tags=[\"M0 系统底座与总控台\"])\n  33 | \n  34 |     @router.get(\"/health\")\n  35 |     def get_health() -> dict[str, Any]:\n  36 |         # TRACE: M0-FN-02\n  37 |         return {\n  38 |             \"status\": \"ok\",\n  39 |             \"baseline_version\": \"v2.0\",\n  40 |             \"db\": kernel.health_info(),",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "docs/{TRACEABILITY-INDEX.md => 01-TRACEABILITY-INDEX.md}",
+          "status": "M",
+          "additions": 8,
+          "deletions": 8,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "",
+          "mapped_code_ids": [],
+          "is_orphan": true,
+          "in_focus_scope": false
+        },
+        {
+          "path": "frontend/index.html",
+          "status": "A",
+          "additions": 12,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | <!doctype html>\n   2 | <html lang=\"zh-CN\">\n   3 |   <head>\n   4 |     <meta charset=\"UTF-8\" />\n   5 |     <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n   6 |     <title>AIHR 招聘工作流总台</title>\n   7 |   </head>\n   8 |   <body>\n   9 |     <div id=\"root\"></div>\n  10 |     <script type=\"module\" src=\"/src/main.tsx\"></script>\n  11 |   </body>\n  12 | </html>",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/package.json",
+          "status": "A",
+          "additions": 22,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | {\n   2 |   \"name\": \"aihr-studio\",\n   3 |   \"private\": true,\n   4 |   \"version\": \"0.2.0\",\n   5 |   \"type\": \"module\",\n   6 |   \"scripts\": {\n   7 |     \"dev\": \"vite --config vite.config.mjs --configLoader native\",\n   8 |     \"build\": \"vite build --config vite.config.mjs --configLoader native\",\n   9 |     \"typecheck\": \"tsc --noEmit\"\n  10 |   },\n  11 |   \"dependencies\": {\n  12 |     \"react\": \"^19.0.0\",\n  13 |     \"react-dom\": \"^19.0.0\"\n  14 |   },\n  15 |   \"devDependencies\": {\n  16 |     \"@types/react\": \"^19.2.18\",\n  17 |     \"@types/react-dom\": \"^19.2.4\",\n  18 |     \"@vitejs/plugin-react\": \"^4.0.0\",\n  19 |     \"typescript\": \"^5.0.0\",\n  20 |     \"vite\": \"^6.0.0\"\n  21 |   }\n  22 | }",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/App.tsx",
+          "status": "A",
+          "additions": 255,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-01 / M0-FN-02 / M0-FN-03 / M0-FN-04 / M0-FN-05 / M0-DEMO-01 / M0-DEMO-02 / M0-DEMO-03 / M0-DEMO-04 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import { useEffect, useState } from \"react\";\n   4 | import { getDemos, getHealth, getRecentEvents, getSubjectHandoffs, getTopology, runM0Demo } from \"./kernel/api\";\n   5 | import { NativeDialog } from \"./kernel/NativeDialog\";\n   6 | import { StepPlayer } from \"./kernel/StepPlayer\";\n   7 | import { TopologyBar } from \"./kernel/TopologyBar\";\n   8 | import type {\n   9 |   DemoCatalogItem,\n  10 |   DemoRunResult,\n  11 |   HandoffEventRecord,\n  12 |   HealthInfo,\n  13 |   SubjectHandoffs,\n  14 |   TopologySnapshot,\n  15 | } from \"./kernel/types\";\n  16 | \n  17 | export default function App() {\n  18 |   const [topology, setTopology] = useState<TopologySnapshot | null>(null);\n  19 |   const [demos, setDemos] = useState<DemoCatalogItem[]>([]);\n  20 |   const [selectedModuleId, setSelectedModuleId] = useState(\"M0\");\n  21 |   const [activeScenarioId, setActiveScenarioId] = useState(\"\");\n  22 |   const [demoResult, setDemoResult] = useState<DemoRunResult | null>(null);\n  23 |   const [running, setRunning] = useState(false);\n  24 |   const [errorMsg, setErrorMsg] = useState(\"\");\n  25 | \n  26 |   const [healthOpen, setHealthOpen] = useState(false);\n  27 |   const [health, setHealth] = useState<HealthInfo | null>(null);\n  28 |   const [recentEvents, setRecentEvents] = useState<HandoffEventRecord[]>([]);\n  29 | \n  30 |   const [traceOpen, setTraceOpen] = useState(false);\n  31 |   const [subjectInput, setSubjectInput] = useState(\"cand_demo_001\");\n  32 |   const [traceData, setTraceData] = useState<SubjectHandoffs | null>(null);\n  33 |   const [traceError, setTraceError] = useState(\"\");\n  34 | \n  35 |   useEffect(() => {\n  36 |     Promise.all([getTopology(), getDemos()])\n  37 |       .then(([topo, demoResp]) => {\n  38 |         setTopology(topo);\n  39 |         setDemos(demoResp.demos);\n  40 |       })",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/NativeDialog.tsx",
+          "status": "A",
+          "additions": 48,
+          "deletions": 0,
+          "symbols": [
+            "+NativeDialog"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import React, { useEffect, useRef } from \"react\";\n   4 | \n   5 | interface NativeDialogProps {\n   6 |   open: boolean;\n   7 |   title: string;\n   8 |   onClose: () => void;\n   9 |   children: React.ReactNode;\n  10 | }\n  11 | \n  12 | export function NativeDialog({ open, title, onClose, children }: NativeDialogProps) {\n  13 |   const dialogRef = useRef<HTMLDialogElement | null>(null);\n  14 | \n  15 |   useEffect(() => {\n  16 |     const el = dialogRef.current;\n  17 |     if (!el) return;\n  18 |     if (open && !el.open) {\n  19 |       el.showModal();\n  20 |     } else if (!open && el.open) {\n  21 |       el.close();\n  22 |     }\n  23 |   }, [open]);\n  24 | \n  25 |   return (\n  26 |     <dialog\n  27 |       ref={dialogRef}\n  28 |       className=\"native-dialog\"\n  29 |       onCancel={(e) => {\n  30 |         e.preventDefault();\n  31 |         onClose();\n  32 |       }}\n  33 |       onClick={(e) => {\n  34 |         if (e.target === dialogRef.current) {\n  35 |           onClose();\n  36 |         }\n  37 |       }}\n  38 |     >\n  39 |       <div className=\"dialog-header\">\n  40 |         <h3 className=\"dialog-title\">{title}</h3>",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/StepPlayer.tsx",
+          "status": "A",
+          "additions": 112,
+          "deletions": 0,
+          "symbols": [
+            "+StepPlayer"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-01 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import type { DemoCatalogItem, DemoRunResult } from \"./types\";\n   4 | \n   5 | interface StepPlayerProps {\n   6 |   demos: DemoCatalogItem[];\n   7 |   activeScenarioId: string;\n   8 |   running: boolean;\n   9 |   result: DemoRunResult | null;\n  10 |   onRunScenario: (scenarioId: string) => void;\n  11 | }\n  12 | \n  13 | const STEP_STATUS_LABEL: Record<string, string> = {\n  14 |   PASS: \"通过\",\n  15 |   WARN: \"注意\",\n  16 |   BLOCKED: \"拦截\",\n  17 |   INFO: \"记录\",\n  18 | };\n  19 | \n  20 | export function StepPlayer({ demos, activeScenarioId, running, result, onRunScenario }: StepPlayerProps) {\n  21 |   return (\n  22 |     <section className=\"panel\" aria-label=\"四格流程演示框\">\n  23 |       <h2 className=\"panel-heading\">M0 系统底座演示（四格流程透视）</h2>\n  24 |       <div className=\"four-grid\">\n  25 |         <div className=\"cell-card grid-samples\">\n  26 |           <h3 className=\"cell-title\">1. 选测试案例</h3>\n  27 |           <div className=\"demo-list\">\n  28 |             {demos.map((demo) => (\n  29 |               <button\n  30 |                 key={demo.scenario_id}\n  31 |                 type=\"button\"\n  32 |                 className={`demo-item ${activeScenarioId === demo.scenario_id ? \"active\" : \"\"}`}\n  33 |                 disabled={running}\n  34 |                 onClick={() => onRunScenario(demo.scenario_id)}\n  35 |               >\n  36 |                 <div className=\"demo-item-title\">\n  37 |                   {demo.scenario_id} · {demo.title}\n  38 |                 </div>\n  39 |                 <div className=\"demo-item-summary\">{demo.summary}</div>\n  40 |               </button>",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/TopologyBar.tsx",
+          "status": "A",
+          "additions": 97,
+          "deletions": 0,
+          "symbols": [
+            "+TopologyBar"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import { useState } from \"react\";\n   4 | import { NativeDialog } from \"./NativeDialog\";\n   5 | import type { HandoffEdge, ModuleDescriptor, TopologySnapshot } from \"./types\";\n   6 | \n   7 | interface TopologyBarProps {\n   8 |   topology: TopologySnapshot;\n   9 |   selectedModuleId: string;\n  10 |   onSelectModule: (moduleId: string) => void;\n  11 | }\n  12 | \n  13 | export function TopologyBar({ topology, selectedModuleId, onSelectModule }: TopologyBarProps) {\n  14 |   const [activeEdge, setActiveEdge] = useState<HandoffEdge | null>(null);\n  15 | \n  16 |   return (\n  17 |     <section className=\"panel\" aria-label=\"十一模块流程衔接图\">\n  18 |       <div className=\"panel-heading\">\n  19 |         <span>十一模块流程衔接图（已上线 {topology.mounted_count} / {topology.module_count}）</span>\n  20 |       </div>\n  21 | \n  22 |       <div className=\"topology-grid\" role=\"tablist\" aria-label=\"选择模块\">\n  23 |         {topology.modules.map((mod: ModuleDescriptor) => {\n  24 |           const isSelected = mod.module_id === selectedModuleId;\n  25 |           return (\n  26 |             <button\n  27 |               key={mod.module_id}\n  28 |               type=\"button\"\n  29 |               role=\"tab\"\n  30 |               aria-selected={isSelected}\n  31 |               className={`module-node ${isSelected ? \"selected\" : \"\"}`}\n  32 |               onClick={() => onSelectModule(mod.module_id)}\n  33 |             >\n  34 |               <div className=\"module-node-top\">\n  35 |                 <span className=\"module-id\">{mod.module_id}</span>\n  36 |                 <span className={`status-tag ${mod.mounted ? \"mounted\" : \"pending\"}`}>\n  37 |                   {mod.mounted ? \"已上线\" : \"待开发\"}\n  38 |                 </span>\n  39 |               </div>\n  40 |               <span className=\"module-title\">{mod.title}</span>",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/api.ts",
+          "status": "A",
+          "additions": 45,
+          "deletions": 0,
+          "symbols": [
+            "+getDemos",
+            "+getHealth",
+            "+getRecentEvents",
+            "+getSubjectHandoffs",
+            "+getTopology",
+            "+runM0Demo"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-02 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import type {\n   4 |   DemoCatalogItem,\n   5 |   DemoRunResult,\n   6 |   HandoffEventRecord,\n   7 |   HealthInfo,\n   8 |   SubjectHandoffs,\n   9 |   TopologySnapshot,\n  10 | } from \"./types\";\n  11 | \n  12 | async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {\n  13 |   const resp = await fetch(url, init);\n  14 |   if (!resp.ok) {\n  15 |     const errText = await resp.text();\n  16 |     throw new Error(`请求失败（HTTP ${resp.status}）：${errText}`);\n  17 |   }\n  18 |   return (await resp.json()) as T;\n  19 | }\n  20 | \n  21 | export function getTopology(): Promise<TopologySnapshot> {\n  22 |   return fetchJson<TopologySnapshot>(\"/api/m0/topology\");\n  23 | }\n  24 | \n  25 | export function getHealth(): Promise<HealthInfo> {\n  26 |   return fetchJson<HealthInfo>(\"/api/m0/health\");\n  27 | }\n  28 | \n  29 | export function getDemos(): Promise<{ module_id: string; demos: DemoCatalogItem[] }> {\n  30 |   return fetchJson<{ module_id: string; demos: DemoCatalogItem[] }>(\"/api/m0/demos\");\n  31 | }\n  32 | \n  33 | export function runM0Demo(scenarioId: string): Promise<DemoRunResult> {\n  34 |   return fetchJson<DemoRunResult>(`/api/m0/demo/${encodeURIComponent(scenarioId)}`, {\n  35 |     method: \"POST\",\n  36 |   });\n  37 | }\n  38 | \n  39 | export function getRecentEvents(limit = 30): Promise<{ events: HandoffEventRecord[] }> {\n  40 |   return fetchJson<{ events: HandoffEventRecord[] }>(`/api/m0/events?limit=${limit}`);",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/css.d.ts",
+          "status": "A",
+          "additions": 2,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | declare module \"*.css\";",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/styles.css",
+          "status": "A",
+          "additions": 399,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | /* TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md */\n   2 | \n   3 | :root {\n   4 |   --bg: #f6f7f9;\n   5 |   --surface: #ffffff;\n   6 |   --surface-subtle: #f1f3f6;\n   7 |   --border: #d9dee6;\n   8 |   --text: #18202c;\n   9 |   --text-muted: #526072;\n  10 |   --accent: #0f62fe;\n  11 |   --accent-soft: #eaf1ff;\n  12 |   --ok: #137333;\n  13 |   --ok-soft: #e6f4ea;\n  14 |   --warn: #b06000;\n  15 |   --warn-soft: #fef3e1;\n  16 |   --danger: #b3261e;\n  17 |   --danger-soft: #fce8e6;\n  18 |   --radius: 10px;\n  19 | }\n  20 | \n  21 | * {\n  22 |   box-sizing: border-box;\n  23 | }\n  24 | \n  25 | body {\n  26 |   margin: 0;\n  27 |   font-family: \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif;\n  28 |   background: var(--bg);\n  29 |   color: var(--text);\n  30 |   line-height: 1.5;\n  31 | }\n  32 | \n  33 | .studio-shell {\n  34 |   max-width: 1380px;\n  35 |   margin: 0 auto;\n  36 |   padding: 20px 24px 40px;\n  37 | }\n  38 | \n  39 | .studio-topbar {\n  40 |   display: flex;",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/kernel/types.ts",
+          "status": "A",
+          "additions": 100,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-01 / M0-FN-04 / M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | export interface ModuleDescriptor {\n   4 |   module_id: string;\n   5 |   title: string;\n   6 |   short_summary: string;\n   7 |   depends_on_modules: string[];\n   8 |   upstream_envelopes: string[];\n   9 |   produced_envelope: string;\n  10 |   subscribed_events: string[];\n  11 |   emitted_events: string[];\n  12 |   doc_path: string;\n  13 |   demo_ids: string[];\n  14 |   mounted: boolean;\n  15 |   order: number;\n  16 | }\n  17 | \n  18 | export interface HandoffEdge {\n  19 |   edge_id: string;\n  20 |   from_module: string;\n  21 |   to_module: string;\n  22 |   carrier: string;\n  23 |   channel_type: string;\n  24 |   precondition: string;\n  25 |   summary: string;\n  26 | }\n  27 | \n  28 | export interface TopologySnapshot {\n  29 |   baseline_version: string;\n  30 |   module_count: number;\n  31 |   mounted_count: number;\n  32 |   ports: Record<string, boolean>;\n  33 |   modules: ModuleDescriptor[];\n  34 |   edges: HandoffEdge[];\n  35 | }\n  36 | \n  37 | export interface DemoCatalogItem {\n  38 |   scenario_id: string;\n  39 |   title: string;\n  40 |   summary: string;",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/src/main.tsx",
+          "status": "A",
+          "additions": 12,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \n   3 | import { StrictMode } from \"react\";\n   4 | import { createRoot } from \"react-dom/client\";\n   5 | import App from \"./App\";\n   6 | import \"./kernel/styles.css\";\n   7 | \n   8 | createRoot(document.getElementById(\"root\")!).render(\n   9 |   <StrictMode>\n  10 |     <App />\n  11 |   </StrictMode>\n  12 | );",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/tsconfig.json",
+          "status": "A",
+          "additions": 17,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | {\n   2 |   \"compilerOptions\": {\n   3 |     \"target\": \"ES2022\",\n   4 |     \"useDefineForClassFields\": true,\n   5 |     \"lib\": [\"ES2022\", \"DOM\", \"DOM.Iterable\"],\n   6 |     \"module\": \"ESNext\",\n   7 |     \"skipLibCheck\": true,\n   8 |     \"moduleResolution\": \"bundler\",\n   9 |     \"allowImportingTsExtensions\": true,\n  10 |     \"isolatedModules\": true,\n  11 |     \"moduleDetection\": \"force\",\n  12 |     \"noEmit\": true,\n  13 |     \"jsx\": \"react-jsx\",\n  14 |     \"strict\": true\n  15 |   },\n  16 |   \"include\": [\"src\"]\n  17 | }",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "frontend/vite.config.mjs",
+          "status": "A",
+          "additions": 16,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | import { defineConfig } from \"vite\";\n   2 | import react from \"@vitejs/plugin-react\";\n   3 | \n   4 | export default defineConfig({\n   5 |   plugins: [react()],\n   6 |   server: {\n   7 |     port: 5173,\n   8 |     proxy: {\n   9 |       \"/api\": \"http://127.0.0.1:8765\",\n  10 |     },\n  11 |   },\n  12 |   build: {\n  13 |     outDir: \"dist\",\n  14 |     emptyOutDir: true,\n  15 |   },\n  16 | });",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "pyproject.toml",
+          "status": "A",
+          "additions": 20,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | [build-system]\n   2 | requires = [\"setuptools>=61.0\"]\n   3 | build-backend = \"setuptools.build_meta\"\n   4 | \n   5 | [project]\n   6 | name = \"aihr\"\n   7 | version = \"0.2.0\"\n   8 | description = \"AIHR 十一模块逻辑解耦、显式交接与全链路 AI 招聘核验系统\"\n   9 | requires-python = \">=3.10\"\n  10 | dependencies = [\n  11 |     \"fastapi>=0.110.0\",\n  12 |     \"uvicorn>=0.27.0\",\n  13 |     \"pydantic>=2.6.0\",\n  14 |     \"httpx>=0.26.0\",\n  15 | ]\n  16 | \n  17 | [tool.pytest.ini_options]\n  18 | pythonpath = [\"backend\"]\n  19 | testpaths = [\"tests\"]\n  20 | addopts = \"-q --tb=short\"",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "run_server.py",
+          "status": "A",
+          "additions": 23,
+          "deletions": 0,
+          "symbols": [],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-FN-05 / M0-DES-05 -> docs/modules/M0-kernel-studio/functional.md\n   2 | \"\"\"AIHR 本地服务启动入口（默认监听 http://127.0.0.1:8765）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import sys\n   7 | from pathlib import Path\n   8 | \n   9 | import uvicorn\n  10 | \n  11 | ROOT = Path(__file__).resolve().parent\n  12 | BACKEND_DIR = ROOT / \"backend\"\n  13 | if str(BACKEND_DIR) not in sys.path:\n  14 |     sys.path.insert(0, str(BACKEND_DIR))\n  15 | \n  16 | from aihr.app import create_app  # noqa: E402\n  17 | from aihr.config import AIHRSettings  # noqa: E402\n  18 | \n  19 | settings = AIHRSettings()\n  20 | app = create_app(settings)\n  21 | \n  22 | if __name__ == \"__main__\":\n  23 |     uvicorn.run(app, host=settings.host, port=settings.port, log_level=\"info\")",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "tests/conftest.py",
+          "status": "A",
+          "additions": 29,
+          "deletions": 0,
+          "symbols": [
+            "+client",
+            "+tmp_settings"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-TC-01..05 -> docs/modules/M0-kernel-studio/implementation.md\n   2 | \"\"\"AIHR 测试公共夹具：隔离临时 SQLite 数据库与 FastAPI TestClient。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | from pathlib import Path\n   7 | \n   8 | import pytest\n   9 | from fastapi.testclient import TestClient\n  10 | \n  11 | from aihr.app import create_app\n  12 | from aihr.config import AIHRSettings\n  13 | \n  14 | \n  15 | @pytest.fixture()\n  16 | def tmp_settings(tmp_path: Path) -> AIHRSettings:\n  17 |     return AIHRSettings(\n  18 |         db_path=tmp_path / \"test_aihr.sqlite3\",\n  19 |         token_secret=\"unit-test-hmac-secret-do-not-use-in-prod\",\n  20 |         llm_api_key=\"\",\n  21 |         llm_model=\"\",\n  22 |     )\n  23 | \n  24 | \n  25 | @pytest.fixture()\n  26 | def client(tmp_settings: AIHRSettings) -> TestClient:\n  27 |     app = create_app(tmp_settings)\n  28 |     with TestClient(app) as test_client:\n  29 |         yield test_client",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        },
+        {
+          "path": "tests/modules/test_m0_kernel_studio.py",
+          "status": "A",
+          "additions": 250,
+          "deletions": 0,
+          "symbols": [
+            "+test_m0_tc_01_ten_frozen_envelopes_and_demo_01",
+            "+test_m0_tc_02_sqlite_wal_and_table_prefix_guard",
+            "+test_m0_tc_03_hmac_purpose_isolation_and_error_classification",
+            "+test_m0_tc_04_depot_precondition_409_ports_and_handoff_cascade",
+            "+test_m0_tc_05_parking_topology_ui_hygiene_and_health",
+            "+test_m0_traceability_anchors_present"
+          ],
+          "surface_changes": [],
+          "diff_hunk": "   1 | # TRACE: M0-TC-01 / M0-TC-02 / M0-TC-03 / M0-TC-04 / M0-TC-05 -> docs/modules/M0-kernel-studio/implementation.md\n   2 | \"\"\"M0 系统底座与流程总控台自动化验收测试矩阵（零 mock 核心逻辑、零 skip）。\"\"\"\n   3 | \n   4 | from __future__ import annotations\n   5 | \n   6 | import pathlib\n   7 | \n   8 | import httpx\n   9 | import pytest\n  10 | from fastapi.testclient import TestClient\n  11 | from pydantic import ValidationError\n  12 | \n  13 | from aihr.config import AIHRSettings\n  14 | from aihr.kernel.db_core import SQLiteKernel\n  15 | from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError\n  16 | from aihr.kernel.envelopes import (\n  17 |     BlindEvalViewData,\n  18 |     BlueprintSnapshot,\n  19 |     CANONICAL_ENVELOPE_CLASSES,\n  20 |     EvolutionRuleEnvelope,\n  21 |     ExamAssessmentEnvelope,\n  22 |     ExecutiveDossierEnvelope,\n  23 |     ForensicLedgerEnvelope,\n  24 |     HandoffEventType,\n  25 |     HardGateCheckInput,\n  26 |     HardGateHit,\n  27 |     InterviewAssessmentEnvelope,\n  28 |     InvitationTokenEnvelope,\n  29 |     KnowledgeAssetType,\n  30 |     KnowledgeQueryHit,\n  31 |     KnowledgeQueryResult,\n  32 |     KnowledgeSyncEnvelope,\n  33 |     ParsedResumeEnvelope,\n  34 |     RubricDimension,\n  35 |     ScoringRouteEnvelope,\n  36 | )\n  37 | from aihr.kernel.handoff import HandoffBus\n  38 | from aihr.kernel.llm_gateway import LLMContractError, LLMTransientError, classify_httpx_error\n  39 | from aihr.kernel.security import (\n  40 |     TokenSecurityError,",
+          "mapped_code_ids": [
+            "CD-000"
+          ],
+          "is_orphan": false,
+          "in_focus_scope": true
+        }
+      ],
+      "anchor_files_touched": [
+        ".anchorline/WORKBENCH.html",
+        ".anchorline/baseline.json",
+        ".anchorline/baseline_texts.json",
+        ".anchorline/diagrams/change-delta.svg",
+        ".anchorline/diagrams/master-mindmap.mmd",
+        ".anchorline/diagrams/master-mindmap.svg",
+        ".anchorline/diagrams/project-flowchart.mmd",
+        ".anchorline/diagrams/project-flowchart.svg",
+        ".anchorline/docs/00-SUPREME-BASELINE.md",
+        ".anchorline/docs/01-PRODUCT-USAGE-LOGIC.md",
+        ".anchorline/docs/02-FUNCTION-WORKFLOW-PROMPT.md",
+        ".anchorline/docs/03-CODE-ARCHITECTURE-BOUNDARY.md",
+        ".anchorline/docs/04-COUPLING-MATRIX-AND-ADR.md",
+        ".anchorline/docs/README.md"
+      ],
+      "impacted_nodes": {
+        "code_ids": [
+          "CD-000"
+        ],
+        "function_ids": [
+          "FN-000",
+          "FN-001",
+          "FN-002",
+          "FN-003",
+          "FN-004",
+          "FN-005",
+          "FN-006",
+          "FN-007",
+          "FN-008",
+          "FN-009",
+          "FN-010"
+        ],
+        "workflow_ids": [
+          "WF-001",
+          "WF-002",
+          "WF-003",
+          "WF-004"
+        ],
+        "prompt_ids": [
+          "PRM-001",
+          "PRM-002",
+          "PRM-003",
+          "PRM-004"
+        ],
+        "product_ids": [
+          "PRD-001",
+          "PRD-002",
+          "PRD-003",
+          "PRD-004",
+          "PRD-005",
+          "PRD-006",
+          "PRD-007"
+        ]
+      },
+      "usage_logic_verdict": "PLANNED_PROGRESSION",
+      "usage_logic_verdict_label": "按基线推进使用逻辑（符合既定路线）",
+      "usage_logic_details": [
+        "改动沿既定路线推进建设中产品节点 ['PRD-001', 'PRD-002', 'PRD-003', 'PRD-004', 'PRD-005', 'PRD-006', 'PRD-007']，未破坏任何已锁定公共入口、工作流或提示词契约。"
+      ],
+      "path_compliance_verdict": "NON_COMPLIANT_DRIFT_BLOCKED",
+      "path_compliance_verdict_label": "工作路径不合格（触发最高基线阻断）",
+      "gate_counts": {
+        "pass": 6,
+        "warn": 1,
+        "fail": 1,
+        "total": 8
+      },
+      "gate_results": [
+        {
+          "id": "PATH-01",
+          "name": "最高基线结构与定锁门禁",
+          "status": "PASS",
+          "detail": "基线已定锁 (v2.0)，宪章指纹校验通过"
+        },
+        {
+          "id": "PATH-02",
+          "name": "架构图与解释文档同源新鲜度",
+          "status": "PASS",
+          "detail": "全部架构图 (SVG / Mermaid .mmd) 与双向索引解释文档均与 baseline.json 哈希一致 (fresh)"
+        },
+        {
+          "id": "PATH-03",
+          "name": "焦点认领与代码改动收敛",
+          "status": "FAIL",
+          "detail": "未映射进 CD-* 的孤儿文件: docs/{TRACEABILITY-INDEX.md => 01-TRACEABILITY-INDEX.md}；超出当前认领节点范围的文件: docs/{TRACEABILITY-INDEX.md => 01-TRACEABILITY-INDEX.md}"
+        },
+        {
+          "id": "PATH-04",
+          "name": "非目标红线与模块解耦边界",
+          "status": "PASS",
+          "detail": "零 BND-* 禁区触碰，零跨模块禁止依赖 (forbidden_dependencies) 违规"
+        },
+        {
+          "id": "PATH-05",
+          "name": "产品使用逻辑防漂移门禁",
+          "status": "PASS",
+          "detail": "按基线推进使用逻辑（符合既定路线） — 改动沿既定路线推进建设中产品节点 ['PRD-001', 'PRD-002', 'PRD-003', 'PRD-004', 'PRD-005', 'PRD-006', 'PRD-007']，未破坏任何已锁定公共入口、工作流或提示词契约。"
+        },
+        {
+          "id": "PATH-06",
+          "name": "软件工作流与系统提示词参照一致性",
+          "status": "PASS",
+          "detail": "已核验 4 条工作流与 4 条系统提示词，全部与基线一致"
+        },
+        {
+          "id": "PATH-07",
+          "name": "代码·功能·产品三线验真证据门",
+          "status": "WARN",
+          "detail": "已验真节点归属源码已变更，待重验: PRD-001 (EVD EVD-003 待重验；pytest tests/modules/test_m0_kernel_studio.py)；FN-000 (EVD EVD-002 待重验；pytest tests/modules/test_m0_kernel_studio.py)；CD-000 (EVD EVD-001 待重验；重新记录 EVD-* 证据)"
+        },
+        {
+          "id": "PATH-08",
+          "name": "下一步航向与交接连续性",
+          "status": "PASS",
+          "detail": "已明确 3 项下一步推进指令"
+        }
+      ],
+      "prompt_workflow_drift": [],
+      "orphan_files": [
+        "docs/{TRACEABILITY-INDEX.md => 01-TRACEABILITY-INDEX.md}"
+      ],
+      "out_of_focus_files": [
+        "docs/{TRACEABILITY-INDEX.md => 01-TRACEABILITY-INDEX.md}"
+      ],
+      "forbidden_coupling_hits": [],
+      "boundary_hits": [],
+      "sandbox_files": [],
+      "pending_amendments": [],
+      "anchor_reconcile": {
+        "ok": true,
+        "drifted_count": 0,
+        "drifted_anchors": [],
+        "by_id": {}
+      },
+      "stale_verified_nodes": [
+        {
+          "id": "PRD-001",
+          "evd_id": "EVD-003",
+          "recorded_sha": "e9ab306352da9982",
+          "current_sha": "65fde0b8626fc75c",
+          "test_anchors": [
+            "tests/modules/test_m0_kernel_studio.py"
+          ]
+        },
+        {
+          "id": "FN-000",
+          "evd_id": "EVD-002",
+          "recorded_sha": "1bad508de5d31ec8",
+          "current_sha": "3d70fee295195c1b",
+          "test_anchors": [
+            "tests/modules/test_m0_kernel_studio.py"
+          ]
+        },
+        {
+          "id": "CD-000",
+          "evd_id": "EVD-001",
+          "recorded_sha": "1bad508de5d31ec8",
+          "current_sha": "3d70fee295195c1b",
+          "test_anchors": []
+        }
+      ],
+      "honest_verified_pct": 0.0
     }
   ],
   "product_design_philosophy": {

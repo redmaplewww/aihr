@@ -1,15 +1,15 @@
-<!-- anchorline-source-sha256: 7c14eba874c463e82d0460e86e5721ee2b90fd8d0e6479dbc8347a45057e556f -->
-<!-- anchorline-doc-sha256: 96abad25ced422722f4316ea87a1ea0f86db24b53b5a547cd8a14301d0176203 -->
+<!-- anchorline-source-sha256: 1f428067ce1830bfbed0c149eb27ec2e408ab78b266dfdc49cc77607a2884394 -->
+<!-- anchorline-doc-sha256: 28190a7fc67c97827f7bd7c3f6a11652f74968393313eeb1d2e3761900561dc3 -->
 # 04 · 代码·功能·产品三维耦合矩阵与受控变更日志
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r6` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r16` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 全链路三维耦合追踪表 (`Product ↔ Function ↔ Workflow/Prompt ↔ Code`)
 
 | 产品节点 (PRD) | 功能契约 (FN) | 工作流 / 提示词 (WF / PRM) | 代码模块与归属路径 (CD) | 当前状态 |
 | --- | --- | --- | --- | --- |
-| `PRD-001` 全流程进度总控台与单模块分步演示<br>`PRD-002` 配置岗位要求、收集简历并隐去个人隐私<br>`PRD-003` 全量 LLM 深度查假、Docker 盲盒实测、六维均衡打分与人工发信<br>`PRD-004` 18 分钟轻量友好实战笔试与及格回流发面试信<br>`PRD-005` 免摄像头七层四维 AI 追问面试与三位一体前端防作弊护栏<br>`PRD-006` 候选人全证据终审报告与全局招聘漏斗<br>`PRD-007` 招聘全景知识库沉淀与 AI 审查经验受控自进化闭环 | `FN-000` M0 跨模块档案交接仓、事件总线与三大只读端口功能 | `WF-001`, `WF-002`, `WF-003`, `WF-004` | `CD-000` M0 系统底座与流程总控台 (m0_kernel_studio) (`AGENTS.md`) | 进行中 |
+| `PRD-001` 全流程进度总控台与单模块分步演示<br>`PRD-002` 配置岗位要求、收集简历并隐去个人隐私<br>`PRD-003` 全量 LLM 深度查假、Docker 盲盒实测、六维均衡打分与人工发信<br>`PRD-004` 18 分钟轻量友好实战笔试与及格回流发面试信<br>`PRD-005` 免摄像头七层四维 AI 追问面试与三位一体前端防作弊护栏<br>`PRD-006` 候选人全证据终审报告与全局招聘漏斗<br>`PRD-007` 招聘全景知识库沉淀与 AI 审查经验受控自进化闭环 | `FN-000` M0 跨模块档案交接仓、事件总线与三大只读端口功能 | `WF-001`, `WF-002`, `WF-003`, `WF-004` | `CD-000` M0 系统底座与流程总控台 (m0_kernel_studio) (`AGENTS.md`) | 已验真 |
 | `PRD-001` 全流程进度总控台与单模块分步演示<br>`PRD-002` 配置岗位要求、收集简历并隐去个人隐私<br>`PRD-003` 全量 LLM 深度查假、Docker 盲盒实测、六维均衡打分与人工发信<br>`PRD-004` 18 分钟轻量友好实战笔试与及格回流发面试信<br>`PRD-005` 免摄像头七层四维 AI 追问面试与三位一体前端防作弊护栏 | `FN-001` M1 岗位六维标尺发布与硬淘汰判断功能 | `WF-001`, `WF-002` | `CD-000` M0 系统底座与流程总控台 (m0_kernel_studio) (`AGENTS.md`)<br>`CD-001` M1 岗位要求与淘汰红线配置 (m1_blueprint_gates) (`docs/modules/M1-blueprint-gates/**`) | 待开发 |
 | `PRD-001` 全流程进度总控台与单模块分步演示<br>`PRD-002` 配置岗位要求、收集简历并隐去个人隐私<br>`PRD-003` 全量 LLM 深度查假、Docker 盲盒实测、六维均衡打分与人工发信<br>`PRD-006` 候选人全证据终审报告与全局招聘漏斗<br>`PRD-007` 招聘全景知识库沉淀与 AI 审查经验受控自进化闭环 | `FN-002` M2 简历批量解析、白字拦截与隐私脱敏交接功能 | `WF-001`, `WF-004` | `CD-000` M0 系统底座与流程总控台 (m0_kernel_studio) (`AGENTS.md`)<br>`CD-002` M2 简历收集与隐私脱敏 (m2_ingestion_redaction) (`docs/modules/M2-ingestion-redaction/**`) | 待开发 |
 | `PRD-001` 全流程进度总控台与单模块分步演示<br>`PRD-003` 全量 LLM 深度查假、Docker 盲盒实测、六维均衡打分与人工发信<br>`PRD-004` 18 分钟轻量友好实战笔试与及格回流发面试信<br>`PRD-005` 免摄像头七层四维 AI 追问面试与三位一体前端防作弊护栏<br>`PRD-006` 候选人全证据终审报告与全局招聘漏斗<br>`PRD-007` 招聘全景知识库沉淀与 AI 审查经验受控自进化闭环 | `FN-003` M3 全量 LLM 深度查假、开源 Diff、AgentOPS 与 Docker 盲盒实测功能 | `WF-001`, `WF-003`, `WF-004`, `PRM-003`, `PRM-004` | `CD-000` M0 系统底座与流程总控台 (m0_kernel_studio) (`AGENTS.md`)<br>`CD-003` M3 简历深度查假与实测核验 (m3_static_forensics) (`docs/modules/M3-static-forensics/**`) | 待开发 |
@@ -31,4 +31,11 @@ _自最高基线锁定以来，尚无基线修订单记录。_
 
 ## 4. 三线验证证据台账 (`EVD-*`)
 
-_暂无验证证据记录。_
+| 证据 ID | 验证轨道 | 覆盖节点 | 执行命令 / 验证方法 | 结果摘要 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| `EVD-001` | `code` | `CD-000` | `tsc --noEmit && vite build && compileall && pytest tests/modules/test_m0_kernel_studio.py -v --tb=short` | 前端 TypeScript 零错误、vite build 362ms 产包、Python compileall 零错误、M0 全套 6 项单测 0.70s 全绿（含 10 类 frozen 信封、WAL 分表隔离、HMAC 防串用、HTTP 409/403、3 大只读端口、优雅停靠与 TRACE 锚点全量扫描）。 | **PASS** |
+| `EVD-002` | `function` | `FN-000` | `POST /api/m0/demo/M0-DEMO-01..04 + POST /api/m0/test-precondition-409 + GET /api/m0/topology + GET /api/m0/health` | 四组内置演示剧本（M0-DEMO-01..04）真实执行通过：前置隔离/未批复握手返回 HTTP 409、三大只读端口联调成功、未挂载下游记 AWAITING_DOWNSTREAM_MODULE、拓扑返回 11 模块与 17 条交接边。 | **PASS** |
+| `EVD-003` | `product` | `PRD-001` | `browser subagent QA on http://127.0.0.1:8765/studio` | 浏览器实测 6/6 全过，零 console 报错、零失败请求：纯中文 11 模块衔接图、点击交接边原生弹窗、四格面板回放 M0-DEMO-01..04、待开发模块诚实提示、系统运行状态弹窗显示 WAL 与 m0_* 表及 3 个只读端口。 | **PASS** |
+| `EVD-004` | `code` | `CD-000` | `tsc --noEmit && vite build && python -m compileall -q backend tests run_server.py && python -m pytest tests/modules/test_m0_kernel_studio.py -v --tb=short` | M0 内核与总控台源码编译通过（tsc 0 错、vite build 362ms、compileall 0 错），docs/01-TRACEABILITY-INDEX.md 锚点对齐且 AGENTS.md 同步后 6/6 pytest 全绿（0.56s）。 | **PASS** |
+| `EVD-005` | `function` | `FN-000` | `python -m pytest tests/modules/test_m0_kernel_studio.py -v --tb=short` | M0-TC-01..05 全量通过（10 类不可变信封、HandoffBus 级联/停靠、三大只读端口、409 前置阻断、HMAC 隔离与 LLM 严格异常分类）及源码 # TRACE: 锚点核验 6/6 全绿。 | **PASS** |
+| `EVD-006` | `product` | `PRD-001` | `浏览器子代理端到端交互验真 http://127.0.0.1:8765/studio（纯中文四格演示、11 模块拓扑、409 拦截弹窗、零控制台报错）` | 11 模块拓扑与三大只读端口连线清晰展示，四格分步沙盘演示通过，HTTP 409 前置阻断弹窗正常，6/6 项界面验真全部通过，零控制台与网络错误。 | **PASS** |

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="al-svg-root" viewBox="0 0 1440 2572" width="1440" height="2572" role="img" aria-labelledby="master-mindmap-title master-mindmap-desc" data-source-sha256="7c14eba874c463e82d0460e86e5721ee2b90fd8d0e6479dbc8347a45057e556f" data-svg-sha256="31effaa4ff11a0ac9e122052c8280431f825e33c9d19fbbdc644efdb6d3fb74d" data-generated-at="2026-12-25T18:17:45+00:00">
+<svg xmlns="http://www.w3.org/2000/svg" class="al-svg-root" viewBox="0 0 1440 2572" width="1440" height="2572" role="img" aria-labelledby="master-mindmap-title master-mindmap-desc" data-source-sha256="1f428067ce1830bfbed0c149eb27ec2e408ab78b266dfdc49cc77607a2884394" data-svg-sha256="4a78c3ac3451d9fd966a45ef36e9b0dc284a48473a76ab84f7c6bf45dde72b47" data-generated-at="2026-12-25T18:48:50+00:00">
   <title id="master-mindmap-title">AIHR 模块化智能招聘攻防系统 · 全景思维导图（点击任一节点查看完整白话说明）</title>
   <desc id="master-mindmap-desc">左翼看『对用户的产品价值与核心编排规则』，右翼看『落地的代码模块划分、阶段里程碑与不可逾越红线』。</desc>
   <defs><style>.al-svg-root { --al-paper: #FAFAFA; --al-surface: #FFFFFF; --al-lane_prd: #F0FDFA; --al-lane_prd_stroke: #99F6E4; --al-lane_fn: #EEF2FF; --al-lane_fn_stroke: #C7D2FE; --al-lane_cd: #F8FAFC; --al-lane_cd_stroke: #CBD5E1; --al-ink: #18181B; --al-muted: #52525B; --al-faint: #71717A; --al-rule: #D4D4D8; --al-accent: #0F766E; --al-accent_tint: #CCFBF1; --al-indigo: #4338CA; --al-indigo_tint: #E0E7FF; --al-verified: #15803D; --al-verified_tint: #DCFCE7; --al-active: #B45309; --al-active_tint: #FEF3C7; --al-drift: #B91C1C; --al-drift_tint: #FEE2E2; --al-planned: #52525B; --al-planned_tint: #F4F4F5; --al-polish: #7C3AED; --al-polish_tint: #EDE9FE; } [data-theme="dark"] .al-svg-root { --al-paper: #0B1220; --al-surface: #111827; --al-lane_prd: #0E2A28; --al-lane_prd_stroke: #134E4A; --al-lane_fn: #1E1B4B; --al-lane_fn_stroke: #3730A3; --al-lane_cd: #0F172A; --al-lane_cd_stroke: #334155; --al-ink: #E5E7EB; --al-muted: #9CA3AF; --al-faint: #94A3B8; --al-rule: #374151; --al-accent: #2DD4BF; --al-accent_tint: #134E4A; --al-indigo: #818CF8; --al-indigo_tint: #312E81; --al-verified: #4ADE80; --al-verified_tint: #14532D; --al-active: #FBBF24; --al-active_tint: #78350F; --al-drift: #F87171; --al-drift_tint: #7F1D1D; --al-planned: #9CA3AF; --al-planned_tint: #1F2937; --al-polish: #A78BFA; --al-polish_tint: #312E81; } .al-svg-root text { font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; } .al-svg-root .mono { font-family: 'Cascadia Mono', Consolas, 'SFMono-Regular', monospace; } .al-svg-root .svg-node { cursor: pointer; transition: opacity 0.16s ease; } .al-svg-root .svg-node:hover rect.card-main { stroke-width: 2.4px; filter: drop-shadow(0 2px 6px rgba(15,118,110,0.16)); } .al-svg-root .svg-node.node-selected rect.card-main { stroke: #0F766E !important; stroke-width: 3px !important; }</style></defs>
@@ -65,7 +65,7 @@
   <rect x="596.0" y="1240.0" width="248" height="108" rx="8" fill="var(--al-surface, #FFFFFF)" stroke="var(--al-accent, #0F766E)" stroke-width="2.6"/>
   <rect x="596.0" y="1240.0" width="248" height="6" rx="3" fill="var(--al-accent, #0F766E)"/>
   <text x="720.0" y="1274.0" text-anchor="middle" font-size="15" font-weight="700" fill="var(--al-ink, #18181B)">AIHR 模块化智能招聘攻防…</text>
-  <text x="720.0" y="1296.0" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="var(--al-accent, #0F766E)">综合 4.8% (验真 0.0%)</text>
+  <text x="720.0" y="1296.0" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="var(--al-accent, #0F766E)">综合 10.7% (验真 10.7%)</text>
   <text x="720.0" y="1316.0" text-anchor="middle" font-size="11" fill="var(--al-muted, #52525B)">产品 7 · 功能 11 · 代码 11</text>
   <text x="720.0" y="1334.0" text-anchor="middle" font-size="10.5" fill="var(--al-accent, #0F766E)">滚轮缩放 · 按住拖拽 · 点击节点看详解</text>
   <rect x="388.0" y="422.0" width="160" height="40" rx="6" fill="var(--al-surface, #FFFFFF)" stroke="var(--al-accent, #0F766E)" stroke-width="1.8"/>
@@ -73,10 +73,10 @@
   <g class="svg-node" data-node-id="PRD-001">
     <title>PRD-001 · 流程总控台与单模块演示 — 点击查看详细解释</title>
     <rect class="card-main" x="12.0" y="140.0" width="336" height="76" rx="6" fill="var(--al-surface, #FFFFFF)" stroke="var(--al-rule, #D4D4D8)" stroke-width="1.1"/>
-    <rect x="12.0" y="140.0" width="5" height="76" rx="2" fill="var(--al-active, #B45309)"/>
-    <text x="24.0" y="158.0" class="mono" font-size="10.5" font-weight="700" fill="var(--al-active, #B45309)">PRD-001</text>
-    <rect x="270.0" y="146.0" width="68" height="15" rx="3" fill="var(--al-active_tint, #FEF3C7)"/>
-    <text x="304.0" y="157.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--al-active, #B45309)">进行中</text>
+    <rect x="12.0" y="140.0" width="5" height="76" rx="2" fill="var(--al-verified, #15803D)"/>
+    <text x="24.0" y="158.0" class="mono" font-size="10.5" font-weight="700" fill="var(--al-verified, #15803D)">PRD-001</text>
+    <rect x="270.0" y="146.0" width="68" height="15" rx="3" fill="var(--al-verified_tint, #DCFCE7)"/>
+    <text x="304.0" y="157.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--al-verified, #15803D)">已验真</text>
     <text x="24.0" y="176.0" font-size="12" font-weight="700" fill="var(--al-ink, #18181B)">流程总控台与单模块演示</text>
     <text x="24.0" y="193.0" font-size="10.5" fill="var(--al-muted, #52525B)">一屏看清 11 个模块的交接路线，并支持点进任意模块…</text>
   </g>
@@ -145,10 +145,10 @@
   <g class="svg-node" data-node-id="FN-000">
     <title>FN-000 · 跨模块交接仓与三大只读端口 — 点击查看详细解释</title>
     <rect class="card-main" x="12.0" y="788.0" width="336" height="76" rx="6" fill="var(--al-surface, #FFFFFF)" stroke="var(--al-rule, #D4D4D8)" stroke-width="1.1"/>
-    <rect x="12.0" y="788.0" width="5" height="76" rx="2" fill="var(--al-active, #B45309)"/>
-    <text x="24.0" y="806.0" class="mono" font-size="10.5" font-weight="700" fill="var(--al-active, #B45309)">FN-000</text>
-    <rect x="270.0" y="794.0" width="68" height="15" rx="3" fill="var(--al-active_tint, #FEF3C7)"/>
-    <text x="304.0" y="805.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--al-active, #B45309)">进行中</text>
+    <rect x="12.0" y="788.0" width="5" height="76" rx="2" fill="var(--al-verified, #15803D)"/>
+    <text x="24.0" y="806.0" class="mono" font-size="10.5" font-weight="700" fill="var(--al-verified, #15803D)">FN-000</text>
+    <rect x="270.0" y="794.0" width="68" height="15" rx="3" fill="var(--al-verified_tint, #DCFCE7)"/>
+    <text x="304.0" y="805.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--al-verified, #15803D)">已验真</text>
     <text x="24.0" y="824.0" font-size="12" font-weight="700" fill="var(--al-ink, #18181B)">跨模块交接仓与三大只读端口</text>
     <text x="24.0" y="841.0" font-size="10.5" fill="var(--al-muted, #52525B)">统一保管各关交接档案、自动流转下一关并桥接三大只…</text>
   </g>
@@ -343,10 +343,10 @@
   <g class="svg-node" data-node-id="CD-000">
     <title>CD-000 · M0 系统底座与流程总控台 — 点击查看详细解释</title>
     <rect class="card-main" x="1092.0" y="96.0" width="336" height="76" rx="6" fill="var(--al-surface, #FFFFFF)" stroke="var(--al-rule, #D4D4D8)" stroke-width="1.1"/>
-    <rect x="1092.0" y="96.0" width="5" height="76" rx="2" fill="var(--al-active, #B45309)"/>
-    <text x="1104.0" y="114.0" class="mono" font-size="10.5" font-weight="700" fill="var(--al-active, #B45309)">CD-000</text>
-    <rect x="1350.0" y="102.0" width="68" height="15" rx="3" fill="var(--al-active_tint, #FEF3C7)"/>
-    <text x="1384.0" y="113.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--al-active, #B45309)">进行中</text>
+    <rect x="1092.0" y="96.0" width="5" height="76" rx="2" fill="var(--al-verified, #15803D)"/>
+    <text x="1104.0" y="114.0" class="mono" font-size="10.5" font-weight="700" fill="var(--al-verified, #15803D)">CD-000</text>
+    <rect x="1350.0" y="102.0" width="68" height="15" rx="3" fill="var(--al-verified_tint, #DCFCE7)"/>
+    <text x="1384.0" y="113.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--al-verified, #15803D)">已验真</text>
     <text x="1104.0" y="132.0" font-size="12" font-weight="700" fill="var(--al-ink, #18181B)">M0 系统底座与流程总控台</text>
     <text x="1104.0" y="149.0" font-size="10.5" fill="var(--al-muted, #52525B)">M0 系统底座：统一保管 10 类交接档案、9 类事件总…</text>
   </g>

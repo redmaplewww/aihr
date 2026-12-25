@@ -1,13 +1,13 @@
-<!-- anchorline-source-sha256: 7c14eba874c463e82d0460e86e5721ee2b90fd8d0e6479dbc8347a45057e556f -->
-<!-- anchorline-doc-sha256: 19db906f5d2b9472f6b463f8c01351ea600d59fdfb2a64fbd41d8c9e3f2fb700 -->
+<!-- anchorline-source-sha256: 1f428067ce1830bfbed0c149eb27ec2e408ab78b266dfdc49cc77607a2884394 -->
+<!-- anchorline-doc-sha256: e4446fe15a5ce9da326cbf7ca1b90cd79925830d75198dae2cc13ef620e628ea -->
 # 03 · 代码维度规范与模块解耦边界 (`CD-*`)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r6` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r16` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 本文档对应架构流程图 [`../diagrams/project-flowchart.svg`](../diagrams/project-flowchart.svg) 底层 **L3 代码架构泳道**。静态依赖审计器会自动扫描源码 `import`，凡命中 `forbidden_dependencies` 跨层逆向引用的改动直接判为路径违规。
 
-## `CD-000` M0 系统底座与流程总控台 (m0_kernel_studio)（分层：`infra` · 进行中）
+## `CD-000` M0 系统底座与流程总控台 (m0_kernel_studio)（分层：`infra` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M0 系统底座：统一保管 10 类交接档案、9 类事件总线与 3 个只读端口，提供总控台。
 - **通俗详解 (`plain_detail`)**：管理 m0_envelopes、m0_handoff_events 与三大只读内核端口（HardGateEvaluatorPort、KnowledgeBasePort、EvolutionRulePort），提供 /studio 十一模块交接图与四格分步演示框。
