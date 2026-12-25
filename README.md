@@ -13,25 +13,25 @@
 
 ---
 
-## 2. 九模块有向依赖与交接拓扑速览
+## 2. 九模块通俗分工与前后交接路线图
 
 ```mermaid
 flowchart LR
-    M0["M0 微内核枢纽\nEnvelopeDepot + HandoffBus"]
-    M1["M1 岗位蓝图与硬门禁源"] -->|"BlueprintSnapshot\n+ HardGatePort"| M0
-    M0 -->|"校验岗位"| M2["M2 防注入采集与双态脱敏"]
-    M2 -->|"ParsedResumeEnvelope\n(resume.parsed)"| M3["M3 五探针静态取证"]
-    M1 -.->|"年代字典/套皮库"| M3
-    M3 -->|"ForensicLedgerEnvelope\n(forensics.completed)"| M4["M4 原文引证双轴算分分流"]
-    M1 & M2 -.->|"Rubric/门禁 + 盲评原文"| M4
-    M4 -->|"ScoringRouteEnvelope\n(scoring.routed)"| M5["M5 灰区拍板与发函安全闸门"]
-    M2 -.->|"IdentityVault 真回邮"| M5
-    M5 -->|"SENT 态 EXAM 令牌握手"| M6["M6 三段式灰盒笔试与净空沙箱"]
-    M3 -.->|"核心疑点出模块B题"| M6
-    M6 -->|"exam.graded(passed)\n回流签发面试待发函"| M5
-    M5 -->|"SENT 态 INTERVIEW 令牌握手"| M7["M7 三权分立红蓝对抗面试"]
-    M3 & M6 -.->|"HYP-* 疑点 + LockedCommitment 供词锁"| M7
-    M2 & M3 & M4 & M5 & M6 & M7 -->|"全链路只读信封汇聚\n(interview.completed)"| M8["M8 法庭级三维终审卷宗与漏斗"]
+    M0["M0 系统底座与流程总控台\n档案交接仓 + 自动流转"]
+    M1["M1 岗位要求与淘汰红线"] -->|"岗位评分标准\n+ 硬淘汰规则"| M0
+    M0 -->|"核对岗位"| M2["M2 简历收集与隐私脱敏"]
+    M2 -->|"脱敏简历档案\n(resume.parsed)"| M3["M3 简历查假与代码核验"]
+    M1 -.->|"技术年份/模板词库"| M3
+    M3 -->|"简历查假疑点清单\n(forensics.completed)"| M4["M4 简历打分与初筛分流"]
+    M1 & M2 -.->|"评分权重 + 简历原话"| M4
+    M4 -->|"初筛打分与分流结果\n(scoring.routed)"| M5["M5 人工复核与考试发信"]
+    M2 -.->|"核对真实邮箱"| M5
+    M5 -->|"已批准笔试链接"| M6["M6 防代写在线实战笔试"]
+    M3 -.->|"按简历疑点出改写题"| M6
+    M6 -->|"笔试及格回流\n自动准备发面试信"| M5
+    M5 -->|"已批准面试链接"| M7["M7 免摄像头 AI 追问面试"]
+    M3 & M6 -.->|"简历疑点 + 笔试写下的参数"| M7
+    M2 & M3 & M4 & M5 & M6 & M7 -->|"只读汇总三关全部记录\n(interview.completed)"| M8["M8 终审报告与招聘漏斗"]
 ```
 
 ---
@@ -58,14 +58,14 @@ python tools/anchorline/scripts/anchorline_cli.py --root . check --strict
 
 > 按有向依赖顺序逐模块下发任务（如“下发 `M0`”）。执行器仅允许在该模块 `implementation.md` 白名单写集内编码，通过 `M0` `EnvelopeDepot + HandoffBus` 完成上下游交接握手，并在 `/studio/m{i}` 交付「上游交接输入 → 内部工作流步进 → 下游交接输出」四段式沙盘。
 
-| 批次 / 模块 | 强依赖上游交接输入 | 对外发布信封与交接事件 | 设计档 | 功能与演示档 | 实现与任务单 |
+| 开发顺序 / 模块名称 | 这一关干什么 & 从上游接什么 | 交给下一关什么结果 | 设计档 | 功能与演示档 | 实现与任务单 |
 |---|---|---|---|---|---|
-| **Batch 1 · `M0`** 微内核交接仓与拓扑底座 | 承载全模块信封注册与事件订阅 | `EnvelopeDepot` (`m0_envelopes`) + `HandoffBus` (`m0_handoff_events`) | [design.md](./docs/modules/M0-kernel-studio/design.md) | [functional.md](./docs/modules/M0-kernel-studio/functional.md) | [implementation.md](./docs/modules/M0-kernel-studio/implementation.md) |
-| **Batch 2 · `M1`** 岗位蓝图与硬门禁中心 | `M0` 交接仓与门禁端口注册器 | `BlueprintSnapshot` + `HardGateEvaluatorPort` (`blueprint.published`) | [design.md](./docs/modules/M1-blueprint-gates/design.md) | [functional.md](./docs/modules/M1-blueprint-gates/functional.md) | [implementation.md](./docs/modules/M1-blueprint-gates/implementation.md) |
-| **Batch 3 · `M2`** 防注入采集与双态脱敏 | `M1` `BlueprintSnapshot`（校验投递岗位） | `ParsedResumeEnvelope` (`resume.parsed`) | [design.md](./docs/modules/M2-ingestion-redaction/design.md) | [functional.md](./docs/modules/M2-ingestion-redaction/functional.md) | [implementation.md](./docs/modules/M2-ingestion-redaction/implementation.md) |
-| **Batch 4 · `M3`** 五探针静态真实性取证 | `M1` 年代字典/套皮库 + `M2` `OK` 态 `BlindEvalView` | `ForensicLedgerEnvelope` (`forensics.completed`) | [design.md](./docs/modules/M3-static-forensics/design.md) | [functional.md](./docs/modules/M3-static-forensics/functional.md) | [implementation.md](./docs/modules/M3-static-forensics/implementation.md) |
-| **Batch 5 · `M4`** 正交双轴评分与五态分流 | `M1` Rubric/硬门禁端口 + `M2` 盲评原文 + `M3` 取证账本 | `ScoringRouteEnvelope` (`scoring.routed`) | [design.md](./docs/modules/M4-scoring-router/design.md) | [functional.md](./docs/modules/M4-scoring-router/functional.md) | [implementation.md](./docs/modules/M4-scoring-router/implementation.md) |
-| **Batch 6 · `M5`** 灰区拍板与发函安全闸门 | `M1` 发函模式 + `M2` `IdentityVault` + `M4` 路由 + `M6` 笔试回流 | `InvitationTokenEnvelope(SENT)` (`invitation.updated`) | [design.md](./docs/modules/M5-outbox-gate/design.md) | [functional.md](./docs/modules/M5-outbox-gate/functional.md) | [implementation.md](./docs/modules/M5-outbox-gate/implementation.md) |
-| **Batch 7 · `M6`** 三段式反 AI 笔试与沙箱 | `M5` `SENT` 态 `EXAM` 令牌 + `M1` 题包 + `M3` 核心疑点 | `ExamAssessmentEnvelope` + `LockedCommitment` (`exam.graded`) | [design.md](./docs/modules/M6-adversarial-exam/design.md) | [functional.md](./docs/modules/M6-adversarial-exam/functional.md) | [implementation.md](./docs/modules/M6-adversarial-exam/implementation.md) |
-| **Batch 8 · `M7`** 三权分立红蓝对抗面试 | `M5` `SENT` 态 `INTERVIEW` 令牌 + `M1` 剧本 + `M3` 疑点 + `M6` 供词锁 | `InterviewAssessmentEnvelope` (`interview.completed`) | [design.md](./docs/modules/M7-redblue-interview/design.md) | [functional.md](./docs/modules/M7-redblue-interview/functional.md) | [implementation.md](./docs/modules/M7-redblue-interview/implementation.md) |
-| **Batch 9 · `M8`** 法庭级三维终审卷宗与漏斗 | `M1..M7` 全套已封存交接信封（纯只读汇聚） | `ExecutiveDossierEnvelope` (`dossier.synthesized`) | [design.md](./docs/modules/M8-executive-dossier/design.md) | [functional.md](./docs/modules/M8-executive-dossier/functional.md) | [implementation.md](./docs/modules/M8-executive-dossier/implementation.md) |
+| **第 1 步 · `M0` 系统底座与流程总控台** | 统一保管各关交接数据、自动推送到下一关，提供流程演示总控台 | `EnvelopeDepot` (`m0_envelopes`) + `HandoffBus` (`m0_handoff_events`) | [design.md](./docs/modules/M0-kernel-studio/design.md) | [functional.md](./docs/modules/M0-kernel-studio/functional.md) | [implementation.md](./docs/modules/M0-kernel-studio/implementation.md) |
+| **第 2 步 · `M1` 岗位要求与淘汰红线** | 设置招什么人、怎么打分、哪些硬伤直接淘汰（默认内置 AI Agent 岗） | `BlueprintSnapshot` + `HardGateEvaluatorPort` (`blueprint.published`) | [design.md](./docs/modules/M1-blueprint-gates/design.md) | [functional.md](./docs/modules/M1-blueprint-gates/functional.md) | [implementation.md](./docs/modules/M1-blueprint-gates/implementation.md) |
+| **第 3 步 · `M2` 简历收集与隐私脱敏** | 核对 `M1` 岗位后收投递/ZIP 简历，拦坏件与白字作弊，隐去姓名联系方式 | `ParsedResumeEnvelope` (`resume.parsed`) | [design.md](./docs/modules/M2-ingestion-redaction/design.md) | [functional.md](./docs/modules/M2-ingestion-redaction/functional.md) | [implementation.md](./docs/modules/M2-ingestion-redaction/implementation.md) |
+| **第 4 步 · `M3` 简历查假与代码核验** | 接收 `M2` 脱敏简历，排查夸大数字、假年份、套模板与空壳 GitHub 仓 | `ForensicLedgerEnvelope` (`forensics.completed`) | [design.md](./docs/modules/M3-static-forensics/design.md) | [functional.md](./docs/modules/M3-static-forensics/functional.md) | [implementation.md](./docs/modules/M3-static-forensics/implementation.md) |
+| **第 5 步 · `M4` 简历打分与初筛分流** | 核对 `M2` 简历原话与 `M3` 查假清单算分，分出进笔试、待人工复核或淘汰 | `ScoringRouteEnvelope` (`scoring.routed`) | [design.md](./docs/modules/M4-scoring-router/design.md) | [functional.md](./docs/modules/M4-scoring-router/functional.md) | [implementation.md](./docs/modules/M4-scoring-router/implementation.md) |
+| **第 6 步 · `M5` 人工复核与考试发信** | 承接 `M4` 初筛与 `M6` 笔试回流名单，HR 拍板可疑简历并审核发送考试通知 | `InvitationTokenEnvelope(SENT)` (`invitation.updated`) | [design.md](./docs/modules/M5-outbox-gate/design.md) | [functional.md](./docs/modules/M5-outbox-gate/functional.md) | [implementation.md](./docs/modules/M5-outbox-gate/implementation.md) |
+| **第 7 步 · `M6` 防代写在线实战笔试** | 验证 `M5` 笔试链接，结合 `M3` 疑点考代码排障+项目改写+交卷 90 秒追问 | `ExamAssessmentEnvelope` + `LockedCommitment` (`exam.graded`) | [design.md](./docs/modules/M6-adversarial-exam/design.md) | [functional.md](./docs/modules/M6-adversarial-exam/functional.md) | [implementation.md](./docs/modules/M6-adversarial-exam/implementation.md) |
+| **第 8 步 · `M7` 免摄像头 AI 追问面试** | 验证 `M5` 面试链接，拿着 `M3` 疑点与 `M6` 笔试记录深挖矛盾、防提词器 | `InterviewAssessmentEnvelope` (`interview.completed`) | [design.md](./docs/modules/M7-redblue-interview/design.md) | [functional.md](./docs/modules/M7-redblue-interview/functional.md) | [implementation.md](./docs/modules/M7-redblue-interview/implementation.md) |
+| **第 9 步 · `M8` 终审报告与招聘漏斗** | 只读汇总 `M1..M7` 全部记录，输出简历×笔试×面试对比报告与人数转化漏斗 | `ExecutiveDossierEnvelope` (`dossier.synthesized`) | [design.md](./docs/modules/M8-executive-dossier/design.md) | [functional.md](./docs/modules/M8-executive-dossier/functional.md) | [implementation.md](./docs/modules/M8-executive-dossier/implementation.md) |

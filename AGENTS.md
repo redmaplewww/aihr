@@ -8,16 +8,16 @@
 
 ## 1. 「内部工作逻辑解耦 × 跨模块显式依赖交接」架构铁律
 
-1. **九模块职责分工与有向依赖拓扑（`M0` 交接微内核 + `M1..M8` 业务模块）**：
-   - `M0`：`m0_kernel_studio`（八大不可变信封契约、**跨模块信封交接仓 `EnvelopeDepot`**、**双模阶段交接事件总线 `HandoffBus`**、分表前缀迁移器、无状态安全/网关原语 + `/studio` 全链路交接拓扑与四段式步进沙盘外壳）
-   - `M1`：`m1_blueprint_gates`（依赖 `M0` → 向 `M2..M8` 发布版本化 `BlueprintSnapshot` 岗位标尺，并向内核注册 `HardGateEvaluatorPort` 确定性硬门禁求值端口）
-   - `M2`：`m2_ingestion_redaction`（依赖 `M0 + M1` 校验岗位存在性 → 公开投递/ZIP 采集、乱码熵隔离、白字越狱扫描、双态脱敏与回邮逐字核验 → 向 `M0` 写入 `ParsedResumeEnvelope` 并发布 `resume.parsed` 交接 `M3/M4/M5/M8`）
-   - `M3`：`m3_static_forensics`（依赖 `M0 + M1 + M2`、订阅 `resume.parsed` → 五探针静态真实性取证 → 向 `M0` 写入 `ForensicLedgerEnvelope` 并发布 `forensics.completed` 交接 `M4` 算分、`M6` 模块 B 出题、`M7` 五级追问与 `M8` 终审对质）
-   - `M4`：`m4_scoring_router`（依赖 `M0 + M1 + M2 + M3`、订阅 `forensics.completed` → 原文引号强校验锚定计分、`Capability × Authenticity` 双轴算分与五态防误杀路由 → 向 `M0` 写入 `ScoringRouteEnvelope` 并发布 `scoring.routed` 交接 `M5` 与 `M8`）
-   - `M5`：`m5_outbox_gate`（双向交接枢纽：依赖 `M0 + M1 + M2 + M4 + M6`，同时订阅 `M4` `scoring.routed` 与 `M6` `exam.graded` 回流 → 灰区人工拍板、`APPROVAL_GATE / FULL_AUTO` 发函审批与 `SENT` 态 HMAC 专属令牌激活 → 为 `M6/M7` 提供开考/开面准入握手）
-   - `M6`：`m6_adversarial_exam`（依赖 `M0 + M1 + M3 + M5` → 前置握手 `M5` `SENT` 态笔试令牌，结合 `M3` 疑点运行一人一卷诱饵灰盒净空沙箱、模块 B `LockedCommitment` 供词抽取与交卷同秒 `90s` 本人 Diff 追问 → 向 `M0` 写入 `ExamAssessmentEnvelope` 并发布 `exam.graded` 回流 `M5` 发面试函、交接 `M7` 供词锁与 `M8` 卷宗）
-   - `M7`：`m7_redblue_interview`（依赖 `M0 + M1 + M3 + M5 + M6` → 前置握手 `M5` `SENT` 态面试令牌，合围 `M3` 静态疑点与 `M6` `LockedCommitment` 笔试供词锁，运行三权分立五级剥洋葱、合理谬误诱饵、`L5` 跨材料当面对质与 `25s` 反提词器打断 → 向 `M0` 写入 `InterviewAssessmentEnvelope` 并发布 `interview.completed` 交接 `M8`）
-   - `M8`：`m8_executive_dossier`（全链路交接收口层：依赖 `M0 + M1..M7`，订阅 `exam.graded / interview.completed` → 从 `EnvelopeDepot` 纯只读汇聚各阶段信封，合成《候选人三维验真终审卷宗》与全局闭合转化漏斗）
+1. **九模块职责分工与有向依赖拓扑（`M0` 底座总控 + `M1..M8` 业务模块）**：
+   - `M0` **系统底座与流程总控台**（`m0_kernel_studio`）：统一保管八大交接档案（`EnvelopeDepot`）、负责跨模块自动流转（`HandoffBus`）、分表迁移与公共安全原语，并提供 `/studio` 全流程衔接图与单模块分步演示总控台
+   - `M1` **岗位要求与淘汰红线**（`m1_blueprint_gates`，依赖 `M0`）：配置岗位评分权重、防伪词库、及格线与硬性淘汰条件，向 `M0` 发布版本化 `BlueprintSnapshot` 并注册 `HardGateEvaluatorPort` 供 `M2..M8` 统一调用
+   - `M2` **简历收集与隐私脱敏**（`m2_ingestion_redaction`，依赖 `M0 + M1`）：核对岗位存在后接收网页投递/ZIP 批量导入，拦截损坏乱码件与 1pt 隐藏白字作弊，拆出真实联系方式与盲评正文写入 `ParsedResumeEnvelope` 并触发 `resume.parsed` 交接 `M3/M4/M5/M8`
+   - `M3` **简历查假与代码核验**（`m3_static_forensics`，依赖 `M0 + M1 + M2`）：订阅 `resume.parsed` 自动排查夸大数字、时间线造假、培训班套模板与空壳 GitHub 代码仓，写入 `ForensicLedgerEnvelope` 并触发 `forensics.completed` 交接 `M4` 算分、`M6` 出题、`M7` 追问与 `M8` 终审
+   - `M4` **简历打分与初筛分流**（`m4_scoring_router`，依赖 `M0 + M1 + M2 + M3`）：订阅 `forensics.completed` 严格核对简历原文依据打分（无原话引证自动降档），按“能力分 × 可信度”做五向防误杀分流，写入 `ScoringRouteEnvelope` 并触发 `scoring.routed` 交接 `M5` 与 `M8`
+   - `M5` **人工复核与考试发信**（`m5_outbox_gate`，依赖 `M0 + M1 + M2 + M4 + M6`）：同时承接 `M4` 初筛待复核/过线名单与 `M6` 笔试及格回流名单，支持 HR 拍板、核验真实邮箱、经 `APPROVAL_GATE / FULL_AUTO` 发出通知并激活 `SENT` 态专属考试链接，解锁 `M6/M7` 开考/开面准入
+   - `M6` **防代写在线实战笔试**（`m6_adversarial_exam`，依赖 `M0 + M1 + M3 + M5`）：校验 `M5` 已发送笔试链接，结合 `M3` 简历疑点生成 35 分钟隔离沙箱代码排障题与本人项目改写题（提取 `LockedCommitment` 技术承诺），交卷同秒弹窗 `90s` 追问本人改动行；完赛写入 `ExamAssessmentEnvelope` 并触发 `exam.graded` 回流 `M5` 发面试通知、移交 `M7/M8`
+   - `M7` **免摄像头 AI 追问面试**（`m7_redblue_interview`，依赖 `M0 + M1 + M3 + M5 + M6`）：校验 `M5` 已发送面试链接，合围 `M3` 简历疑点与 `M6` 笔试技术承诺开展五层深度追问、技术陷阱测试、前后矛盾当面对质与 `25s` 快问反提词器，写入 `InterviewAssessmentEnvelope` 并触发 `interview.completed` 交接 `M8`
+   - `M8` **终审报告与招聘漏斗**（`m8_executive_dossier`，依赖 `M0 + M1..M7`）：订阅 `exam.graded / interview.completed` 从 `EnvelopeDepot` 只读汇总全流程记录，生成“简历 × 笔试 × 面试”三方对比终审报告、挤水分差值、终面追问清单与全局转化人数漏斗
 2. **明确解耦什么、耦合什么（拒绝大杂烩，也拒绝断头孤岛）**：
    - **解耦内部工作逻辑**：严禁建立单文件几百行的全局 `schemas.py`、全局 `db.py` 或千行 `AdminPage.tsx`；业务模块 `m1_*..m8_*` 之间**严禁直接横向 `import` 内部私有实现或 SQL 直查对方 `m{i}_*` 私有工作表**。
    - **显式耦合上下游交接**：所有跨模块数据依赖、前置状态握手（不满足统一抛 `HandoffPreconditionError` -> HTTP `409`）与自动级联推进，**统一通过 `M0` 的 `envelopes.py`、`EnvelopeDepot`（内核表 `m0_envelopes`）与 `HandoffBus`（内核表 `m0_handoff_events`）显式完成**。
