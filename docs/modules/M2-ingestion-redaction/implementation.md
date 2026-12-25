@@ -31,7 +31,7 @@
 
 ### M2-IMPL-04：双态脱敏、回邮逐字核验与 `EnvelopeDepot + HandoffBus` 发布（`redactor.py`, `service.py`）
 - `build_dual_views_and_verify_email(candidate_id: str, raw: RawParseResult, submitted_email: str | None) -> tuple[IdentityVaultData, BlindEvalViewData]`：抹除直接 PII，保留 `YYYY.MM` 时间跨度与仓库 URL，核验回邮原文命中。
-- 对 `parse_status == "OK"` 的新入库（或隔离重传恢复）档案：原子调用 **`depot.publish_envelope(...)` + `handoff_bus.emit("resume.parsed", "M2", candidate_id)`** 自动推动下游 `M3` 接单（支撑 `M2-DEMO-04`）。
+- 对 `parse_status == "OK"` 的新入库（或隔离重传恢复）档案：原子调用 **`depot.publish_envelope(...)` + `handoff_bus.emit("resume.parsed", "M2", candidate_id)`** 自动并行推动下游 `M3` 深度查假与 `M9` 脱敏入知识库（支撑 `M2-DEMO-04`）。
 
 ### REST 路由契约（前缀 `/api/m2` + 公开投递端）
 - `GET /api/m2/public/jobs/{job_slug}`（从 `EnvelopeDepot` 读取公开岗位简介供 `/apply/:jobSlug` 渲染）

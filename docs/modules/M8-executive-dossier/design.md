@@ -17,12 +17,12 @@
   - **订阅 `M0 HandoffBus` 的 `exam.graded` 与 `interview.completed` 事件**（笔试完赛即自动生成/刷新阶段性卷宗，面试完赛即自动合成终审完整卷宗）：
     1. **`M1` `BlueprintSnapshot`**：获取岗位标题、各维度权重基准与终审及格标尺；
     2. **`M2` `ParsedResumeEnvelope`**：受控解封 `IdentityVault` 候选人姓名/回邮用于终审展示，并统计入库与 `QUARANTINE_RETRY` 乱码隔离人数；
-    3. **`M3` `ForensicLedgerEnvelope`**：提取【简历原文主张】及【Git 提交熵 / AST 假代码行号实证】；
-    4. **`M4` `ScoringRouteEnvelope`**：提取初筛表观能力分 `claimed_capability_score` 及初筛五态分流分布；
+    3. **`M3` `ForensicLedgerEnvelope`**：提取【简历原文主张】、【LLM 必查五项与自由洞察】、【原创/开源库 `git diff` 净改动结论】、【轻量化 AgentOPS 评级】及【Docker 盲盒真实用户产品动线/UX 评分与 Bug】；
+    4. **`M4` `ScoringRouteEnvelope`**：提取初筛六维均衡分 `claimed_balanced_score`、证据覆盖度与初筛五态分流分布；
     5. **`M5` `InvitationTokenEnvelope`**：聚合待批复、已发送与无效邮箱阻断触达状态；
-    6. **`M6` `ExamAssessmentEnvelope`**：提取笔试四级沙箱得分、`locked_commitments[]` 参数承诺与 `90s` 本人 Diff 盲测答辩记录；
-    7. **`M7` `InterviewAssessmentEnvelope`**：提取经五级剥洋葱、诱饵测试与跨材料对质后的 `verified_capability_score`、`verified_authenticity_confidence` 及关键交锋原话切片。
-- **向下游交付契约**：将 `ExecutiveDossierEnvelope` 写入 `M0 EnvelopeDepot`（发布 `dossier.synthesized`）供老板/用人主管终审拍板，保持对 `M1..M7` 100% 纯只读零反向写副作用。
+    6. **`M6` `ExamAssessmentEnvelope`**：提取 18 分钟轻量笔试代码修复与短设计得分、`design_notes[]` 及温和基础防作弊参考注记（已取消 90s Diff 追问）；
+    7. **`M7` `InterviewAssessmentEnvelope`**：提取经七层四维立体深挖、四源对质后的 `verified_capability_score`、`verified_authenticity_confidence` 及防作弊切屏分级（`CLEAN | WARN | CRITICAL`）。
+- **向下游交付契约**：将 `ExecutiveDossierEnvelope` 写入 `M0 EnvelopeDepot`（发布 `dossier.synthesized`）供老板/用人主管拍板，并同步通知 **`M9`（支持 HR 一键标星沉淀为优质标杆简历）** 与 **`M10`（闭环偏差复盘）**，保持对 `M1..M7` 100% 纯只读。
 
 ---
 

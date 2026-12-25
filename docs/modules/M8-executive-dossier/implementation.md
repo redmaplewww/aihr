@@ -22,7 +22,7 @@
     1. **`handoff_bus.subscribe("exam.graded", "M8", service.on_stage_progressed)`**（刷新笔试后阶段性卷宗）；
     2. **`handoff_bus.subscribe("interview.completed", "M8", service.on_stage_progressed)`**（自动合成完整终审卷宗！）。
   - **三项主干实现契约**：
-    - **`M8-IMPL-01`（七路信封只读拉取、水分挤压差值与五档终审定性合成器，`synthesizer.py`, `service.py`）**：从 `EnvelopeDepot` 拉取 `blueprint`、`parsed`、`forensic`、`scoring`、`exam`、`interview` 信封，计算 `water_squeezed_delta = claimed_capability_score - verified_capability_score`、五档 `verdict_tier` 与 `ai_usage_profile`，落盘并写入 `depot.publish_envelope("ExecutiveDossierEnvelope", ...)` + `handoff_bus.emit("dossier.synthesized", "M8", candidate_id)`（支撑 `M8-DEMO-01`、`M8-DEMO-02`、`M8-DEMO-03`）。
+    - **`M8-IMPL-01`（七路信封只读拉取、水分挤压差值与五档终审定性合成器，`synthesizer.py`, `service.py`）**：从 `EnvelopeDepot` 拉取 `blueprint`、`parsed`、`forensic`、`scoring`、`exam`、`interview` 信封，计算 `water_squeezed_delta = claimed_balanced_score - verified_capability_score` 并汇聚 `product_ux_summary`、`oss_originality_summary`、`focus_violation_level`、五档 `verdict_tier` 与 `ai_usage_profile`，落盘并写入 `depot.publish_envelope("ExecutiveDossierEnvelope", ...)` + `handoff_bus.emit("dossier.synthesized", "M8", candidate_id)`（支撑 `M8-DEMO-01`、`M8-DEMO-02`、`M8-DEMO-03`）。
     - **`M8-IMPL-02`（跨三关主张对质矩阵、三大决定性切片与原生 `<dialog>` 卷宗，`synthesizer.py`, `ExecutiveDossierDialog.tsx`）**：绑定 `M3/M6/M7` 源信封锚点组装 `claim_reality_matrix[]`、按判别优先级取 Top-3 `decisive_moments[]` 与 2~3 条 `final_round_ammo[]`。
     - **`M8-IMPL-03`（半程阶段档案优雅降级与 `EnvelopeDepot` 全局闭合转化漏斗聚合，`funnel_stats.py`, `M8StudioPanel.tsx`）**：对仅走完初筛或笔试的档案诚实标注未考环节零崩溃，并直接基于 `EnvelopeDepot` 聚合 `M2 -> M8` 各阶段与异常隔离分支的严格闭合人数漏斗。
 

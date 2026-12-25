@@ -22,7 +22,7 @@
      - **`tampering_signals[]`（隐藏层白字/微字越狱铁证）交接给 `M4`**：供 `M4` 调用 `M1` 硬门禁端口触发 `GATE_PROMPT_INJECTION` 硬淘汰；
      - **`IdentityVault`（实名与 `email_verified` 核验结论）受控交接给 `M5` 与 `M8`**：仅供 `M5` 外发通知防退信校验与 `M8` 终审卷宗归档，严禁流入 `M3/M4` 盲审评估。
   2. **按状态门控发布 `HandoffBus` 事件**：
-     - 当 `parse_status == "OK"` 时，立即发布 **`resume.parsed`** 事件，自动级联触发下游 `M3` 执行五探针静态取证；
+     - 当 `parse_status == "OK"` 时，立即发布 **`resume.parsed`** 事件，自动并行通知 **`M3`（执行全量 LLM 深度查假与实测）** 与 **`M9`（将脱敏 `blind_eval_view` 索引入招聘全景知识库）**；
      - 当 `parse_status == "QUARANTINE_RETRY"`（文件损坏或高熵乱码）时，**仅存入交接仓隔离停驻，绝不发布向 `M3/M4` 流转的算分触发事件**，从根源阻断坏件塌缩为候选人低分。
 - **明确不做什么（Non-Goals）**：不在本模块提取工程伤疤或计算能力分，不直接对外发信。
 

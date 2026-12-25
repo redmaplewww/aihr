@@ -18,9 +18,9 @@
   1. **向 `M0 EnvelopeDepot` 发布 `BlueprintSnapshot(vN)` 并广播 `blueprint.published` 事件**：
      - **`M2` 强依赖**：公开投递与批量导入前调用 `depot.require_blueprint(job_slug)` 核验岗位存在并绑定 `blueprint_version`；
      - **`M3` 强依赖**：读取 `tech_release_catalog`（查技术年代穿越）与 `template_skeletons`（查 LSH 换壳教程套皮）；
-     - **`M4` 强依赖**：读取 `rubric_dimensions`（五维 `0..3` 级行为锚点与权重）和 `thresholds{pass_cap, gray_auth}`；
+     - **`M4` 强依赖**：读取 `rubric_dimensions`（六维评分权重（含单维度上限 `max_dim_weight <= 25%`））和 `thresholds{pass_cap, gray_auth, max_dim_weight}`；
      - **`M5` 强依赖**：读取 `outbound_mode`（`APPROVAL_GATE` / `FULL_AUTO`）；
-     - **`M6` / `M7` / `M8` 强依赖**：分别读取 `exam_cartridge_id` + `thresholds.exam_pass`、`interview_playbook_id` 及岗位标题定级基准。
+     - **`M6` / `M7` / `M8` / `M9` / `M10` 强依赖**：分别读取 `exam_cartridge_id`（默认 `ai-agent-lightweight-v1`、`exam_duration_minutes=18`）+ `thresholds.exam_pass`、`interview_playbook_id` + `interview_focus_policy{warn_limit, critical_limit}` 及岗位定级基准。
   2. **向 `M0 EnvelopeDepot` 注册 `HardGateEvaluatorPort` 只读门禁求值端口**：供 `M4`（初筛白字注入/硬底线核查）与 `M6`（笔试逾期硬门禁）通过内核端口调用，无需跨模块直接 `import m1`。
 - **明确不做什么（Non-Goals）**：不存储任何候选人简历或个人隐私，不直接改写下游任何候选人状态表。
 

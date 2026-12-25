@@ -17,7 +17,7 @@
 ## 1. 接口签名与跨模块交接接线契约（对齐 `M1-DES` / `M1-FN`）
 
 ### M1-IMPL-01：内置岗位蓝图快照与启动自动交接注册（`builtin_ai_agent.py`, `__init__.py`）
-- 内置 `ai-agent-engineer` 默认 `BlueprintSnapshot(v1)`（5 个行为锚点维度、`tech_release_catalog`、`template_skeletons`）。
+- 内置 `ai-agent-engineer` 默认 `BlueprintSnapshot(v1)`（6 个评分维度且单维权重 `<= 25%`、`exam_cartridge_id="ai-agent-lightweight-v1"`、`exam_duration_minutes=18`、`interview_focus_policy`、`tech_release_catalog`、`template_skeletons`）。
 - 在模块 `mount(app, kernel, depot, handoff_bus)` 启动钩子中：幂等落盘内置蓝图并立即调用 `depot.publish_blueprint(snapshot)`，确保下游 `M2..M8` 随时可从 `EnvelopeDepot` 读取激活标尺（支撑 `M1-DEMO-01`）。
 
 ### M1-IMPL-02：独立表持久化与 `EnvelopeDepot + HandoffBus` 双写同步（`store.py`）

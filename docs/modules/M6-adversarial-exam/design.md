@@ -1,52 +1,59 @@
-# M6 设计文档：防代写在线实战笔试与交卷即时追问
+# M6 设计文档：18 分钟轻量实战笔试
 
 ## 0. 三档双向对齐追溯表
 
 | 主干能力项 | 本设计档 (`design.md`) | 功能与演示档 (`functional.md`) | 实现与任务单 (`implementation.md`) |
 |---|---|---|---|
-| `M5` 激活令牌前置握手、可插拔题包与一人一卷同构变异 | `M6-DES-01` | `M6-FN-01` / `M6-DEMO-01` | `M6-IMPL-01` / `M6-TC-01` |
-| 模块 A 表面报错诱饵 vs 日志暗桩排障 + 白名单净空子进程沙箱 | `M6-DES-02` | `M6-FN-02` / `M6-DEMO-02` | `M6-IMPL-02` / `M6-TC-02` |
-| 模块 B 承接 `M3` 简历疑点方案重构与 `LockedCommitment` 供词抽取 | `M6-DES-03` | `M6-FN-03` / `M6-DEMO-03` | `M6-IMPL-03` / `M6-TC-03` |
-| 模块 C 交卷同秒 `90s` 本人 Diff 盲测、逾期硬门禁与 `exam.graded` 回流交接 | `M6-DES-04` | `M6-FN-04` / `M6-DEMO-03` | `M6-IMPL-04` / `M6-TC-04` |
+| `M5` 激活令牌握手、18 分钟服务端计时与轻量参数化题包 | `M6-DES-01` | `M6-FN-01` / `M6-DEMO-01` | `M6-IMPL-01` / `M6-TC-01` |
+| 第 1 题（10 分钟 · 60 分）实战代码修复与净空安全沙箱透明单测 | `M6-DES-02` | `M6-FN-02` / `M6-DEMO-02` | `M6-IMPL-02` / `M6-TC-02` |
+| 第 2 题（8 分钟 · 40 分）结合简历经历轻量工程短设计与 `design_notes[]` | `M6-DES-03` | `M6-FN-03` / `M6-DEMO-03` | `M6-IMPL-03` / `M6-TC-03` |
+| 温和基础防作弊遥测、超时处理与 `exam.graded` 回流 `M5/M7/M8` | `M6-DES-04` | `M6-FN-04` / `M6-DEMO-03` | `M6-IMPL-04` / `M6-TC-04` |
 
 ---
 
-## 1. 模块定位与上下游交接耦合契约
+## 1. 模块定位与设计取向调整（v2.0 友好化瘦身）
 
-- **核心职责**：在候选人可使用本地 AI 编程工具的现实环境下，通过 35 分钟三段式实战闭环（灰盒诱饵排障 + 个人简历方案锁定 + 交卷瞬时 90 秒本人 Diff 行级追问）筛出真懂代码的工程师，并完成“笔试过线回流发面试函”与“技术参数供词锁移交面试官”的双路交接。
-- **强依赖上游交接输入与前置握手（Upstream Coupling）**：
-  1. **与 `M5` 强制准入握手**：开考入口第一步必调 `M0` `depot.require_active_invitation(token, "EXAM")`——仅当 `InvitationTokenEnvelope` 签名为 `EXAM` 且 **`outbox_status == "SENT"`** 时放行（若仍处于 `PENDING_APPROVAL` 未批复，直接抛 `HandoffPreconditionError` -> HTTP `409` 阻断越门禁开考）；
-  2. **消费 `M1` `BlueprintSnapshot`**：读取岗位绑定的 `exam_cartridge_id` 与笔试及格线 `thresholds.exam_pass`，逾期扫描时调用 `depot.evaluate_hard_gates` 触发 `GATE_EXAM_EXPIRED`；
-  3. **消费 `M3` `ForensicLedgerEnvelope`**：读取该候选人简历中优先级最高的待核验主张与 `initial_hypotheses[]`，动态生成模块 B 专属生产容错重构题（若无高风险疑点则回退蓝图默认重构题）。
-- **向下游输出的交接契约与耦合波及面（一处完赛、三路下游强依赖）**：
-  - 将 `ExamAssessmentEnvelope` 写入 `M0 EnvelopeDepot` 并发布 **`exam.graded`** 事件（注意：不是直接 `import m5` 发邮件，而是通过 `HandoffBus` 标准事件驱动下游！）：
-    1. **回流触发 `M5`（发函安全闸门）**：当 `passed == True` 时，`M5` 订阅处理器自动接单生成该候选人的 `INTERVIEW` 面试邀约待发函（或 `FULL_AUTO` 自动发送）；
-    2. **交接给 `M7`（红蓝对抗面试）**：`locked_commitments[]`（候选人在模块 B 亲笔写下的超时阈值、批次大小、同步/异步锁机制等供词承诺）与 `SUSPECTED_AI_PROXY_EXAM` 标记成为 `M7` `L5_CROSS_ARTIFACT_CONFRONT` 跨材料当面对质的呈堂证供；
-    3. **交接给 `M8`（法庭级终审卷宗）**：填充三维对质矩阵的【笔试沙箱与行级盲测实证】列，并触发阶段性卷宗快照更新。
-- **明确不做什么（Non-Goals）**：绝不信任客户端传入的任何时间戳参数；绝不向候选人端响应泄漏后台隐藏测试断言或红方诱饵词。
+- **为什么瘦身重构**：原有 35 分钟高压多文件暗桩 + 交卷瞬时弹窗 `90s` Diff 追问攻击性过强、候选人体验差且筛选收益有限。真正的深度对抗应该留给 **`M7` 七层追问面试**；`M6` 的定位回归为 **「18 分钟轻松、公平、能检验真工程基本功的轻量实战笔试」**。
+- **核心变更**：
+  1. **总时长缩短至 18 分钟**（建议第 1 题 10 分钟 + 第 2 题 8 分钟）；
+  2. **彻底取消交卷弹窗 `90s` 本人 Diff 追问**（点击交卷即直接完成评分与交接）；
+  3. **仅保留温和基础防作弊**：轻量参数化题面（变量常量微调防直接搜答案）、净空安全子进程沙箱、静默记录切屏次数与大段粘贴字数作为参考数据（绝不弹窗恐吓、绝不自动判 0 分）；
+  4. **配套完整首套试卷方案**：见 [exam-paper-ai-agent-v1.md](./exam-paper-ai-agent-v1.md)。
+- **强依赖上游交接输入与前置握手**：
+  1. `depot.require_active_invitation(token, "EXAM")`（必须为 `M5 SENT` 态，否则 `HTTP 409`）；
+  2. `depot.require_blueprint(job_slug)`（默认绑定 `exam_cartridge_id="ai-agent-lightweight-v1"`、`exam_duration_minutes=18`）；
+  3. `depot.get_forensic_ledger(candidate_id)`（读取简历项目焦点摘要，给第 2 题带入一句自然的本人经历上下文）。
+- **向下游输出的交接契约**：
+  - 写入 `ExamAssessmentEnvelope` 并发射 **`exam.graded`**：
+    1. **`M5`**：`passed == True` 时自动回流生成 `INTERVIEW` 面试邀约待发函；
+    2. **`M7`**：交接第 1 题代码快照与第 2 题 `design_notes[]` 作为友善的延展核对素材；
+    3. **`M8` / `M10`**：填充笔试实测结果列并参与偏差观察。
 
 ---
 
 ## 2. 核心架构机制设计
 
-### M6-DES-01：`M5` 激活令牌握手、可插拔题包与一人一卷同构变异
-- 基于 `sha256(candidate_id)` 确定性变异微仓库游标字段名、幂等窗口阈值与空批回执码，确保 starter 代码、`incident_trace.log`、公开冒烟用例与后台隐藏断言四者严格同构，客户端 DTO 100% 白名单投影。
+### M6-DES-01：`M5` 令牌握手、18 分钟服务端时钟与轻量参数化题包
+- 基于 `sha256(candidate_id)` 做轻量参数替换（如重试上限 `max_retries`、超时阈值 `timeout_ms`、幂等键前缀），保证同一题逻辑完全一致、难度完全公平，同时防止直接复制现成答案。
+- 全程以服务端 `clock_fn` 计算 `started_at + 18min` 截止，绝不信任客户端时间戳。
 
-### M6-DES-02：表面报错诱饵 + 日志暗桩 + 白名单净空子进程沙箱
-- `router.py` 设显眼 `KeyError` 表面诱饵（仅修表面即可让 2 个公开冒烟用例全绿，但模块 A 封顶 `<= 35` 分）；真根因在 `state_store.py` 异常未回滚游标与 `incident_trace.log` 空批次 `batch=[]` 不变量暗桩（四级计分：冒烟 20% + 根因 40% + 暗桩 25% + 改动克制度 15%）。
-- `IsolatedPythonSandbox` 在独立临时目录以 `python -I -B` 启动子进程，白名单环境变量彻底剥离 `AIHR_* / OPENAI_* / *KEY* / *SECRET*`，超时强杀整个进程树。
+### M6-DES-02：第 1 题实战代码修复（60 分）与白名单净空沙箱透明判卷
+- 单文件核心代码 `agent_tool_runner.py`（约 70 行，含 **3 处清晰真实的 AI Agent 工程缺陷**：工具超时异常吞没未标记失败、失败重试无限循环/未封顶、无幂等键导致重复调用重复写入）。
+- 提供 2 条公开自测 + 4 条隐藏单元断言（与公开考点一致、无刻意羞辱的暗桩），运行于 `python -I -B` 白名单净空环境变量的隔离子进程沙箱，超时强杀进程树。
 
-### M6-DES-03：模块 B 承接 `M3` 疑点重构与 `LockedCommitment` 供词抽取
-- 交卷时先调 `M0` `detect_prompt_injection_text` 拦截越狱（命中记 0 分标 `PROMPT_INJECTION_ATTEMPT`），再抽取具体数值参数（如 `timeout=300ms`、`batch_size=32`）与并发机制断言写入 `locked_commitments[]`。
+### M6-DES-03：第 2 题结合本人简历的轻量工程短设计（40 分）
+- 结合 `M3` 摘取的候选人核心项目（若无则用通用场景）给出 **3 个友善短问**（每问建议 80～200 字，总计 8 分钟），聚焦超时降级、防死循环/控成本与最小上线前验收标准；经 LLM 按透明量表评分，并提取 `design_notes[]` 交接给 `M7`。
 
-### M6-DES-04：交卷瞬时服务端 `90s` 本人 Diff 盲测与 `exam.graded` 回流发布
-- 交卷同秒计算 `unified_diff` 点名本人修改的文件、行号与变量生成 2 道追问（服务端 `clock_fn` 锁定 `now + 90s`）；大块单次粘贴（零冒烟自测）且盲测失守标 `SUSPECTED_AI_PROXY_EXAM`（交 `M7` 重点核查）；封存信封入 `M0 EnvelopeDepot` 并发射 `exam.graded`。
+### M6-DES-04：温和基础防作弊遥测与 `exam.graded` 回流交接
+- 静默采集 `blur_count`（切屏次数）、`max_paste_chars`（最大单次粘贴字数）、`smoke_runs`（自测运行次数），标 `note_only=True` 仅作为后台参考注记，不触发硬淘汰或弹窗警告。
+- 交卷后直接判卷写入 `ExamAssessmentEnvelope` 并发出 `exam.graded`（逾期扫描命中 `GATE_EXAM_EXPIRED`）。
 
 ```mermaid
 flowchart LR
-    Up["前置握手与交接:\nM5 SENT态 EXAM令牌 + M1 题包 + M3 简历疑点"] --> Exam["M6 同构变异排障 + 净空子进程沙箱\n+ 模块B抽供词 + 90s 本人 Diff 追问"]
-    Exam -->|"publish(ExamAssessmentEnvelope)\n+ emit(exam.graded)"| Depot["M0 EnvelopeDepot & HandoffBus"]
-    Depot -->|"passed==True 自动回流"| M5["M5 入列 INTERVIEW 面试待发函"]
-    Depot -->|"locked_commitments[] 供词锁"| M7["M7 L5 跨材料当面对质"]
-    Depot -->|"笔试实测切片"| M8["M8 法庭级三维终审卷宗"]
+    Up["M5 SENT态 EXAM令牌\n+ M1 18分钟题包 + M3 项目焦点"] --> P1["第1题 10min / 60分\n单文件代码修复 + 透明单测沙箱"]
+    P1 --> P2["第2题 8min / 40分\n结合简历轻量短设计 (3短问)"]
+    P2 -->|"无 90s 弹窗! 直接交卷评分\n+ 温和基础遥测"| Depot["M0 EnvelopeDepot\nemit(exam.graded)"]
+    Depot -->|"passed==True 回流"| M5["M5 生成面试待发函"]
+    Depot -->|"code + design_notes[]"| M7["M7 七层面试延展素材"]
+    Depot --> M8["M8 终审报告 & M10 偏差观察"]
 ```
