@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "anchorline": {
+      "command": "python",
+      "args": [
+        "tools/anchorline/scripts/run_mcp.py"
+      ]
+    }
+  }
+}

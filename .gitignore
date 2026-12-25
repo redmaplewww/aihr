@@ -23,3 +23,8 @@ build/
 .coverage
 htmlcov/
 *.log
+
+# Local-only legacy v0 archive & per-developer AnchorLine session telemetry
+_legacy_v0/
+.anchorline/session_tracks.json
+.anchorline/runtime_warnings.json
