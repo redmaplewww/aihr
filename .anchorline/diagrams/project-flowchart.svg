@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="al-svg-root" viewBox="0 0 3312 1020" width="3312" height="1020" role="img" aria-labelledby="project-flowchart-title project-flowchart-desc" data-source-sha256="444891100b5f5a66af9e722b551e84c6b45ce766f183b97e61a08ae39d232255" data-svg-sha256="875279a3d57d461b2f983b15b7c16cae82b2c2af5159ad17f3b6b85edbb1d4c8" data-generated-at="2026-12-26T17:04:40+00:00">
+<svg xmlns="http://www.w3.org/2000/svg" class="al-svg-root" viewBox="0 0 3312 1020" width="3312" height="1020" role="img" aria-labelledby="project-flowchart-title project-flowchart-desc" data-source-sha256="2b6ca8cada54438ce87d6daa8321afbe0796ea56bbca0a4c0b0cb718056e569c" data-svg-sha256="278d742f729443d5f14b29c74e3aa8e105b75dee1557953dc161e367e23d512d" data-generated-at="2026-12-26T17:05:33+00:00">
   <title id="project-flowchart-title">AIHR 模块化智能招聘攻防系统 · 三维耦合架构流程图（点击任意节点查看白话详解）</title>
   <desc id="project-flowchart-desc">顶层管用户怎么用(PRD)，中层管规则与提示词怎么编排(FN/WF/PRM)，底层管哪些代码文件负责落地且禁止逆向乱引(CD)。</desc>
   <defs>

@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 444891100b5f5a66af9e722b551e84c6b45ce766f183b97e61a08ae39d232255 -->
-<!-- anchorline-doc-sha256: 3493310ec1551152ca861c498d9b320a98bd9e594102c426428da86f2882fb6b -->
+<!-- anchorline-source-sha256: 2b6ca8cada54438ce87d6daa8321afbe0796ea56bbca0a4c0b0cb718056e569c -->
+<!-- anchorline-doc-sha256: e9bb3468de47f0d5404e5d3e46e43729146e9c443fc410a40d86e88fb96aa180 -->
 # 04 · 代码·功能·产品三维耦合矩阵与受控变更日志
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r25` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r27` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 全链路三维耦合追踪表 (`Product ↔ Function ↔ Workflow/Prompt ↔ Code`)
@@ -45,3 +45,5 @@ _自最高基线锁定以来，尚无基线修订单记录。_
 | `EVD-010` | `function` | `FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010` | `live aispot-ds (deepseek-v4.1-flash-1214) E2E via twin inject on http://127.0.0.1:8765` | 真实大模型联调全通过：M3(46.7s) LLM_FULL_REVIEW 五项必查+5条自由洞察+5条线索并级联M4(EXAM_ELIGIBLE,70.0,4/6)；M6(6.3s) 代码60/60+真实LLM短设计35/40总分95；M10(17.5s) 合成2条规则提案并在M9标杆库精准触发RED_CARD_FP_RISK红牌预警。 | **PASS** |
 | `EVD-011` | `code` | `PRD-001, FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010, CD-000, CD-006, CD-007, CD-008` | `python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build` | 32/32 pytest passed, tsc 0 errors, vite build 122ms (index-C2nIwCvP.js) | **PASS** |
 | `EVD-012` | `function` | `FN-000, FN-006, FN-007, FN-008` | `httpx live smoke against http://127.0.0.1:8765 with aispot-ds` | seed force=true 6 candidates; M6 lin 92/6 cases/1240 chars & chen 68/2 fails; M7 6 turns/7 traj points; M8 meta-competencies 100/97/80.9 vs 38/35.5/42.1; /studio serves index-C2nIwCvP.js | **PASS** |
+| `EVD-013` | `code` | `PRD-001, FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010, CD-000, CD-006, CD-007, CD-008` | `python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build` | 32/32 pytest passed; tsc 0 errors; vite build 114ms (37 modules, index-3feFO0di.js); App.tsx decoupled via import.meta.glob | **PASS** |
+| `EVD-014` | `function` | `FN-000, FN-006, FN-007, FN-008` | `httpx live smoke against http://127.0.0.1:8765 with aispot-ds` | seed force=true 6 candidates; M6 lin 92/6 cases & chen 68/2 fails; M7 6 turns/7 traj points; M8 meta 100/97/80.9 vs 38/35.5/42.1; /studio serves verified 290kB bundle | **PASS** |

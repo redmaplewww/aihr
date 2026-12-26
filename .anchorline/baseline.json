@@ -5,7 +5,7 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 25,
+    "revision": 27,
     "baseline_version": "v2.0",
     "sandbox_whitelist": [
       "scratch/**",
@@ -25,7 +25,7 @@
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-26T17:02:18+00:00"
+    "updated_at": "2026-12-26T17:05:33+00:00"
   },
   "boundaries": [
     {
@@ -2749,6 +2749,74 @@
         "FN-006": "503918665fb33d2a",
         "FN-007": "052fe25f1813ab23",
         "FN-008": "7f48e1ecf25fcd89"
+      }
+    },
+    {
+      "id": "EVD-013",
+      "track": "code",
+      "target_ids": [
+        "PRD-001",
+        "FN-000",
+        "FN-001",
+        "FN-002",
+        "FN-003",
+        "FN-004",
+        "FN-005",
+        "FN-006",
+        "FN-007",
+        "FN-008",
+        "FN-009",
+        "FN-010",
+        "CD-000",
+        "CD-006",
+        "CD-007",
+        "CD-008"
+      ],
+      "command_or_method": "python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build",
+      "result_summary": "32/32 pytest passed; tsc 0 errors; vite build 114ms (37 modules, index-3feFO0di.js); App.tsx decoupled via import.meta.glob",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T17:05:33+00:00",
+      "code_tree_sha256": "4b68352835f70279",
+      "code_sha_by_target": {
+        "PRD-001": "4b68352835f70279",
+        "FN-000": "bc2ccf068a76d988",
+        "FN-001": "5938f1fd08d6f96e",
+        "FN-002": "5ca8e9430c977cb0",
+        "FN-003": "fe10391442f77ea1",
+        "FN-004": "e11fcf4334b3ed8a",
+        "FN-005": "f5028afe916a77be",
+        "FN-006": "b9cf5c202a7e5dfd",
+        "FN-007": "40dbc8e055cb61b7",
+        "FN-008": "d1fcba3bc0e93eb5",
+        "FN-009": "1f106c6862160283",
+        "FN-010": "59781aca80eafd96",
+        "CD-000": "bc2ccf068a76d988",
+        "CD-006": "01121376181fdf8c",
+        "CD-007": "949ccaf42632971c",
+        "CD-008": "170428b9f41cf234"
+      }
+    },
+    {
+      "id": "EVD-014",
+      "track": "function",
+      "target_ids": [
+        "FN-000",
+        "FN-006",
+        "FN-007",
+        "FN-008"
+      ],
+      "command_or_method": "httpx live smoke against http://127.0.0.1:8765 with aispot-ds",
+      "result_summary": "seed force=true 6 candidates; M6 lin 92/6 cases & chen 68/2 fails; M7 6 turns/7 traj points; M8 meta 100/97/80.9 vs 38/35.5/42.1; /studio serves verified 290kB bundle",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T17:05:33+00:00",
+      "code_tree_sha256": "06fb51f8423ecd40",
+      "code_sha_by_target": {
+        "FN-000": "bc2ccf068a76d988",
+        "FN-006": "b9cf5c202a7e5dfd",
+        "FN-007": "40dbc8e055cb61b7",
+        "FN-008": "d1fcba3bc0e93eb5"
       }
     }
   ],
