@@ -10,7 +10,7 @@ from aihr.kernel.handoff import HandoffBus, HandoffEvent
 
 from .funnel_stats import compute_funnel_overview
 from .store import DossierStore
-from .synthesizer import synthesize_dossier
+from .synthesizer import compute_meta_competencies, synthesize_dossier
 
 
 class DossierService:
@@ -57,6 +57,23 @@ class DossierService:
 
     def funnel_overview(self, job_slug: str | None = None) -> dict:
         return compute_funnel_overview(self.kernel, job_slug=job_slug)
+
+    def get_meta_competencies(self, candidate_id: str) -> dict:
+        forensic = self.depot.get_forensic_ledger(candidate_id)
+        scoring = self.depot.get_scoring_route(candidate_id)
+        exam = self.depot.get_exam_assessment(candidate_id)
+        interview = self.depot.get_interview_assessment(candidate_id)
+        return compute_meta_competencies(
+            candidate_id=candidate_id,
+            forensic=forensic,
+            scoring=scoring,
+            exam=exam,
+            interview=interview,
+        )
+
+    def list_meta_competencies(self, job_slug: str | None = None) -> list[dict]:
+        dossiers = self.store.list_all(job_slug)
+        return [self.get_meta_competencies(d.candidate_id) for d in dossiers]
 
     def on_stage_progressed(self, event: HandoffEvent) -> None:
         try:

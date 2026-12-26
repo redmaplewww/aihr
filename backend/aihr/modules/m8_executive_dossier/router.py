@@ -33,6 +33,15 @@ def build_m8_router(service: DossierService) -> APIRouter:
     def funnel_overview(job_slug: str | None = None):
         return service.funnel_overview(job_slug)
 
+    @router.get("/meta-competencies")
+    def list_meta_competencies(job_slug: str | None = None):
+        items = service.list_meta_competencies(job_slug)
+        return {"items": items, "count": len(items)}
+
+    @router.get("/meta-competencies/{candidate_id}")
+    def get_meta_competencies(candidate_id: str):
+        return service.get_meta_competencies(candidate_id)
+
     @router.get("/demos")
     def list_demos():
         return {"module_id": "M8", "demos": M8_DEMO_CATALOG}

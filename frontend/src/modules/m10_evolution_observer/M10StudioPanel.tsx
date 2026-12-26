@@ -1,6 +1,7 @@
 // TRACE: M10-FN-01..04 / M10-DEMO-01..03 -> docs/modules/M10-evolution-observer/functional.md
 import { useEffect, useState } from "react";
-import { ModuleDemoBar } from "../shared/ModuleDemoBar";
+import { DonutChart, ScoreRing } from "../../kernel/EnterpriseCharts";
+import { ModuleDemoDrawer } from "../../kernel/ModuleDemoDrawer";
 
 interface ObservationItem {
   obs_id: string;
@@ -84,19 +85,47 @@ export function M10StudioPanel() {
     await refresh();
   }
 
+  const bySrc: Record<string, number> = {};
+  for (const o of observations) bySrc[o.source_type] = (bySrc[o.source_type] || 0) + 1;
+  const avgSafety =
+    proposals.length > 0
+      ? Math.round(
+          (proposals.reduce((acc, p) => acc + (1 - (p.backtest?.gold_false_positive_rate ?? 0)), 0) / proposals.length) * 100
+        )
+      : 100;
+
   return (
-    <section className="panel">
-      <h2 className="panel-heading">
-        <span>筛查经验观察与自进化</span>
-        <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={runSynthesize}>
-          {busy ? "模型归纳中..." : "AI 总结新规则提案"}
-        </button>
-      </h2>
+    <div>
       {err && <div className="error-banner">{err}</div>}
       {msg && <div className="ok-banner">{msg}</div>}
-      <div className="split-2" style={{ marginBottom: 14 }}>
-        <div className="cell-card">
-          <h4 className="cell-title">待审规则提案（{proposals.length}）</h4>
+
+      <div className="split-2" style={{ marginBottom: 16 }}>
+        <section className="panel" style={{ marginBottom: 0 }}>
+          <h3 className="cell-title"><span>观察线索来源分布</span></h3>
+          <DonutChart
+            centerValue={observations.length}
+            centerLabel="条线索"
+            segments={Object.entries(bySrc).map(([label, value]) => ({ label, value }))}
+          />
+        </section>
+
+        <section className="panel" style={{ marginBottom: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18 }}>
+          <div>
+            <h3 className="cell-title"><span>规则影子回测安全度</span></h3>
+            <p className="muted" style={{ margin: "0 0 12px" }}>
+              新归纳的审查规则须先在 M9 历史库与优质标杆库做影子回放，避免误伤真人才。
+            </p>
+            <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={runSynthesize}>
+              {busy ? "模型归纳中..." : "AI 总结新规则提案"}
+            </button>
+          </div>
+          <ScoreRing value={avgSafety} size={86} stroke={8} label="无误伤率" sublabel="%" />
+        </section>
+      </div>
+
+      <div className="split-2">
+        <section className="panel">
+          <h3 className="cell-title">待审规则提案（{proposals.length}）</h3>
           {proposals.length === 0 ? (
             <div className="muted">暂无待审提案。</div>
           ) : (
@@ -124,9 +153,10 @@ export function M10StudioPanel() {
               </div>
             ))
           )}
-        </div>
-        <div className="cell-card">
-          <h4 className="cell-title">已生效规则（{rules.length}）</h4>
+        </section>
+
+        <section className="panel">
+          <h3 className="cell-title">已生效规则（{rules.length}）</h3>
           {rules.length === 0 ? (
             <div className="muted">当前无生效中的补充规则。</div>
           ) : (
@@ -142,7 +172,7 @@ export function M10StudioPanel() {
               </div>
             ))
           )}
-          <h4 className="cell-title" style={{ marginTop: 14 }}>近期观察线索（{observations.length}）</h4>
+          <h3 className="cell-title" style={{ marginTop: 16 }}>近期观察线索</h3>
           {observations.slice(0, 6).map((o) => (
             <div key={o.obs_id} className="step-row">
               <div className="step-head">
@@ -152,9 +182,12 @@ export function M10StudioPanel() {
               <div className="step-detail">{o.signal_summary}</div>
             </div>
           ))}
-        </div>
+        </section>
       </div>
-      <ModuleDemoBar moduleId="M10" apiBase="/api/m10" />
-    </section>
+
+      <section className="panel">
+        <ModuleDemoDrawer moduleId="M10" apiBase="/api/m10" />
+      </section>
+    </div>
   );
 }

@@ -82,6 +82,13 @@ class ExamStore:
             ).fetchall()
         return [self._row_to_dict(r) for r in rows]
 
+    def list_all_sessions(self) -> list[dict[str, Any]]:
+        with self.kernel.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM m6_exam_sessions ORDER BY updated_at DESC"
+            ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
     @staticmethod
     def _row_to_dict(row: Any) -> dict[str, Any]:
         return {

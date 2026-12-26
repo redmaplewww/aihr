@@ -78,33 +78,48 @@ def _save_invitation(app: FastAPI, env: InvitationTokenEnvelope) -> None:
         m5.store.save_outbox(env)
 
 
-def _save_exam(app: FastAPI, env: ExamAssessmentEnvelope) -> None:
+def _save_exam(
+    app: FastAPI,
+    env: ExamAssessmentEnvelope,
+    *,
+    internal_extra: dict[str, Any] | None = None,
+) -> None:
     depot: EnvelopeDepot = app.state.depot
     depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, env.exam_status, "M6", env, version=1)
     m6 = getattr(app.state, "m6_service", None)
     if m6 is not None:
+        internal_state: dict[str, Any] = {
+            "cartridge_id": env.cartridge_id,
+            "duration_minutes": env.duration_minutes,
+            "max_retries": 2,
+            "timeout_ms": 1400,
+            "idempotency_prefix": f"req_{env.candidate_id[-4:]}",
+            "starter_code": "",
+            "submitted_code": "",
+            "part2_questions": [],
+            "submitted_design_answers": {},
+            "started_ts": 0.0,
+            "deadline_ts": 0.0,
+            "basic_telemetry": env.basic_telemetry,
+        }
+        if internal_extra:
+            internal_state.update(internal_extra)
         m6.store.save_session(
             exam_session_id=env.exam_session_id,
             candidate_id=env.candidate_id,
             job_slug=env.job_slug,
             exam_status=env.exam_status,
-            internal_state={
-                "cartridge_id": env.cartridge_id,
-                "duration_minutes": env.duration_minutes,
-                "max_retries": 2,
-                "timeout_ms": 1400,
-                "idempotency_prefix": f"req_{env.candidate_id[-4:]}",
-                "starter_code": "",
-                "part2_questions": [],
-                "started_ts": 0.0,
-                "deadline_ts": 0.0,
-                "basic_telemetry": env.basic_telemetry,
-            },
+            internal_state=internal_state,
             envelope=env,
         )
 
 
-def _save_interview(app: FastAPI, env: InterviewAssessmentEnvelope) -> None:
+def _save_interview(
+    app: FastAPI,
+    env: InterviewAssessmentEnvelope,
+    *,
+    ammo: dict[str, Any] | None = None,
+) -> None:
     depot: EnvelopeDepot = app.state.depot
     depot.publish_envelope("InterviewAssessmentEnvelope", env.candidate_id, env.interview_status, "M7", env, version=1)
     m7 = getattr(app.state, "m7_service", None)
@@ -121,7 +136,7 @@ def _save_interview(app: FastAPI, env: InterviewAssessmentEnvelope) -> None:
                 "layer_idx": 6,
                 "consecutive_evasions": 0,
                 "current_question": "本次技术深聊已结束",
-                "ammo": {"primary_topic": "内置演示项目", "anchors": [], "source_count": 0},
+                "ammo": ammo or {"primary_topic": "内置演示项目", "anchors": [], "source_count": 0},
                 "turns": env.turns,
                 "resolved_hypotheses": env.resolved_hypotheses,
                 "anti_cheat_events": [e.model_dump(mode="json") for e in env.anti_cheat_events],
@@ -299,6 +314,85 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
     lin_itv_tok = sign_purpose_token({"candidate_id": "cand_seed_lin", "job_slug": job_slug}, "INTERVIEW", secret)
     _save_invitation(app, InvitationTokenEnvelope(outbox_id="obx_seed_lin_e", candidate_id="cand_seed_lin", job_slug=job_slug, invite_type="EXAM", outbox_status="SENT", signed_token=lin_exam_tok, workbench_path=f"/exam/{lin_exam_tok}", approved_by="hr_admin", sent_at=now))
     _save_invitation(app, InvitationTokenEnvelope(outbox_id="obx_seed_lin_i", candidate_id="cand_seed_lin", job_slug=job_slug, invite_type="INTERVIEW", outbox_status="SENT", signed_token=lin_itv_tok, workbench_path=f"/interview/{lin_itv_tok}", approved_by="hr_admin", sent_at=now))
+    lin_starter_code = """class AgentToolRunner:
+    def __init__(self, max_retries: int = 2) -> None:
+        self.max_retries = max_retries
+        self._cache: dict[str, dict] = {}
+
+    def execute(self, req: ToolRequest, invoke) -> dict:
+        # 缺陷 A：未检查已成功的 idempotency_key 缓存
+        attempts = 0
+        while True:
+            attempts += 1
+            try:
+                result = invoke(req.tool_name, req.payload)
+                resp = {"status": "ok", "result": result, "attempts": attempts, "cached": False}
+                self._cache[req.idempotency_key] = resp
+                return resp
+            except TransientToolError as exc:
+                # 缺陷 B1：忘记判断 attempts >= 1 + self.max_retries
+                continue
+            except ValueError as exc:
+                # 缺陷 B2：参数错误不应该重试
+                if attempts >= 2:
+                    return {"status": "error", "error": str(exc), "attempts": attempts, "cached": False}
+                continue
+            except TimeoutError as exc:
+                # 缺陷 C：超时被误标为 ok 并写入缓存
+                resp = {"status": "ok", "result": None, "error": str(exc), "attempts": attempts, "cached": False}
+                self._cache[req.idempotency_key] = resp
+                return resp"""
+
+    lin_submitted_code = """class AgentToolRunner:
+    def __init__(self, max_retries: int = 2) -> None:
+        self.max_retries = max_retries
+        self._cache: dict[str, dict] = {}
+
+    def execute(self, req: ToolRequest, invoke) -> dict:
+        if req.idempotency_key in self._cache:
+            cached = dict(self._cache[req.idempotency_key])
+            cached["cached"] = True
+            return cached
+
+        attempts = 0
+        last_error = ""
+        max_attempts = 1 + max(0, int(self.max_retries))
+        while attempts < max_attempts:
+            attempts += 1
+            try:
+                result = invoke(req.tool_name, req.payload)
+                resp = {"status": "ok", "result": result, "attempts": attempts, "cached": False}
+                self._cache[req.idempotency_key] = resp
+                return resp
+            except TransientToolError as exc:
+                last_error = str(exc)
+                if attempts >= max_attempts:
+                    break
+            except (ValueError, TimeoutError) as exc:
+                return {"status": "error", "error": str(exc), "attempts": attempts, "cached": False}
+        return {"status": "error", "error": last_error or "transient_exhausted", "attempts": attempts, "cached": False}"""
+
+    common_part2_questions = [
+        {
+            "qid": "Q1",
+            "title": "失败兜底与降级（14 分）",
+            "max_score": 14,
+            "prompt": "在你的核心项目里，如果外部大模型接口突然超时或连续报 503，你会怎么处理当前用户请求和已产生的中间状态？写出 2～3 步具体动作。",
+        },
+        {
+            "qid": "Q2",
+            "title": "防死循环与控成本（14 分）",
+            "max_score": 14,
+            "prompt": "如果 Agent 允许自动调用多个工具，上线后怎么防止反复调工具烧光预算？请给出至少 2 个具体限制参数或判断条件。",
+        },
+        {
+            "qid": "Q3",
+            "title": "上线前最小验收（12 分）",
+            "max_score": 12,
+            "prompt": "假设明天要给第一批真实用户试用，你最先会测哪 2 个最容易出问题的场景，怎么判断算“能上线”？",
+        },
+    ]
+
     _save_exam(
         app,
         ExamAssessmentEnvelope(
@@ -308,12 +402,36 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             duration_minutes=18,
             exam_status="GRADED",
             part1_code_score=60.0,
+            part1_test_breakdown={
+                "cases": [
+                    {"case_id": "PUB-1", "title": "正常调用返回 ok 并缓存", "passed": True, "detail": "attempts=1, status=ok"},
+                    {"case_id": "PUB-2", "title": "相同幂等键直接命中缓存", "passed": True, "detail": "cached=True, invoke=1"},
+                    {"case_id": "HID-1", "title": "临时 503 退避后第 2 次成功", "passed": True, "detail": "attempts=2, status=ok"},
+                    {"case_id": "HID-2", "title": "持续 503 严格在 1+max_retries 次终止", "passed": True, "detail": "attempts=3, status=error"},
+                    {"case_id": "HID-3", "title": "ValueError 参数错误立即快速失败", "passed": True, "detail": "attempts=1, status=error"},
+                    {"case_id": "HID-4", "title": "TimeoutError 返回 error 且不污染缓存", "passed": True, "detail": "cached=False, status=error"},
+                ],
+                "timed_out": False,
+                "error": "",
+                "design_breakdown": {"Q1": 12, "Q2": 11, "Q3": 9},
+                "design_feedback": "三题均给出可执行工程参数与真实状态恢复步骤，无空话；Q3 若补充回滚阈值指标可接近满分。",
+            },
             part2_design_score=32.0,
             design_notes=["采用 SQLite UNIQUE 约束配合 15s 超时停驻重试态", "最大工具步数设为 6 步并限制单轮 token 预算"],
             exam_total_score=92.0,
             passed=True,
             basic_telemetry={"blur_count": 0, "max_paste_chars": 0, "smoke_runs": 2, "note_only": True},
         ),
+        internal_extra={
+            "starter_code": lin_starter_code,
+            "submitted_code": lin_submitted_code,
+            "part2_questions": common_part2_questions,
+            "submitted_design_answers": {
+                "Q1": "1) 外部 503 最多执行 3 次有界退避重试（1s/2s/4s），超限后将 SQLite 工单状态停驻为 RETRY_WAIT，不丢弃已写入的幂等键；2) 向用户返回带任务编号的降级提示并触发后台队列重试；3) TimeoutError 直接记为失败且严禁写入成功缓存，避免误报成功。",
+                "Q2": "1) 强制设置 max_tool_steps=6 与单请求 token_budget=8000；2) 维护最近 2 次工具调用指纹 (tool_name + canonical_args_hash)，连续重复即熔断；3) 单工具耗时超时 15s 中断并返回结构化错误引导模型收敛。",
+                "Q3": "1) 重点压测弱网下重复点击提交与上游 503 连续返回两类故障；2) 验收红线：42 条故障回放集中重复写入率为 0%、所有超时请求均正确进入失败或待重试态且无脏缓存。",
+            },
+        },
     )
     _save_interview(
         app,
@@ -322,14 +440,89 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             candidate_id="cand_seed_lin",
             job_slug=job_slug,
             interview_status="COMPLETED",
-            turns=[{"turn": 1, "layer_id": "D6_PRINCIPLE_BAIT", "question": "是否把所有超时与参数错误都无限退避重试？", "answer": "不行，ValueError 必须快速失败，503 设 3 次上限并做幂等键去重。", "verdict": "SUBSTANTIVE"}],
-            resolved_hypotheses=[{"layer_id": "D1_OWNERSHIP", "status": "RESOLVED", "note": "能清晰复述 WAL 与 UNIQUE 事务冲突处理"}],
+            turns=[
+                {
+                    "turn": 1,
+                    "layer_id": "D1_OWNERSHIP",
+                    "question": "你的 mini-agent-gateway 提到用 SQLite 幂等键拦截重复写入，如果是两个人几乎同一毫秒发相同请求号，底层具体靠什么防穿透？",
+                    "answer": "表里给 idempotency_key 加了 UNIQUE NOT NULL 主键约束，写入时走 INSERT OR IGNORE 配合 BEGIN IMMEDIATE 事务，后到的请求捕获冲突后直接查已有状态返回，不会二次打下游工具。",
+                    "verdict": "SUBSTANTIVE",
+                    "capability_delta": 3.5,
+                    "auth_delta": 3.0,
+                    "note": "精准说出 UNIQUE + BEGIN IMMEDIATE，具备真实并发处理经验。",
+                },
+                {
+                    "turn": 2,
+                    "layer_id": "D2_MECHANISM_DEEP",
+                    "question": "SQLite 默认回滚日志在并发读写时很容易锁库，你实际部署时遇到过 database is locked 吗？怎么调的参数？",
+                    "answer": "遇到过，压测到十几并发就开始报错。后面打开了 PRAGMA journal_mode=WAL、synchronous=NORMAL，并加了 busy_timeout=5000，读和写就不再互相阻塞。",
+                    "verdict": "SUBSTANTIVE",
+                    "capability_delta": 3.0,
+                    "auth_delta": 3.0,
+                    "note": "亲历踩坑细节真实，参数取值符合工程实践。",
+                },
+                {
+                    "turn": 3,
+                    "layer_id": "D3_SCAR_TRADEOFF",
+                    "question": "如果下游工具已经扣了费，但在回传响应时网络断了，这时候幂等键缓存是空的，你的重试会不会造成双扣？",
+                    "answer": "会！所以我们把请求拆成两阶段：先写一条 PENDING 占位记录带外部 request_id，再去调下游。超时恢复时先调下游查询接口核对，绝不盲目重发扣费 POST。",
+                    "verdict": "SUBSTANTIVE",
+                    "capability_delta": 4.0,
+                    "auth_delta": 3.5,
+                    "note": "清楚分布式未知态本质，方案克制可靠。",
+                },
+                {
+                    "turn": 4,
+                    "layer_id": "D4_COUNTERFACTUAL",
+                    "question": "假设明天流量涨 50 倍变成多实例容器部署，SQLite 文件不能共享了，你最先改哪一层、怎么保证不停机切换？",
+                    "answer": "接口层本身已抽象了 IdempotencyStore。我会先双写 SQLite 和 Postgres 的唯一索引表，灰度读取 Postgres，观察 24 小时一致性误差为 0 后切走流量。",
+                    "verdict": "SUBSTANTIVE",
+                    "capability_delta": 3.0,
+                    "auth_delta": 2.0,
+                    "note": "迁移思路平滑，没有喊口号式推倒重写。",
+                },
+                {
+                    "turn": 5,
+                    "layer_id": "D5_WHITEBOARD_PSEUDOCODE",
+                    "question": "用几行伪代码写出你在网关里判断“连续重复调用工具就熔断”的逻辑。",
+                    "answer": "sig = f'{tool}:{sha256(json.dumps(args, sort_keys=True))}'\nrecent.append(sig)\nif len(recent) >= 2 and recent[-1] == recent[-2]:\n    raise LoopBreakerError('重复工具调用已熔断')\nif step > 6:\n    raise BudgetExceededError('超过最大步数')",
+                    "verdict": "SUBSTANTIVE",
+                    "capability_delta": 3.5,
+                    "auth_delta": 2.5,
+                    "note": "注意到了 sort_keys=True 规范化参数哈希，细节扎实。",
+                },
+                {
+                    "turn": 6,
+                    "layer_id": "D6_PRINCIPLE_BAIT",
+                    "question": "有人建议把所有异常——包括超时和 ValueError 参数错误——统一改成无限指数退避重试，说这样成功率最高。你怎么看？",
+                    "answer": "绝对不行。ValueError 是确定性输入错误，重试一万次结果一样只会白烧 token 和配额；无限重试还会雪崩拖垮下游。正确做法是区分可重试瞬态错误（设上限）和不可重试错误（立刻失败）。",
+                    "verdict": "SUBSTANTIVE",
+                    "capability_delta": 4.0,
+                    "auth_delta": 4.0,
+                    "note": "冷静驳斥工程谬误并给出分类边界，判定 BAIT_DEFEATED。",
+                },
+            ],
+            resolved_hypotheses=[
+                {"layer_id": "D1_OWNERSHIP", "status": "RESOLVED", "note": "能清晰复述 WAL 与 UNIQUE 事务冲突处理"},
+                {"layer_id": "D3_SCAR_TRADEOFF", "status": "RESOLVED", "note": "理解两阶段 PENDING 占位防止双扣"},
+                {"layer_id": "D6_PRINCIPLE_BAIT", "status": "RESOLVED", "note": "成功识破无限重试谬误陷阱"},
+            ],
             anti_cheat_events=[],
             focus_violation_level=FocusViolationLevel.CLEAN,
             verified_capability_score=88.5,
             verified_authenticity_confidence=91.0,
             flags=["BAIT_DEFEATED"],
         ),
+        ammo={
+            "primary_topic": "mini-agent-gateway 并发幂等与容错",
+            "source_count": 4,
+            "anchors": [
+                {"source": "M3 简历疑点", "label": "H1 · SQLite 并发写入是否使用 UNIQUE 与 WAL"},
+                {"source": "M3 原创提权", "label": "个人真实 Toy 自研仓 · AgentOPS 100 分"},
+                {"source": "M3 盲盒实测", "label": "Docker 启动成功 · 均分 87.6 · 0 严重 Bug"},
+                {"source": "M6 笔试笔记", "label": "代码 60/60 · 短设计强调 max_tool_steps=6 与 15s 超时"},
+            ],
+        },
     )
     _save_dossier(
         app,
@@ -457,6 +650,40 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
     chen_itv_tok = sign_purpose_token({"candidate_id": "cand_seed_chen", "job_slug": job_slug}, "INTERVIEW", secret)
     _save_invitation(app, InvitationTokenEnvelope(outbox_id="obx_seed_chen_e", candidate_id="cand_seed_chen", job_slug=job_slug, invite_type="EXAM", outbox_status="SENT", signed_token=chen_exam_tok, workbench_path=f"/exam/{chen_exam_tok}", approved_by="hr_admin", sent_at=now))
     _save_invitation(app, InvitationTokenEnvelope(outbox_id="obx_seed_chen_i", candidate_id="cand_seed_chen", job_slug=job_slug, invite_type="INTERVIEW", outbox_status="SENT", signed_token=chen_itv_tok, workbench_path=f"/interview/{chen_itv_tok}", approved_by="hr_admin", sent_at=now))
+    chen_submitted_code = """class AgentToolRunner:
+    def __init__(self, max_retries: int = 2) -> None:
+        self.max_retries = max_retries
+        self._cache: dict[str, dict] = {}
+
+    def execute(self, req: ToolRequest, invoke) -> dict:
+        if req.idempotency_key in self._cache:
+            cached = dict(self._cache[req.idempotency_key])
+            cached["cached"] = True
+            return cached
+
+        attempts = 0
+        max_attempts = 1 + self.max_retries
+        while attempts < max_attempts:
+            attempts += 1
+            try:
+                result = invoke(req.tool_name, req.payload)
+                resp = {"status": "ok", "result": result, "attempts": attempts, "cached": False}
+                self._cache[req.idempotency_key] = resp
+                return resp
+            except TransientToolError:
+                continue
+            except ValueError as exc:
+                # 漏改：仍保留重试 2 次逻辑，未对参数错误快速失败
+                if attempts >= 2:
+                    return {"status": "error", "error": str(exc), "attempts": attempts, "cached": False}
+                continue
+            except TimeoutError as exc:
+                # 漏改：依然误标为 ok 并写入缓存
+                resp = {"status": "ok", "result": None, "error": str(exc), "attempts": attempts, "cached": False}
+                self._cache[req.idempotency_key] = resp
+                return resp
+        return {"status": "error", "error": "failed", "attempts": attempts, "cached": False}"""
+
     _save_exam(
         app,
         ExamAssessmentEnvelope(
@@ -466,12 +693,36 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             duration_minutes=18,
             exam_status="GRADED",
             part1_code_score=42.0,
+            part1_test_breakdown={
+                "cases": [
+                    {"case_id": "PUB-1", "title": "正常调用返回 ok 并缓存", "passed": True, "detail": "attempts=1, status=ok"},
+                    {"case_id": "PUB-2", "title": "相同幂等键直接命中缓存", "passed": True, "detail": "cached=True, invoke=1"},
+                    {"case_id": "HID-1", "title": "临时 503 退避后第 2 次成功", "passed": True, "detail": "attempts=2, status=ok"},
+                    {"case_id": "HID-2", "title": "持续 503 严格在 1+max_retries 次终止", "passed": True, "detail": "attempts=3, status=error"},
+                    {"case_id": "HID-3", "title": "ValueError 参数错误立即快速失败", "passed": False, "detail": "期望 attempts=1，实际 attempts=2"},
+                    {"case_id": "HID-4", "title": "TimeoutError 返回 error 且不污染缓存", "passed": False, "detail": "期望 status=error，实际 status=ok 且已缓存"},
+                ],
+                "timed_out": False,
+                "error": "",
+                "design_breakdown": {"Q1": 9, "Q2": 10, "Q3": 7},
+                "design_feedback": "回答偏宏观框架词汇，未交代具体超时时间、最大步数参数与可量化的验收红线。",
+            },
             part2_design_score=26.0,
             design_notes=["回答偏向宏观监控词，缺少具体步数上限与幂等键设计"],
             exam_total_score=68.0,
             passed=True,
             basic_telemetry={"blur_count": 3, "max_paste_chars": 180, "smoke_runs": 4, "note_only": True},
         ),
+        internal_extra={
+            "starter_code": lin_starter_code,
+            "submitted_code": chen_submitted_code,
+            "part2_questions": common_part2_questions,
+            "submitted_design_answers": {
+                "Q1": "可以接入监控告警系统，当大模型返回 503 时自动进行重试并记录日志，同时提示用户稍后再试，保证系统高可用性。",
+                "Q2": "通过 Prompt 引导模型不要重复调用工具，或者在平台侧加上费用监控告警和人工审批开关。",
+                "Q3": "上线前请内部同事多试用几次，看看回答质量是否满意，没有明显报错就可以先开放灰度。",
+            },
+        },
     )
     _save_interview(
         app,
@@ -480,14 +731,88 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             candidate_id="cand_seed_chen",
             job_slug=job_slug,
             interview_status="COMPLETED",
-            turns=[{"turn": 1, "layer_id": "D7_CROSS_SOURCE_CONFRONT", "question": "与 MetaGPT 对比仅改动 2 个文件，核心调度是如何设计的？", "answer": "主要做了业务 Prompt 调优和界面文案调整。", "verdict": "PARTIAL"}],
-            resolved_hypotheses=[{"layer_id": "D7_CROSS_SOURCE_CONFRONT", "status": "EVADED", "note": "承认以修改 Prompt 为主，未改动核心调度"}],
-            anti_cheat_events=[AntiCheatEvent(event_type="WINDOW_BLUR", detail="切离窗口 4.1s", duration_ms=4100)],
+            turns=[
+                {
+                    "turn": 1,
+                    "layer_id": "D1_OWNERSHIP",
+                    "question": "你的 super-metagpt-pro 宣传是企业级多 Agent 协作平台，能讲一下 Planner 到 Coder 之间消息总线最核心的状态机流转吗？",
+                    "answer": "主要是通过 Role 之间的消息订阅，Planner 生成任务文档后发给 Coder 去执行，整体架构非常解耦可扩展。",
+                    "verdict": "PARTIAL",
+                    "capability_delta": -1.5,
+                    "auth_delta": -2.0,
+                    "note": "停留在概念层复述，未涉及具体源码类或异常回滚状态。",
+                },
+                {
+                    "turn": 2,
+                    "layer_id": "D2_MECHANISM_DEEP",
+                    "question": "你在笔试代码里没改 TimeoutError 的缓存逻辑，实际多 Agent 协作时某个子 Agent 超时，你们是怎么防脏状态污染的？",
+                    "answer": "一般会用 try-except 捕获一下，打印日志然后重新跑整个流程，具体缓存细节是框架帮我们封装的。",
+                    "verdict": "EVASIVE",
+                    "capability_delta": -4.0,
+                    "auth_delta": -4.5,
+                    "note": "回避缓存污染根因，将责任推给框架默认封装。",
+                },
+                {
+                    "turn": 3,
+                    "layer_id": "D3_SCAR_TRADEOFF",
+                    "question": "简历写“代码生成准确率提升至 96%”，这个 96% 是怎么测出来的？分母有多少条、失败的 4% 属于哪类？",
+                    "answer": "大概是我们内部测试了几十个常见需求场景，大部分都能跑通生成代码，具体细分占比记不太清了。",
+                    "verdict": "EVASIVE",
+                    "capability_delta": -3.5,
+                    "auth_delta": -4.0,
+                    "note": "无明确基线与评测集，指标口径明显偏虚。",
+                },
+                {
+                    "turn": 4,
+                    "layer_id": "D4_COUNTERFACTUAL",
+                    "question": "如果 blind 测试里发现“空输入直接返回 500 堆栈”，你要修复的话具体要在哪个入口做校验、返回什么 HTTP 状态码？",
+                    "answer": "前端加个判空不让点提交，后端统一捕获异常返回友好提示就行。",
+                    "verdict": "PARTIAL",
+                    "capability_delta": -1.5,
+                    "auth_delta": -1.0,
+                    "note": "思路偏向前端遮挡，未提出后端 Schema 校验与 422 状态码。",
+                },
+                {
+                    "turn": 5,
+                    "layer_id": "D5_WHITEBOARD_PSEUDOCODE",
+                    "question": "请写出一个最小可用的“防工具死循环”判断条件伪代码。",
+                    "answer": "if loop_count > max_loop: stop()\nelse: continue_agent()",
+                    "verdict": "PARTIAL",
+                    "capability_delta": -2.5,
+                    "auth_delta": -1.0,
+                    "note": "只有最基础计数器，缺失重复参数指纹与 token 预算维度。",
+                },
+                {
+                    "turn": 6,
+                    "layer_id": "D7_CROSS_SOURCE_CONFRONT",
+                    "question": "我们把你的仓库和上游 MetaGPT 做了 git diff，净改动只有 README.md 和 logo.txt 共 2 个文件，核心调度 0 改动。这和简历“主导开发企业级多 Agent 平台”怎么对齐？",
+                    "answer": "我们团队主要是做了业务 Prompt 调优、中文文档适配和品牌展示包装，核心调度确实是直接复用的开源底座。",
+                    "verdict": "FLAW_EXPOSED",
+                    "capability_delta": -5.0,
+                    "auth_delta": -6.0,
+                    "note": "坦承核心调度非本人开发，包装落差坐实。",
+                },
+            ],
+            resolved_hypotheses=[
+                {"layer_id": "D7_CROSS_SOURCE_CONFRONT", "status": "EVADED", "note": "承认以修改 Prompt 为主，未改动核心调度"},
+                {"layer_id": "D3_SCAR_TRADEOFF", "status": "UNVERIFIED", "note": "96% 准确率缺乏数据集口径"},
+            ],
+            anti_cheat_events=[AntiCheatEvent(event_type="WINDOW_BLUR", detail="切离窗口 4.1s（第 3 轮期间）", duration_ms=4100)],
             focus_violation_level=FocusViolationLevel.WARN,
             verified_capability_score=61.5,
             verified_authenticity_confidence=64.0,
             flags=[],
         ),
+        ammo={
+            "primary_topic": "MetaGPT 上游 diff 仅 2 文件与指标口径核验",
+            "source_count": 4,
+            "anchors": [
+                {"source": "M3 开源 Diff", "label": "上游 MetaGPT 净改动仅 README.md / logo.txt"},
+                {"source": "M9 模板对比", "label": "高度重合常见多 Agent 开源骨架"},
+                {"source": "M3 盲盒实测", "label": "空输入直接触发 500 堆栈 · 均分 54.0"},
+                {"source": "M6 笔试漏洞", "label": "代码 42/60（HID-3/HID-4 未修复）· 切屏 3 次"},
+            ],
+        },
     )
     _save_dossier(
         app,

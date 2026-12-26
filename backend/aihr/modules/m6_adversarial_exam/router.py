@@ -67,6 +67,18 @@ def build_m6_router(service: ExamService) -> APIRouter:
         ids = service.sweep_expired()
         return {"expired_candidate_ids": ids, "count": len(ids)}
 
+    @router.get("/admin/papers")
+    def list_admin_papers():
+        papers = service.list_admin_papers()
+        return {"papers": papers, "count": len(papers)}
+
+    @router.get("/admin/papers/{candidate_id}")
+    def get_admin_paper(candidate_id: str):
+        paper = service.get_admin_paper(candidate_id)
+        if paper is None:
+            raise HTTPException(status_code=404, detail=f"未找到候选人 {candidate_id} 的笔试试卷")
+        return paper
+
     @router.get("/demos")
     def list_demos():
         return {"module_id": "M6", "demos": M6_DEMO_CATALOG}

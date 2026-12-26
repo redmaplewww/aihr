@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 07de3abda21154bf1b7edb163f1607116139f6512ad3d829cf4e44744def9f7c -->
-<!-- anchorline-doc-sha256: c161db79689937d0a60ed5237d68b86b0b7b207a4ca69ac29c702c8daed30327 -->
+<!-- anchorline-source-sha256: 444891100b5f5a66af9e722b551e84c6b45ce766f183b97e61a08ae39d232255 -->
+<!-- anchorline-doc-sha256: 4d3267a2dd465488f098517b0ba5af8f66155aed0eae307da4fa94ac3af3a987 -->
 # 00 · 最高基线宪章与开发路线 (Supreme Baseline)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r22` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r25` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 北极星定位与开发主线
@@ -17,14 +17,14 @@
 ## 2. 当前修改焦点与下一步航向
 
 - **当前认领节点**：`PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007, FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010, CD-000, CD-001, CD-002, CD-003, CD-004, CD-005, CD-006, CD-007, CD-008, CD-009, CD-010`
-- **当前修改内容说明**：美化前端总控台与各模块工作台（遵循 clean-ui-copy 与 Modern Web Guidance），内置跨 M1..M10 的 6 名仿真候选人测试数据，修复 llm_gateway 代理与 JSON 围栏解析并接入 aispot-ds 实跑真实大模型端到端测试
-- **允许触碰的代码范围**：`run_server.py, backend/aihr/app.py, backend/aihr/kernel/llm_gateway.py, backend/aihr/modules/m0_studio/**, frontend/index.html, frontend/src/App.tsx, frontend/src/kernel/**, frontend/src/modules/**, tests/modules/**, docs/01-TRACEABILITY-INDEX.md`
+- **当前修改内容说明**：升级为企业级左侧边栏+数据可视化工作台：新增 M6 电子试卷+红笔批改阅卷接口与视图、M7 聊天记录+逐轮判官暗评接口与视图、M8 抽象元能力（自学能力/AI意识/工程边界）评估接口与雷达图，移除孤儿 shared 目录并全面图表化 M0..M10
+- **允许触碰的代码范围**：`backend/aihr/modules/m0_studio/**, backend/aihr/modules/m6_adversarial_exam/**, backend/aihr/modules/m7_redblue_interview/**, backend/aihr/modules/m8_executive_dossier/**, frontend/src/App.tsx, frontend/src/kernel/**, frontend/src/modules/**, tests/modules/**, docs/01-TRACEABILITY-INDEX.md`
 - **受牵连耦合面**：产品 `PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007` ｜ 功能 `FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010` ｜ 工作流 `WF-001, WF-002, WF-003, WF-004` ｜ 提示词 `PRM-001, PRM-002, PRM-003, PRM-004`
 - **下一步推进方向**：
-  1. 修复 llm_gateway.py trust_env=False 与 Markdown JSON 围栏解析
-  1. 新增 seed_data.py 与 /api/m0/seed-sample-data 并挂载到 run_server.py
-  1. 按 clean-ui-copy 与 Modern Web Guidance 美化样式与 M0..M10 前端工作台
-  1. 构建前端、通过 twin inject 接入 aispot-ds 启动服务并完成真实 LLM 测试与封版打标
+  1. 新增 M6/M7/M8 管理端阅卷、聊天记录与元能力后端接口并升级种子数据
+  1. 在 frontend/src/kernel/ 构建 EnterpriseCharts.tsx 与 ModuleDemoDrawer.tsx
+  1. 重构企业级左侧边栏布局与 M0..M10 全量图表化面板（M6 试卷批改、M7 聊天记录）
+  1. 补齐测试、构建前端、重启 aispot-ds 服务验真并打标签 enterprise-ui-charts-verified
 - **拓扑就绪推荐节点**：`PRD-002` 配置岗位要求、收集简历并隐去个人隐私
 
 ## 3. 严禁漂移红线与非目标边界 (`BND-*`)

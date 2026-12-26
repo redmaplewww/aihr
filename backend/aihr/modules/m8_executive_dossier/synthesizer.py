@@ -189,3 +189,136 @@ def synthesize_dossier(
         final_round_ammo=ammo[:3],
         summary=summary,
     )
+
+
+def _clamp100(val: float) -> float:
+    return round(max(0.0, min(100.0, val)), 1)
+
+
+def compute_meta_competencies(
+    *,
+    candidate_id: str,
+    forensic: ForensicLedgerEnvelope | None,
+    scoring: ScoringRouteEnvelope | None,
+    exam: ExamAssessmentEnvelope | None,
+    interview: InterviewAssessmentEnvelope | None,
+) -> dict[str, Any]:
+    # TRACE: M8-FN-01 / M8-FN-02 -> 抽象元能力行为证据聚合（自学能力 / AI 意识 / 工程边界）
+    evidence_bullets: list[str] = []
+
+    # 1. 自学与陌生迁移力（self_learning_agility）
+    learn_score = 55.0
+    if forensic is not None:
+        tiers = {a.originality_tier for a in forensic.repo_audits}
+        if OriginalityTier.ORIGINAL_PERSONAL_TOY in tiers:
+            learn_score += 18.0
+            evidence_bullets.append("自学证据：独立搭建个人自研小工具（Toy 项目提权）")
+        elif OriginalityTier.ORIGINAL_FULL_PROJECT in tiers:
+            learn_score += 20.0
+            evidence_bullets.append("自学证据：具备完整原创工程项目闭环")
+        elif OriginalityTier.OSS_SUBSTANTIVE_CONTRIBUTION in tiers:
+            learn_score += 12.0
+            evidence_bullets.append("自学证据：对上游开源库有实质性净改动贡献")
+        elif OriginalityTier.OSS_COSMETIC_FORK in tiers:
+            learn_score -= 16.0
+            evidence_bullets.append("自学风险：Fork 开源库仅做外观/文案轻改")
+
+    if scoring is not None:
+        g_dim = next((d for d in scoring.dimension_scores if d.dim_id == "dim_growth_signal" and not d.is_missing), None)
+        if g_dim is not None:
+            learn_score += (g_dim.effective_level - 1.5) * 8.0
+
+    if exam is not None:
+        code_ratio = float(exam.part1_code_score) / 60.0
+        learn_score += (code_ratio - 0.6) * 20.0
+        if exam.part1_code_score >= 54.0:
+            evidence_bullets.append(f"迁移证据：陌生工具执行器 Bug 修复获 {exam.part1_code_score}/60")
+
+    if interview is not None:
+        deep_turns = [
+            t for t in interview.turns
+            if str(t.get("layer_id", "")) in {"D3_SCAR_TRADEOFF", "D4_COUNTERFACTUAL", "D5_WHITEBOARD_PSEUDOCODE"}
+        ]
+        subst_deep = sum(1 for t in deep_turns if str(t.get("verdict", "")) == "SUBSTANTIVE")
+        evaded_deep = sum(1 for t in deep_turns if str(t.get("verdict", "")) in {"EVASIVE", "FLAW_EXPOSED"})
+        learn_score += subst_deep * 6.0 - evaded_deep * 7.0
+        if subst_deep >= 1:
+            evidence_bullets.append(f"推理证据：反事实/踩坑/白板深层追问扎实回答 {subst_deep} 轮")
+
+    # 2. AI 驾驭与防幻觉意识（ai_native_consciousness）
+    ai_score = 52.0
+    if forensic is not None:
+        ops_scores = [a.agentops_tier_and_checks.score for a in forensic.repo_audits if a.agentops_tier_and_checks is not None]
+        if ops_scores:
+            avg_ops = sum(ops_scores) / len(ops_scores)
+            ai_score += (avg_ops - 60.0) * 0.25
+            evidence_bullets.append(f"AI 工程证据：AgentOPS 卫生体检均分 {avg_ops:.0f}")
+        kb_v = str(forensic.kb_similarity_and_benchmark.get("verdict") or "")
+        if kb_v == "EXCEEDS_BENCHMARK":
+            ai_score += 8.0
+        elif kb_v == "TEMPLATE_COPY":
+            ai_score -= 10.0
+
+    if exam is not None:
+        ai_score += (float(exam.part2_design_score) / 40.0 - 0.5) * 30.0
+        if exam.part2_design_score >= 28.0:
+            evidence_bullets.append(f"AI 意识证据：线上容错/控成本/验收短设计获 {exam.part2_design_score}/40")
+
+    if interview is not None:
+        flags = set(interview.flags)
+        if "BAIT_DEFEATED" in flags:
+            ai_score += 18.0
+            evidence_bullets.append("防盲从证据：D6 识破「无限重试参数错误」谬误陷阱")
+        elif "BAIT_SWALLOWED" in flags:
+            ai_score -= 22.0
+            evidence_bullets.append("AI 风险：D6 顺从明显错误的工程建议（疑似缺乏批判意识）")
+        if interview.focus_violation_level == FocusViolationLevel.CRITICAL:
+            ai_score -= 18.0
+            evidence_bullets.append("完整性风险：面试期间触发 CRITICAL 切屏/异常注入")
+        elif interview.focus_violation_level == FocusViolationLevel.WARN:
+            ai_score -= 6.0
+
+    # 3. 工程边界与落地克制度（engineering_taste_boundary）
+    taste_score = 58.0
+    if forensic is not None:
+        ux_items = [a.docker_blind_ux_report for a in forensic.repo_audits if a.docker_blind_ux_report and a.docker_blind_ux_report.boot_status == "BOOTED"]
+        if ux_items:
+            ux = ux_items[0]
+            ux_avg = (ux.error_recovery_score + ux.completeness_score + ux.logic_score) / 3.0
+            taste_score += (ux_avg - 60.0) * 0.45
+            evidence_bullets.append(f"落地证据：盲盒实测容错/闭环/逻辑均分 {ux_avg:.1f}")
+        gaps = sum(len(a.agentops_tier_and_checks.readme_vs_runtime_gaps) for a in forensic.repo_audits if a.agentops_tier_and_checks)
+        if gaps > 0:
+            taste_score -= min(24.0, gaps * 12.0)
+            evidence_bullets.append(f"夸大风险：README 与实测存在 {gaps} 处明显偏差")
+    if scoring is not None:
+        downgraded_cnt = sum(1 for d in scoring.dimension_scores if d.downgraded)
+        if downgraded_cnt > 0:
+            taste_score -= min(18.0, downgraded_cnt * 6.0)
+            evidence_bullets.append(f"引证风险：{downgraded_cnt} 个维度因缺少原文引证被强降档")
+        elif scoring.authenticity_confidence >= 80.0:
+            taste_score += 10.0
+
+    learn_s = _clamp100(learn_score)
+    ai_s = _clamp100(ai_score)
+    taste_s = _clamp100(taste_score)
+    avg_meta = (learn_s + ai_s + taste_s) / 3.0
+
+    if interview is not None and ("BAIT_SWALLOWED" in interview.flags or interview.focus_violation_level == FocusViolationLevel.CRITICAL):
+        profile_tag = "高危代答/幻觉顺从"
+    elif avg_meta >= 78.0 and ai_s >= 75.0:
+        profile_tag = "高潜自驱 × AI 驾驭者"
+    elif avg_meta >= 62.0:
+        profile_tag = "稳健工程执行者"
+    else:
+        profile_tag = "模板依赖型初级"
+
+    return {
+        "candidate_id": candidate_id,
+        "self_learning_agility": learn_s,
+        "ai_native_consciousness": ai_s,
+        "engineering_taste_boundary": taste_s,
+        "composite_meta_score": round(avg_meta, 1),
+        "profile_tag": profile_tag,
+        "evidence_bullets": evidence_bullets[:6],
+    }

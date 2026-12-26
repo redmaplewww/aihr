@@ -1,6 +1,6 @@
 // TRACE: M0-FN-01..05 / M1..M10 -> docs/modules/M0-kernel-studio/functional.md
 
-import { useEffect, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import { getDemos, getHealth, getRecentEvents, getSubjectHandoffs, getTopology, runM0Demo } from "./kernel/api";
 import { NativeDialog } from "./kernel/NativeDialog";
 import { StepPlayer } from "./kernel/StepPlayer";
@@ -13,19 +13,85 @@ import type {
   SubjectHandoffs,
   TopologySnapshot,
 } from "./kernel/types";
-import { M1StudioPanel } from "./modules/m1_blueprint_gates/M1StudioPanel";
-import { ApplyPage } from "./modules/m2_ingestion_redaction/ApplyPage";
-import { M2StudioPanel } from "./modules/m2_ingestion_redaction/M2StudioPanel";
-import { M3StudioPanel } from "./modules/m3_static_forensics/M3StudioPanel";
-import { M4StudioPanel } from "./modules/m4_scoring_router/M4StudioPanel";
-import { M5StudioPanel } from "./modules/m5_outbox_gate/M5StudioPanel";
-import { ExamPage } from "./modules/m6_adversarial_exam/ExamPage";
-import { M6StudioPanel } from "./modules/m6_adversarial_exam/M6StudioPanel";
-import { InterviewPage } from "./modules/m7_redblue_interview/InterviewPage";
-import { M7StudioPanel } from "./modules/m7_redblue_interview/M7StudioPanel";
-import { M8StudioPanel } from "./modules/m8_executive_dossier/M8StudioPanel";
-import { M9StudioPanel } from "./modules/m9_knowledge_hub/M9StudioPanel";
-import { M10StudioPanel } from "./modules/m10_evolution_observer/M10StudioPanel";
+
+type StudioPanelProps = {
+  initialCandidateId?: string;
+  onJumpToModule?: (moduleId: string, candidateId?: string) => void;
+};
+
+declare global {
+  interface ImportMeta {
+    glob<T = unknown>(pattern: string, opts: { eager: true }): Record<string, T>;
+  }
+}
+
+// 通过 Vite 约定式动态发现装配模块面板与独立候选人页，保持 CD-000 与业务模块零静态 import 耦合
+const _panelMods = import.meta.glob<Record<string, ComponentType<StudioPanelProps>>>("./modules/*/*StudioPanel.tsx", {
+  eager: true,
+});
+const _pageMods = import.meta.glob<Record<string, ComponentType<Record<string, string>>>>("./modules/*/*Page.tsx", {
+  eager: true,
+});
+
+const STUDIO_PANELS: Record<string, ComponentType<StudioPanelProps>> = {};
+for (const mod of Object.values(_panelMods)) {
+  for (const [exportName, comp] of Object.entries(mod)) {
+    const m = exportName.match(/^(M\d+)StudioPanel$/);
+    if (m) STUDIO_PANELS[m[1]] = comp;
+  }
+}
+
+function findPageComponent(name: string): ComponentType<Record<string, string>> | null {
+  for (const mod of Object.values(_pageMods)) {
+    if (name in mod) return mod[name];
+  }
+  return null;
+}
+
+const ApplyPageComp = findPageComponent("ApplyPage");
+const ExamPageComp = findPageComponent("ExamPage");
+const InterviewPageComp = findPageComponent("InterviewPage");
+
+const NAV_GROUPS: Array<{ label: string; items: Array<{ id: string; title: string }> }> = [
+  {
+    label: "总览与终审",
+    items: [{ id: "M8", title: "终审报告与漏斗" }],
+  },
+  {
+    label: "岗位与采集",
+    items: [
+      { id: "M1", title: "岗位要求与红线" },
+      { id: "M2", title: "简历收集与脱敏" },
+    ],
+  },
+  {
+    label: "查假与初筛",
+    items: [
+      { id: "M3", title: "深度查假与实测" },
+      { id: "M4", title: "六维打分与分流" },
+    ],
+  },
+  {
+    label: "发信与阅卷",
+    items: [
+      { id: "M5", title: "复核与发信箱" },
+      { id: "M6", title: "笔试卷与批改" },
+      { id: "M7", title: "面试聊天记录" },
+    ],
+  },
+  {
+    label: "知识库与进化",
+    items: [
+      { id: "M9", title: "招聘全景知识库" },
+      { id: "M10", title: "经验观察与进化" },
+      { id: "M0", title: "底座与交接总览" },
+    ],
+  },
+];
+
+const MODULE_TITLES: Record<string, string> = Object.fromEntries(
+  NAV_GROUPS.flatMap((g) => g.items.map((it) => [it.id, it.title]))
+);
 
 function matchStandaloneRoute(): { kind: "apply" | "exam" | "interview"; param: string } | null {
   const path = window.location.pathname;
@@ -46,9 +112,15 @@ function initialSelectedModule(): string {
 
 export default function App() {
   const standalone = matchStandaloneRoute();
-  if (standalone?.kind === "apply") return <ApplyPage jobSlug={standalone.param} />;
-  if (standalone?.kind === "exam") return <ExamPage token={standalone.param} />;
-  if (standalone?.kind === "interview") return <InterviewPage token={standalone.param} />;
+  if (standalone?.kind === "apply") {
+    return ApplyPageComp ? <ApplyPageComp jobSlug={standalone.param} /> : <div className="panel muted">模块尚未挂载</div>;
+  }
+  if (standalone?.kind === "exam") {
+    return ExamPageComp ? <ExamPageComp token={standalone.param} /> : <div className="panel muted">模块尚未挂载</div>;
+  }
+  if (standalone?.kind === "interview") {
+    return InterviewPageComp ? <InterviewPageComp token={standalone.param} /> : <div className="panel muted">模块尚未挂载</div>;
+  }
 
   return <StudioShell />;
 }
@@ -57,6 +129,9 @@ function StudioShell() {
   const [topology, setTopology] = useState<TopologySnapshot | null>(null);
   const [demos, setDemos] = useState<DemoCatalogItem[]>([]);
   const [selectedModuleId, setSelectedModuleId] = useState(initialSelectedModule);
+  const [focusCandidateId, setFocusCandidateId] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
   const [activeScenarioId, setActiveScenarioId] = useState("");
   const [demoResult, setDemoResult] = useState<DemoRunResult | null>(null);
   const [running, setRunning] = useState(false);
@@ -82,9 +157,15 @@ function StudioShell() {
         setHealth(h);
       })
       .catch((err: unknown) => {
-        setErrorMsg(err instanceof Error ? err.message : "加载总控台数据失败");
+        setErrorMsg(err instanceof Error ? err.message : "加载工作台数据失败");
       });
   }, []);
+
+  function jumpToModule(moduleId: string, candidateId?: string) {
+    setSelectedModuleId(moduleId);
+    if (candidateId) setFocusCandidateId(candidateId);
+    setSidebarOpen(false);
+  }
 
   async function handleRunScenario(scenarioId: string) {
     setErrorMsg("");
@@ -108,7 +189,7 @@ function StudioShell() {
       const r = await fetch("/api/m0/seed-sample-data?force=true", { method: "POST" });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.detail || `载入失败（HTTP ${r.status}）`);
-      setNoticeMsg(`已载入 ${body.count ?? 6} 名仿真候选人测试数据，并同步到各模块。`);
+      setNoticeMsg(`已载入 ${body.count ?? 6} 名仿真候选人数据并刷新所有模块。`);
       setSeedNonce((n) => n + 1);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "载入测试数据失败");
@@ -142,82 +223,131 @@ function StudioShell() {
   }
 
   function renderSelectedPanel() {
-    switch (selectedModuleId) {
-      case "M0":
-        return (
-          <StepPlayer
-            title="M0 底座交接演练"
-            demos={demos}
-            activeScenarioId={activeScenarioId}
-            running={running}
-            result={demoResult}
-            onRunScenario={handleRunScenario}
-          />
-        );
-      case "M1": return <M1StudioPanel key={seedNonce} />;
-      case "M2": return <M2StudioPanel key={seedNonce} />;
-      case "M9": return <M9StudioPanel key={seedNonce} />;
-      case "M3": return <M3StudioPanel key={seedNonce} />;
-      case "M4": return <M4StudioPanel key={seedNonce} />;
-      case "M5": return <M5StudioPanel key={seedNonce} />;
-      case "M6": return <M6StudioPanel key={seedNonce} />;
-      case "M7": return <M7StudioPanel key={seedNonce} />;
-      case "M8": return <M8StudioPanel key={seedNonce} />;
-      case "M10": return <M10StudioPanel key={seedNonce} />;
-      default: return null;
+    if (selectedModuleId === "M0") {
+      return (
+        <>
+          {topology && (
+            <TopologyBar
+              topology={topology}
+              selectedModuleId={selectedModuleId}
+              onSelectModule={(id) => jumpToModule(id)}
+            />
+          )}
+          <details className="demo-drawer" open>
+            <summary>M0 底座交接演练沙盘</summary>
+            <div className="demo-drawer-body">
+              <StepPlayer
+                title="M0 底座交接演练"
+                demos={demos}
+                activeScenarioId={activeScenarioId}
+                running={running}
+                result={demoResult}
+                onRunScenario={handleRunScenario}
+              />
+            </div>
+          </details>
+        </>
+      );
     }
+    const Panel = STUDIO_PANELS[selectedModuleId];
+    if (!Panel) return <div className="panel muted">模块尚未挂载</div>;
+    return (
+      <Panel
+        key={seedNonce}
+        initialCandidateId={selectedModuleId === "M6" || selectedModuleId === "M7" ? focusCandidateId : undefined}
+        onJumpToModule={selectedModuleId === "M8" ? jumpToModule : undefined}
+      />
+    );
   }
 
   return (
-    <div className="studio-shell">
-      <header className="studio-topbar">
-        <div className="brand-group">
+    <div className="app-layout">
+      <aside className={`app-sidebar ${sidebarOpen ? "open" : ""}`} aria-label="主导航">
+        <div className="sidebar-brand">
           <span className="brand-mark" aria-hidden="true">HR</span>
-          <h1 className="studio-brand">AIHR 招聘工作流总台</h1>
-          {health && (
-            <span className={`llm-pill ${health.llm_configured ? "online" : "offline"}`}>
-              <span className="llm-dot" aria-hidden="true" />
-              {health.llm_configured ? `AI 已连接 · ${health.llm_model}` : "AI 待配置"}
-            </span>
-          )}
+          <div>
+            <h1 className="brand-title">AIHR 招聘工作台</h1>
+            <div className="brand-sub">AI Agent 研发岗</div>
+          </div>
         </div>
-        <div className="topbar-actions">
+
+        <nav className="sidebar-nav">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label}>
+              <div className="nav-group-label">{group.label}</div>
+              {group.items.map((it) => (
+                <button
+                  key={it.id}
+                  type="button"
+                  className="nav-item"
+                  aria-current={selectedModuleId === it.id ? "page" : undefined}
+                  onClick={() => jumpToModule(it.id)}
+                >
+                  <span className="nav-code">{it.id}</span>
+                  <span>{it.title}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="llm-status-line">
+            <span className={`llm-dot ${health?.llm_configured ? "online" : "offline"}`} aria-hidden="true" />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {health?.llm_configured ? health.llm_model : "模型待配置"}
+            </span>
+          </div>
           <button
             type="button"
-            className="btn-ghost"
+            className="sidebar-seed-btn"
             disabled={seeding}
             onClick={handleSeedData}
           >
-            {seeding ? "正在载入..." : "载入测试数据"}
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              setTraceOpen(true);
-              setTraceError("");
-            }}
-          >
-            流转追踪
-          </button>
-          <button type="button" className="btn-primary" onClick={handleOpenHealth}>
-            系统状态
+            {seeding ? "正在刷新..." : "刷新测试数据"}
           </button>
         </div>
-      </header>
+      </aside>
 
-      {errorMsg && <div className="error-banner">{errorMsg}</div>}
-      {noticeMsg && <div className="ok-banner">{noticeMsg}</div>}
+      <div className="app-main">
+        <header className="app-topbar">
+          <div className="topbar-title-group">
+            <button
+              type="button"
+              className="btn-ghost btn-sm mobile-menu-btn"
+              onClick={() => setSidebarOpen((v) => !v)}
+            >
+              菜单
+            </button>
+            <span className="topbar-code-badge">{selectedModuleId}</span>
+            <h2 className="topbar-title">{MODULE_TITLES[selectedModuleId] || selectedModuleId}</h2>
+          </div>
+          <div className="topbar-actions">
+            <button type="button" className="btn-ghost btn-sm" onClick={() => jumpToModule("M0")}>
+              交接图谱
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => {
+                setTraceOpen(true);
+                setTraceError("");
+              }}
+            >
+              候选人追踪
+            </button>
+            <button type="button" className="btn-primary btn-sm" onClick={handleOpenHealth}>
+              系统状态
+            </button>
+          </div>
+        </header>
 
-      {topology && (
-        <TopologyBar
-          topology={topology}
-          selectedModuleId={selectedModuleId}
-          onSelectModule={setSelectedModuleId}
-        />
-      )}
-
-      {renderSelectedPanel()}
+        <main className="app-content">
+          {errorMsg && <div className="error-banner">{errorMsg}</div>}
+          {noticeMsg && <div className="ok-banner">{noticeMsg}</div>}
+          {renderSelectedPanel()}
+        </main>
+      </div>
 
       <NativeDialog
         open={healthOpen}
@@ -250,7 +380,7 @@ function StudioShell() {
                 </tr>
               </tbody>
             </table>
-            <h4 style={{ margin: "12px 0 8px", fontSize: 13 }}>最近交接流水</h4>
+            <h4 className="cell-title">最近交接流水</h4>
             {recentEvents.length > 0 ? (
               recentEvents.map((ev) => (
                 <div key={ev.event_id} className="step-row">
@@ -303,7 +433,7 @@ function StudioShell() {
             {traceData.envelopes.length === 0 && traceData.events.length === 0 ? (
               <div className="muted">该编号暂无正式落盘的交接记录。</div>
             ) : (
-              <pre className="code-block">{JSON.stringify(traceData, null, 2)}</pre>
+              <pre className="code-block light">{JSON.stringify(traceData, null, 2)}</pre>
             )}
           </>
         )}

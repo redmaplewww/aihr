@@ -71,3 +71,13 @@ def test_m8_tc_01_02_03_three_verdicts_halfway_and_closed_funnel(tmp_path: Path)
 
     for sid in ("M8-DEMO-01", "M8-DEMO-02", "M8-DEMO-03"):
         assert client.post(f"/api/m8/demos/{sid}").status_code == 200
+
+    # 抽象元能力三维评分（自学能力 / AI 意识 / 工程边界）
+    meta_list = client.get("/api/m8/meta-competencies")
+    assert meta_list.status_code == 200
+    assert meta_list.json()["count"] >= 3
+    meta_s = client.get("/api/m8/meta-competencies/c_strong").json()
+    meta_f = client.get("/api/m8/meta-competencies/c_fab").json()
+    assert meta_s["ai_native_consciousness"] > meta_f["ai_native_consciousness"]
+    assert meta_s["composite_meta_score"] > meta_f["composite_meta_score"]
+    assert meta_s["evidence_bullets"]

@@ -138,3 +138,15 @@ def test_m7_tc_02_03_04_seven_layers_four_sources_and_anti_cheat(tmp_path: Path)
 
     for sid in ("M7-DEMO-01", "M7-DEMO-02", "M7-DEMO-03"):
         assert client.post(f"/api/m7/demos/{sid}").status_code == 200
+
+    # 管理端聊天记录与逐轮得分走势接口
+    tr_list = client.get("/api/m7/admin/transcripts")
+    assert tr_list.status_code == 200
+    assert tr_list.json()["count"] >= 1
+    tr_one = client.get("/api/m7/admin/transcripts/c_itv")
+    assert tr_one.status_code == 200
+    t_data = tr_one.json()
+    assert len(t_data["turns"]) >= 3
+    assert len(t_data["score_trajectory"]) == len(t_data["turns"]) + 1
+    assert t_data["focus_violation_level"] == "CRITICAL"
+    assert client.get("/api/m7/admin/transcripts/not_exist_cid").status_code == 404

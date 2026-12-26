@@ -307,3 +307,58 @@ class InterviewService:
         if sess is None:
             return None
         return self._public_view(sess)
+
+    @staticmethod
+    def _format_admin_transcript(sess: dict[str, Any]) -> dict[str, Any]:
+        # TRACE: M7-FN-02 / M7-FN-03 / M7-FN-04 -> 管理端聊天记录与逐轮判官暗评只读视图
+        st = dict(sess["state"])
+        env = sess["envelope"]
+        turns = list(st.get("turns") or (env.turns if env else []))
+        final_cap = float(env.verified_capability_score) if env is not None else float(st.get("capability_score", 70.0))
+        final_auth = float(env.verified_authenticity_confidence) if env is not None else float(st.get("authenticity_confidence", 75.0))
+
+        # 由最终分逆推初始基线，生成逐轮走势折线点
+        sum_cap_d = sum(float(t.get("capability_delta", 0.0)) for t in turns)
+        sum_auth_d = sum(float(t.get("auth_delta", 0.0)) for t in turns)
+        cur_cap = round(max(0.0, min(100.0, final_cap - sum_cap_d)), 2)
+        cur_auth = round(max(0.0, min(100.0, final_auth - sum_auth_d)), 2)
+        trajectory: list[dict[str, Any]] = [
+            {"label": "初始", "capability": cur_cap, "authenticity": cur_auth}
+        ]
+        for idx, t in enumerate(turns, start=1):
+            cur_cap = round(max(0.0, min(100.0, cur_cap + float(t.get("capability_delta", 0.0)))), 2)
+            cur_auth = round(max(0.0, min(100.0, cur_auth + float(t.get("auth_delta", 0.0)))), 2)
+            trajectory.append(
+                {
+                    "label": f"第{t.get('turn', idx)}轮",
+                    "capability": cur_cap,
+                    "authenticity": cur_auth,
+                }
+            )
+
+        return {
+            "interview_session_id": sess["interview_session_id"],
+            "candidate_id": sess["candidate_id"],
+            "job_slug": sess["job_slug"],
+            "interview_status": sess["interview_status"],
+            "playbook_id": str(st.get("playbook_id") or (env.playbook_id if env else "ai-agent-seven-layer-v1")),
+            "focus_violation_level": sess["focus_violation_level"],
+            "ammo": dict(st.get("ammo") or {"primary_topic": "", "anchors": [], "source_count": 0}),
+            "turns": turns,
+            "resolved_hypotheses": list(st.get("resolved_hypotheses") or (env.resolved_hypotheses if env else [])),
+            "anti_cheat_events": list(st.get("anti_cheat_events") or ([e.model_dump(mode="json") for e in env.anti_cheat_events] if env else [])),
+            "flags": list(st.get("flags") or (env.flags if env else [])),
+            "verified_capability_score": final_cap,
+            "verified_authenticity_confidence": final_auth,
+            "score_trajectory": trajectory,
+            "updated_at": sess.get("updated_at", ""),
+        }
+
+    def list_admin_transcripts(self) -> list[dict[str, Any]]:
+        return [self._format_admin_transcript(s) for s in self.store.list_all_sessions()]
+
+    def get_admin_transcript(self, candidate_id: str) -> dict[str, Any] | None:
+        sess = self.store.find_by_candidate(candidate_id)
+        if sess is None:
+            return None
+        return self._format_admin_transcript(sess)

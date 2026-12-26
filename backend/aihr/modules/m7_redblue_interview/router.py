@@ -48,6 +48,18 @@ def build_m7_router(service: InterviewService) -> APIRouter:
         env = service.finish_session(token)
         return env.model_dump(mode="json")
 
+    @router.get("/admin/transcripts")
+    def list_admin_transcripts():
+        transcripts = service.list_admin_transcripts()
+        return {"transcripts": transcripts, "count": len(transcripts)}
+
+    @router.get("/admin/transcripts/{candidate_id}")
+    def get_admin_transcript(candidate_id: str):
+        tr = service.get_admin_transcript(candidate_id)
+        if tr is None:
+            raise HTTPException(status_code=404, detail=f"未找到候选人 {candidate_id} 的面试记录")
+        return tr
+
     @router.get("/demos")
     def list_demos():
         return {"module_id": "M7", "demos": M7_DEMO_CATALOG}

@@ -166,6 +166,8 @@ class ExamService:
         tel["max_paste_chars"] = max(int(tel.get("max_paste_chars", 0)), int(max_paste_chars))
         tel["note_only"] = True
         internal["basic_telemetry"] = tel
+        internal["submitted_code"] = code
+        internal["submitted_design_answers"] = dict(design_answers)
 
         # 第 1 题：透明沙箱 2 公开 + 4 隐藏（满分 60）
         code_res = self.sandbox.run(
@@ -232,6 +234,50 @@ class ExamService:
         if sess is None:
             return None
         return sess["envelope"]
+
+    @staticmethod
+    def _format_admin_paper(sess: dict[str, Any]) -> dict[str, Any]:
+        # TRACE: M6-FN-04 -> 管理端电子试卷与红笔批改只读视图
+        internal = dict(sess["internal"])
+        env = sess["envelope"]
+        bd = dict(env.part1_test_breakdown) if env is not None else {}
+        return {
+            "exam_session_id": sess["exam_session_id"],
+            "candidate_id": sess["candidate_id"],
+            "job_slug": sess["job_slug"],
+            "exam_status": sess["exam_status"],
+            "cartridge_id": internal.get("cartridge_id", "ai-agent-lightweight-v1"),
+            "duration_minutes": int(internal.get("duration_minutes", 18)),
+            "max_retries": int(internal.get("max_retries", 2)),
+            "idempotency_prefix": str(internal.get("idempotency_prefix", "")),
+            "starter_code": str(internal.get("starter_code", "")),
+            "submitted_code": str(internal.get("submitted_code", "")),
+            "part1_code_score": float(env.part1_code_score) if env is not None else 0.0,
+            "part1_max_score": 60.0,
+            "cases": list(bd.get("cases") or []),
+            "timed_out": bool(bd.get("timed_out", False)),
+            "runtime_error": str(bd.get("error") or ""),
+            "part2_questions": list(internal.get("part2_questions") or []),
+            "submitted_design_answers": dict(internal.get("submitted_design_answers") or {}),
+            "part2_design_score": float(env.part2_design_score) if env is not None else 0.0,
+            "part2_max_score": 40.0,
+            "design_breakdown": dict(bd.get("design_breakdown") or {}),
+            "design_feedback": str(bd.get("design_feedback") or ""),
+            "design_notes": list(env.design_notes) if env is not None else [],
+            "exam_total_score": float(env.exam_total_score) if env is not None else 0.0,
+            "passed": bool(env.passed) if env is not None else False,
+            "basic_telemetry": dict(env.basic_telemetry) if env is not None else dict(internal.get("basic_telemetry") or {}),
+            "updated_at": sess.get("updated_at", ""),
+        }
+
+    def list_admin_papers(self) -> list[dict[str, Any]]:
+        return [self._format_admin_paper(s) for s in self.store.list_all_sessions()]
+
+    def get_admin_paper(self, candidate_id: str) -> dict[str, Any] | None:
+        sess = self.store.find_by_candidate(candidate_id)
+        if sess is None:
+            return None
+        return self._format_admin_paper(sess)
 
     def sweep_expired(self) -> list[str]:
         """扫描超时未交卷笔试会话，经 M0 HardGateEvaluatorPort 标记 GATE_EXAM_EXPIRED。"""

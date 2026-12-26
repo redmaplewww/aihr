@@ -5,7 +5,7 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 22,
+    "revision": 25,
     "baseline_version": "v2.0",
     "sandbox_whitelist": [
       "scratch/**",
@@ -25,7 +25,7 @@
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-26T16:03:39+00:00"
+    "updated_at": "2026-12-26T17:02:18+00:00"
   },
   "boundaries": [
     {
@@ -2414,33 +2414,32 @@
       "CD-009",
       "CD-010"
     ],
-    "active_summary": "美化前端总控台与各模块工作台（遵循 clean-ui-copy 与 Modern Web Guidance），内置跨 M1..M10 的 6 名仿真候选人测试数据，修复 llm_gateway 代理与 JSON 围栏解析并接入 aispot-ds 实跑真实大模型端到端测试",
+    "active_summary": "升级为企业级左侧边栏+数据可视化工作台：新增 M6 电子试卷+红笔批改阅卷接口与视图、M7 聊天记录+逐轮判官暗评接口与视图、M8 抽象元能力（自学能力/AI意识/工程边界）评估接口与雷达图，移除孤儿 shared 目录并全面图表化 M0..M10",
     "editing_scope_paths": [
-      "run_server.py",
-      "backend/aihr/app.py",
-      "backend/aihr/kernel/llm_gateway.py",
       "backend/aihr/modules/m0_studio/**",
-      "frontend/index.html",
+      "backend/aihr/modules/m6_adversarial_exam/**",
+      "backend/aihr/modules/m7_redblue_interview/**",
+      "backend/aihr/modules/m8_executive_dossier/**",
       "frontend/src/App.tsx",
       "frontend/src/kernel/**",
       "frontend/src/modules/**",
       "tests/modules/**",
       "docs/01-TRACEABILITY-INDEX.md"
     ],
-    "intent_statement": "执行用户要求的界面美化、内置测试数据与 aispot-ds 真实 API 联调验收",
+    "intent_statement": "响应用户要求打造真正可交付的企业工作台：全模块图表化、M6 试卷批改清晰可读、M7 面试聊天记录清晰可读，并落地自学能力与 AI 意识等抽象能力评估",
     "next_direction": {
       "immediate_next": [
-        "修复 llm_gateway.py trust_env=False 与 Markdown JSON 围栏解析",
-        "新增 seed_data.py 与 /api/m0/seed-sample-data 并挂载到 run_server.py",
-        "按 clean-ui-copy 与 Modern Web Guidance 美化样式与 M0..M10 前端工作台",
-        "构建前端、通过 twin inject 接入 aispot-ds 启动服务并完成真实 LLM 测试与封版打标"
+        "新增 M6/M7/M8 管理端阅卷、聊天记录与元能力后端接口并升级种子数据",
+        "在 frontend/src/kernel/ 构建 EnterpriseCharts.tsx 与 ModuleDemoDrawer.tsx",
+        "重构企业级左侧边栏布局与 M0..M10 全量图表化面板（M6 试卷批改、M7 聊天记录）",
+        "补齐测试、构建前端、重启 aispot-ds 服务验真并打标签 enterprise-ui-charts-verified"
       ],
       "recommended_node_ids": [],
       "upcoming_milestone_id": "MS-10",
       "blockers": []
     },
     "owner": "agent",
-    "updated_at": "2026-12-26T15:56:44+00:00"
+    "updated_at": "2026-12-26T16:54:07+00:00"
   },
   "pending_amendments": [],
   "evidence": [
@@ -2682,6 +2681,74 @@
         "FN-008": "05b9b7bb32ce1a66",
         "FN-009": "558614b9bb5ed295",
         "FN-010": "b96d8987cf40e79b"
+      }
+    },
+    {
+      "id": "EVD-011",
+      "track": "code",
+      "target_ids": [
+        "PRD-001",
+        "FN-000",
+        "FN-001",
+        "FN-002",
+        "FN-003",
+        "FN-004",
+        "FN-005",
+        "FN-006",
+        "FN-007",
+        "FN-008",
+        "FN-009",
+        "FN-010",
+        "CD-000",
+        "CD-006",
+        "CD-007",
+        "CD-008"
+      ],
+      "command_or_method": "python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build",
+      "result_summary": "32/32 pytest passed, tsc 0 errors, vite build 122ms (index-C2nIwCvP.js)",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T17:02:18+00:00",
+      "code_tree_sha256": "d67860bf62d49dd5",
+      "code_sha_by_target": {
+        "PRD-001": "d67860bf62d49dd5",
+        "FN-000": "88c40fad7489bcda",
+        "FN-001": "8a7941a0e5f30656",
+        "FN-002": "bf15147a4e9958ab",
+        "FN-003": "6ede05cbce0c406c",
+        "FN-004": "a9aabb86b57115c7",
+        "FN-005": "0259dae76c27f6b1",
+        "FN-006": "503918665fb33d2a",
+        "FN-007": "052fe25f1813ab23",
+        "FN-008": "7f48e1ecf25fcd89",
+        "FN-009": "4648be5bfd66ffa7",
+        "FN-010": "f9d42f5d3c661a9a",
+        "CD-000": "88c40fad7489bcda",
+        "CD-006": "01121376181fdf8c",
+        "CD-007": "949ccaf42632971c",
+        "CD-008": "170428b9f41cf234"
+      }
+    },
+    {
+      "id": "EVD-012",
+      "track": "function",
+      "target_ids": [
+        "FN-000",
+        "FN-006",
+        "FN-007",
+        "FN-008"
+      ],
+      "command_or_method": "httpx live smoke against http://127.0.0.1:8765 with aispot-ds",
+      "result_summary": "seed force=true 6 candidates; M6 lin 92/6 cases/1240 chars & chen 68/2 fails; M7 6 turns/7 traj points; M8 meta-competencies 100/97/80.9 vs 38/35.5/42.1; /studio serves index-C2nIwCvP.js",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T17:02:18+00:00",
+      "code_tree_sha256": "8473c6d86641e8b4",
+      "code_sha_by_target": {
+        "FN-000": "88c40fad7489bcda",
+        "FN-006": "503918665fb33d2a",
+        "FN-007": "052fe25f1813ab23",
+        "FN-008": "7f48e1ecf25fcd89"
       }
     }
   ],

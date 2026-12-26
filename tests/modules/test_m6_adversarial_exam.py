@@ -110,3 +110,16 @@ def test_m6_tc_01_02_03_04_full_18m_lightweight_exam(tmp_path: Path) -> None:
 
     for sid in ("M6-DEMO-01", "M6-DEMO-02", "M6-DEMO-03"):
         assert client.post(f"/api/m6/demos/{sid}").status_code == 200
+
+    # 管理端电子试卷与红笔批改只读接口
+    papers_resp = client.get("/api/m6/admin/papers")
+    assert papers_resp.status_code == 200
+    assert papers_resp.json()["count"] >= 2
+    paper_a = client.get("/api/m6/admin/papers/c_alpha")
+    assert paper_a.status_code == 200
+    p_data = paper_a.json()
+    assert p_data["submitted_code"] == ref
+    assert p_data["submitted_design_answers"]["Q1"] == "停驻重试态不误判"
+    assert len(p_data["cases"]) >= 4
+    assert p_data["design_breakdown"]["Q1"] == 12
+    assert client.get("/api/m6/admin/papers/not_exist_cid").status_code == 404

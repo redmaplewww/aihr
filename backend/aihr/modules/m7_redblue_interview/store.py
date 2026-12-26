@@ -89,3 +89,22 @@ class InterviewStore:
             "envelope": InterviewAssessmentEnvelope.model_validate_json(str(row["envelope_json"])) if row["envelope_json"] else None,
             "updated_at": str(row["updated_at"]),
         }
+
+    def list_all_sessions(self) -> list[dict[str, Any]]:
+        with self.kernel.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM m7_interview_sessions ORDER BY updated_at DESC"
+            ).fetchall()
+        return [
+            {
+                "interview_session_id": str(r["interview_session_id"]),
+                "candidate_id": str(r["candidate_id"]),
+                "job_slug": str(r["job_slug"]),
+                "interview_status": str(r["interview_status"]),
+                "focus_violation_level": str(r["focus_violation_level"]),
+                "state": json.loads(str(r["state_json"])),
+                "envelope": InterviewAssessmentEnvelope.model_validate_json(str(r["envelope_json"])) if r["envelope_json"] else None,
+                "updated_at": str(r["updated_at"]),
+            }
+            for r in rows
+        ]
