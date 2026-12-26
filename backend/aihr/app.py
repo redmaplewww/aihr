@@ -1,5 +1,5 @@
 # TRACE: M0-FN-04 / M0-FN-05 / M0-DES-04 / M0-DES-05 -> docs/modules/M0-kernel-studio/functional.md
-"""AIHR FastAPI 薄装配器：挂载内核异常处理、M0 路由与前端静态托管。"""
+"""AIHR FastAPI 薄装配器：挂载内核异常处理、M0..M10 路由、只读端口与前端静态托管。"""
 
 from __future__ import annotations
 
@@ -13,25 +13,38 @@ from aihr.config import AIHRSettings
 from aihr.kernel.db_core import SQLiteKernel
 from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError
 from aihr.kernel.handoff import HandoffBus
+from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 from aihr.kernel.registry import ModuleRegistry
 from aihr.kernel.security import TokenSecurityError
+from aihr.modules import load_all_business_descriptors
 from aihr.modules.m0_studio.router import build_m0_router
 
 
-def create_app(settings: AIHRSettings | None = None) -> FastAPI:
+def create_app(
+    settings: AIHRSettings | None = None,
+    *,
+    mount_business_modules: bool = True,
+    llm_gateway: OpenAICompatibleGateway | None = None,
+) -> FastAPI:
     cfg = settings or AIHRSettings()
-    app = FastAPI(title="AIHR 招聘工作流总台", version="0.2.0")
+    app = FastAPI(title="AIHR 招聘工作流总台", version="2.0.0")
 
     kernel = SQLiteKernel(cfg.db_path)
     depot = EnvelopeDepot(kernel, token_secret=cfg.token_secret)
     handoff_bus = HandoffBus(kernel)
     registry = ModuleRegistry()
+    gateway = llm_gateway or OpenAICompatibleGateway(
+        api_key=cfg.llm_api_key,
+        base_url=cfg.llm_base_url,
+        model=cfg.llm_model,
+    )
 
     app.state.settings = cfg
     app.state.kernel = kernel
     app.state.depot = depot
     app.state.handoff_bus = handoff_bus
     app.state.registry = registry
+    app.state.llm_gateway = gateway
 
     @app.exception_handler(HandoffPreconditionError)
     async def _handoff_precondition_handler(_req: Request, exc: HandoffPreconditionError) -> JSONResponse:
@@ -48,6 +61,10 @@ def create_app(settings: AIHRSettings | None = None) -> FastAPI:
 
     app.include_router(build_m0_router(cfg, kernel, depot, handoff_bus, registry))
 
+    if mount_business_modules:
+        for desc in load_all_business_descriptors():
+            registry.register_and_mount(desc, app, kernel, depot, handoff_bus)
+
     dist_dir = Path(cfg.frontend_dist)
     assets_dir = dist_dir / "assets"
     if assets_dir.is_dir():
@@ -58,8 +75,11 @@ def create_app(settings: AIHRSettings | None = None) -> FastAPI:
     @app.get("/")
     @app.get("/studio")
     @app.get("/studio/{subpath:path}")
-    def serve_studio(subpath: str = ""):
-        # TRACE: M0-FN-05 -> SPA 路由托管
+    @app.get("/apply/{job_slug}")
+    @app.get("/exam/{token}")
+    @app.get("/interview/{token}")
+    def serve_studio(subpath: str = "", job_slug: str = "", token: str = ""):
+        # TRACE: M0-FN-05 -> SPA 路由托管（含公开投递、18 分钟笔试与免摄像头面试）
         if index_file.is_file():
             return FileResponse(str(index_file))
         return JSONResponse(

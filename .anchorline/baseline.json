@@ -5,7 +5,7 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 16,
+    "revision": 19,
     "baseline_version": "v2.0",
     "sandbox_whitelist": [
       "scratch/**",
@@ -25,7 +25,7 @@
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-25T18:48:36+00:00"
+    "updated_at": "2026-12-26T15:24:29+00:00"
   },
   "boundaries": [
     {
@@ -418,7 +418,7 @@
       ],
       "short_label": "配岗位与收简历",
       "short_title": "配岗位要求与收简历脱敏",
-      "status": "planned",
+      "status": "active",
       "test_anchors": [
         "tests/modules/test_m1_blueprint_gates.py",
         "tests/modules/test_m2_ingestion_redaction.py"
@@ -482,7 +482,7 @@
       ],
       "short_label": "深度查假·六维分流·发信",
       "short_title": "全量 LLM 查假、盲测与六维均衡发信",
-      "status": "planned",
+      "status": "active",
       "test_anchors": [
         "tests/modules/test_m3_static_forensics.py",
         "tests/modules/test_m4_scoring_router.py",
@@ -547,7 +547,7 @@
       ],
       "short_label": "18分钟轻量实战笔试",
       "short_title": "18 分钟轻量笔试与回流发信",
-      "status": "planned",
+      "status": "active",
       "test_anchors": [
         "tests/modules/test_m6_adversarial_exam.py"
       ],
@@ -604,7 +604,7 @@
       ],
       "short_label": "七层追问与防作弊面试",
       "short_title": "免摄像头七层追问与防作弊面试",
-      "status": "planned",
+      "status": "active",
       "test_anchors": [
         "tests/modules/test_m7_redblue_interview.py"
       ],
@@ -662,7 +662,7 @@
       ],
       "short_label": "终审报告与漏斗",
       "short_title": "三关对比终审报告与漏斗",
-      "status": "planned",
+      "status": "active",
       "test_anchors": [
         "tests/modules/test_m8_executive_dossier.py"
       ],
@@ -723,7 +723,7 @@
       ],
       "short_label": "知识库与自进化闭环",
       "short_title": "招聘知识库与经验自进化闭环",
-      "status": "planned",
+      "status": "active",
       "test_anchors": [
         "tests/modules/test_m9_knowledge_hub.py",
         "tests/modules/test_m10_evolution_observer.py"
@@ -854,7 +854,7 @@
       "state_transitions": [
         "UPSERTED -> PUBLISHED_TO_DEPOT"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m1_blueprint_gates.py"
       ],
@@ -910,7 +910,7 @@
       "state_transitions": [
         "VERIFIED -> PARSED_OK (并行 M3/M9) | QUARANTINE_RETRY"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m2_ingestion_redaction.py"
       ],
@@ -973,7 +973,7 @@
       "state_transitions": [
         "LLM_REVIEWED -> REPO_DIFF_AGENTOPS -> DOCKER_BLIND_UX -> FORENSICS_COMPLETED | QUARANTINE_RETRY"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m3_static_forensics.py"
       ],
@@ -1030,7 +1030,7 @@
       "state_transitions": [
         "SCORED_BALANCED -> EXAM_ELIGIBLE | PAUSED_GRAY_REVIEW | ARCHIVED | HARD_REJECTED | QUARANTINE_RETRY"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m4_scoring_router.py"
       ],
@@ -1087,7 +1087,7 @@
       "state_transitions": [
         "GRAY -> PENDING_APPROVAL -> SENT | BLOCKED_INVALID_EMAIL"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m5_outbox_gate.py"
       ],
@@ -1145,7 +1145,7 @@
       "state_transitions": [
         "IN_PROGRESS -> GRADED (回流 M5 & 移交 M7) | EXPIRED"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m6_adversarial_exam.py"
       ],
@@ -1206,7 +1206,7 @@
       "state_transitions": [
         "D1..D7_INTERROGATION -> COMPLETED (emit interview.completed)"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m7_redblue_interview.py"
       ],
@@ -1265,7 +1265,7 @@
       "state_transitions": [
         "COLLECTED -> DOSSIER_SYNTHESIZED"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m8_executive_dossier.py"
       ],
@@ -1320,7 +1320,7 @@
       "state_transitions": [
         "INGESTED -> INDEXED -> QUERIED_BY_M3_M7_M10"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m9_knowledge_hub.py"
       ],
@@ -1380,7 +1380,7 @@
       "state_transitions": [
         "OBSERVED -> PROPOSED -> SHADOW_BACKTESTED -> APPROVED_ACTIVE | ROLLED_BACK"
       ],
-      "status": "planned",
+      "status": "verified",
       "test_anchors": [
         "tests/modules/test_m10_evolution_observer.py"
       ],
@@ -1503,7 +1503,7 @@
       "plain_summary": "M1 岗位与红线：配置六维标准、题包、切屏阈值与硬淘汰规则，向全流程发布。",
       "short_label": "M1 岗位与淘汰红线",
       "short_title": "M1 岗位要求与淘汰红线",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m1_blueprint_gates.py"
       ],
@@ -1548,7 +1548,7 @@
       "plain_summary": "M2 收简历与脱敏：接纳投递与批量导入，拦坏件与白字作弊，拆隐私后交接 M3 与 M9。",
       "short_label": "M2 收简历与脱敏",
       "short_title": "M2 简历收集与隐私脱敏",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m2_ingestion_redaction.py"
       ],
@@ -1594,7 +1594,7 @@
       "plain_summary": "M9 招聘全景知识库：存简历/项目/优质标杆/开源指纹/自由情报，向 M3/M7/M10 供料。",
       "short_label": "M9 招聘全景知识库",
       "short_title": "M9 招聘全景知识库",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m9_knowledge_hub.py"
       ],
@@ -1643,7 +1643,7 @@
       "plain_summary": "M3 深度查假与实测：全量 LLM 审查、开源 Diff、AgentOPS 与 Docker 盲盒真实用户测试。",
       "short_label": "M3 深度查假与实测",
       "short_title": "M3 简历深度查假与实测核验",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m3_static_forensics.py"
       ],
@@ -1690,7 +1690,7 @@
       "plain_summary": "M4 六维均衡打分：防单项权重过高失衡、无仓平滑重归一，并五向分流交接。",
       "short_label": "M4 六维均衡打分",
       "short_title": "M4 六维均衡打分与初筛分流",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m4_scoring_router.py"
       ],
@@ -1737,7 +1737,7 @@
       "plain_summary": "M5 复核与发通知：人工拍板灰区简历，审核发送笔试/面试邮件并激活考试链接。",
       "short_label": "M5 复核与发通知",
       "short_title": "M5 人工复核与考试发信",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m5_outbox_gate.py"
       ],
@@ -1784,7 +1784,7 @@
       "plain_summary": "M6 18 分钟轻量笔试：代码修复透明单测 + 简历短设计（取消 90s 弹窗），温和防作弊。",
       "short_label": "M6 18分钟实战笔试",
       "short_title": "M6 18 分钟轻量实战笔试",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m6_adversarial_exam.py"
       ],
@@ -1834,7 +1834,7 @@
       "plain_summary": "M7 七层 AI 追问面试：四源铁证当面对质 + 禁复制/输入法检测/全屏防切屏护栏。",
       "short_label": "M7 七层追问与防作弊",
       "short_title": "M7 免摄像头七层追问面试",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m7_redblue_interview.py"
       ],
@@ -1885,7 +1885,7 @@
       "plain_summary": "M8 终审报告与漏斗：汇总三关与盲盒产品实测证据，出录用建议并联动 M9/M10。",
       "short_label": "M8 终审报告与漏斗",
       "short_title": "M8 终审报告与招聘漏斗",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m8_executive_dossier.py"
       ],
@@ -1937,7 +1937,7 @@
       "plain_summary": "M10 经验自进化：观察新规律与偏差、标杆库影子回测、人工审批热注入 M3 与回滚。",
       "short_label": "M10 经验观察自进化",
       "short_title": "M10 筛查经验观察与自进化引擎",
-      "status": "planned",
+      "status": "verified",
       "test_paths": [
         "tests/modules/test_m10_evolution_observer.py"
       ],
@@ -2385,45 +2385,59 @@
   "current_focus": {
     "active_node_ids": [
       "PRD-001",
+      "PRD-002",
+      "PRD-003",
+      "PRD-004",
+      "PRD-005",
+      "PRD-006",
+      "PRD-007",
       "FN-000",
-      "CD-000"
+      "FN-001",
+      "FN-002",
+      "FN-003",
+      "FN-004",
+      "FN-005",
+      "FN-006",
+      "FN-007",
+      "FN-008",
+      "FN-009",
+      "FN-010",
+      "CD-000",
+      "CD-001",
+      "CD-002",
+      "CD-003",
+      "CD-004",
+      "CD-005",
+      "CD-006",
+      "CD-007",
+      "CD-008",
+      "CD-009",
+      "CD-010"
     ],
-    "active_summary": "收口 M0：将 TRACEABILITY-INDEX.md 重命名为 01-TRACEABILITY-INDEX.md 以对齐 CD-000.owned_paths (docs/0*.md) 并同步 AGENTS.md 引用",
+    "active_summary": "按用户明确指令一次性完成 M1..M10 全链路前后端模块、自动化测试、双向追溯索引与总控台挂载（严格保持内部解耦×M0交接仓显式耦合与 BND-001..005 红线）",
     "editing_scope_paths": [
-      "AGENTS.md",
-      "docs/01-TRACEABILITY-INDEX.md",
-      "docs/TRACEABILITY-INDEX.md",
-      "pyproject.toml",
-      "run_server.py",
-      "backend/aihr/__init__.py",
-      "backend/aihr/config.py",
       "backend/aihr/app.py",
-      "backend/aihr/kernel/**",
-      "backend/aihr/modules/__init__.py",
-      "backend/aihr/modules/m0_studio/**",
-      "frontend/package.json",
-      "frontend/tsconfig.json",
-      "frontend/vite.config.mjs",
-      "frontend/index.html",
-      "frontend/src/main.tsx",
+      "backend/aihr/modules/**",
       "frontend/src/App.tsx",
-      "frontend/src/kernel/**",
-      "tests/conftest.py",
-      "tests/modules/test_m0_kernel_studio.py"
+      "frontend/src/kernel/styles.css",
+      "frontend/src/modules/**",
+      "tests/modules/**",
+      "docs/01-TRACEABILITY-INDEX.md"
     ],
-    "intent_statement": "修复 PATH-03 孤儿文件告警，完成 Batch 1 M0 验收封版",
+    "intent_statement": "响应用户指令直接完成剩余全部 10 个模块，保留每个模块的独立测试、Git 标签回退点与 TRACE 锚点",
     "next_direction": {
       "immediate_next": [
-        "重命名 docs/TRACEABILITY-INDEX.md -> docs/01-TRACEABILITY-INDEX.md 并更新 AGENTS.md",
-        "执行 baseline_audit_change 与 anchorline check --strict 确认 8/8 PASS",
-        "复跑 pytest 并创建 module-m0-verified 提交与回退标签"
+        "依次实现 M1、M2、M9 后端与单元测试",
+        "依次实现 M3（全量LLM+git diff+AgentOPS+Docker盲盒）、M4（六维防失衡）",
+        "依次实现 M5、M6（18分钟轻量卷）、M7（七层追问+三位一体防作弊）、M8、M10",
+        "实现前端各模块工作台与考生端页面并全量编译与端到端验真"
       ],
       "recommended_node_ids": [],
-      "upcoming_milestone_id": "MS-00",
+      "upcoming_milestone_id": "MS-10",
       "blockers": []
     },
     "owner": "agent",
-    "updated_at": "2026-12-25T18:44:30+00:00"
+    "updated_at": "2026-12-26T15:05:02+00:00"
   },
   "pending_amendments": [],
   "evidence": [
@@ -2521,6 +2535,78 @@
       "code_tree_sha256": "65fde0b8626fc75c",
       "code_sha_by_target": {
         "PRD-001": "65fde0b8626fc75c"
+      }
+    },
+    {
+      "id": "EVD-007",
+      "track": "code",
+      "target_ids": [
+        "CD-000",
+        "CD-001",
+        "CD-002",
+        "CD-003",
+        "CD-004",
+        "CD-005",
+        "CD-006",
+        "CD-007",
+        "CD-008",
+        "CD-009",
+        "CD-010"
+      ],
+      "command_or_method": "python -m compileall -q backend run_server.py && tsc --noEmit && vite build && python -m pytest tests/modules/ -v --tb=short",
+      "result_summary": "M0..M10 全部 11 模块前后端编译通过（tsc 0 错、vite build 215ms、22 张分模块隔离 SQLite 表、3 大只读端口全部挂载），31/31 pytest 全绿（11.80s）。",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T15:24:19+00:00",
+      "code_tree_sha256": "220a9089b3d19188",
+      "code_sha_by_target": {
+        "CD-000": "60ee2d8f08c55070",
+        "CD-001": "3160d4e86503e69d",
+        "CD-002": "b14a7e1342457e09",
+        "CD-003": "ff81a9ef8f0813b9",
+        "CD-004": "ad9e3f7edbce402f",
+        "CD-005": "756be38954716408",
+        "CD-006": "ed24054381dd1f90",
+        "CD-007": "b043183e533f666f",
+        "CD-008": "2e291c2f7eed5773",
+        "CD-009": "cb44adda00b15fa6",
+        "CD-010": "50e1091035395325"
+      }
+    },
+    {
+      "id": "EVD-008",
+      "track": "function",
+      "target_ids": [
+        "FN-000",
+        "FN-001",
+        "FN-002",
+        "FN-003",
+        "FN-004",
+        "FN-005",
+        "FN-006",
+        "FN-007",
+        "FN-008",
+        "FN-009",
+        "FN-010"
+      ],
+      "command_or_method": "python -m pytest tests/modules/ -v --tb=short + live HTTP smoke (11/11 modules, 10/10 demos 200 OK)",
+      "result_summary": "全部 11 模块契约与红线实测通过：M1 单维≤25%/确定性门禁、M2 防zip-slip/白字越狱/脱敏、M9 零PII混合召回、M3 全量LLM禁正则/真实git diff/轻量AgentOPS/盲盒禁读文档、M4 防偏科衰减/4-6重归一、M5 双向发信门禁、M6 18分钟无90s弹窗、M7 七层追问无25s快问+AST零写权+防作弊、M8 只读闭合漏斗、M10 标杆库红牌影子回测与热注入回滚。",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T15:24:29+00:00",
+      "code_tree_sha256": "220a9089b3d19188",
+      "code_sha_by_target": {
+        "FN-000": "60ee2d8f08c55070",
+        "FN-001": "d4b0987ddba95c15",
+        "FN-002": "9ed78e71c247e3f4",
+        "FN-003": "970dbad887a8ccde",
+        "FN-004": "bf878821d2a95757",
+        "FN-005": "50445a5d679f6a32",
+        "FN-006": "c6b32057326ff384",
+        "FN-007": "8e7c708463f01ee2",
+        "FN-008": "4c9203895038ff5b",
+        "FN-009": "27307e829d8c2e4f",
+        "FN-010": "47bd9e62f5d074b8"
       }
     }
   ],

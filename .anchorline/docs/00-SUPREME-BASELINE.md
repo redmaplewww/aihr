@@ -1,30 +1,31 @@
-<!-- anchorline-source-sha256: 1f428067ce1830bfbed0c149eb27ec2e408ab78b266dfdc49cc77607a2884394 -->
-<!-- anchorline-doc-sha256: 320f5c0f92ea2cc23a42b0e256a63735e7d0781c80aba69dfc66abaad0a38ff0 -->
+<!-- anchorline-source-sha256: 0210d50592af5bb7466a677719920a3c9061a7556361976edc54b9e354880770 -->
+<!-- anchorline-doc-sha256: 88fcbfc24c02e53938936db2e824f7f58203b83220d8dfd12736b30f9b35d83e -->
 # 00 · 最高基线宪章与开发路线 (Supreme Baseline)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r16` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r19` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 北极星定位与开发主线
 
 - **一句话定义**：十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。
 - **最高愿景与主线原则**：构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。
-- **综合完成度**：**10.7%**（其中三线证据齐备已验真：**10.7%**；已实现含待验：**10.7%**）
-  - 产品维度 (`PRD-*`)：14.3%（已验真 14.3%）
-  - 功能维度 (`FN-*`)：9.1%（已验真 9.1%）
-  - 代码维度 (`CD-*`)：9.1%（已验真 9.1%）
+- **综合完成度**：**85.9%**（其中三线证据齐备已验真：**74.3%**；已实现含待验：**74.3%**）
+  - 产品维度 (`PRD-*`)：52.9%（已验真 14.3%）
+  - 功能维度 (`FN-*`)：100.0%（已验真 100.0%）
+  - 代码维度 (`CD-*`)：100.0%（已验真 100.0%）
 
 ## 2. 当前修改焦点与下一步航向
 
-- **当前认领节点**：`PRD-001, FN-000, CD-000`
-- **当前修改内容说明**：收口 M0：将 TRACEABILITY-INDEX.md 重命名为 01-TRACEABILITY-INDEX.md 以对齐 CD-000.owned_paths (docs/0*.md) 并同步 AGENTS.md 引用
-- **允许触碰的代码范围**：`AGENTS.md, docs/01-TRACEABILITY-INDEX.md, docs/TRACEABILITY-INDEX.md, pyproject.toml, run_server.py, backend/aihr/__init__.py, backend/aihr/config.py, backend/aihr/app.py, backend/aihr/kernel/**, backend/aihr/modules/__init__.py, backend/aihr/modules/m0_studio/**, frontend/package.json, frontend/tsconfig.json, frontend/vite.config.mjs, frontend/index.html, frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/kernel/**, tests/conftest.py, tests/modules/test_m0_kernel_studio.py`
+- **当前认领节点**：`PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007, FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010, CD-000, CD-001, CD-002, CD-003, CD-004, CD-005, CD-006, CD-007, CD-008, CD-009, CD-010`
+- **当前修改内容说明**：按用户明确指令一次性完成 M1..M10 全链路前后端模块、自动化测试、双向追溯索引与总控台挂载（严格保持内部解耦×M0交接仓显式耦合与 BND-001..005 红线）
+- **允许触碰的代码范围**：`backend/aihr/app.py, backend/aihr/modules/**, frontend/src/App.tsx, frontend/src/kernel/styles.css, frontend/src/modules/**, tests/modules/**, docs/01-TRACEABILITY-INDEX.md`
 - **受牵连耦合面**：产品 `PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007` ｜ 功能 `FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010` ｜ 工作流 `WF-001, WF-002, WF-003, WF-004` ｜ 提示词 `PRM-001, PRM-002, PRM-003, PRM-004`
 - **下一步推进方向**：
-  1. 重命名 docs/TRACEABILITY-INDEX.md -> docs/01-TRACEABILITY-INDEX.md 并更新 AGENTS.md
-  1. 执行 baseline_audit_change 与 anchorline check --strict 确认 8/8 PASS
-  1. 复跑 pytest 并创建 module-m0-verified 提交与回退标签
-- **拓扑就绪推荐节点**：`CD-001` M1 岗位要求与淘汰红线配置 (m1_blueprint_gates)、`FN-001` M1 岗位六维标尺发布与硬淘汰判断功能、`PRD-002` 配置岗位要求、收集简历并隐去个人隐私
+  1. 依次实现 M1、M2、M9 后端与单元测试
+  1. 依次实现 M3（全量LLM+git diff+AgentOPS+Docker盲盒）、M4（六维防失衡）
+  1. 依次实现 M5、M6（18分钟轻量卷）、M7（七层追问+三位一体防作弊）、M8、M10
+  1. 实现前端各模块工作台与考生端页面并全量编译与端到端验真
+- **拓扑就绪推荐节点**：`PRD-002` 配置岗位要求、收集简历并隐去个人隐私
 
 ## 3. 严禁漂移红线与非目标边界 (`BND-*`)
 
@@ -41,16 +42,16 @@
 | 里程碑 | 名称 | 状态 | 进度 | 核心目标 | 目标日期 |
 | --- | --- | --- | --- | --- | --- |
 | `MS-01` | 第 1 步（M0）：系统底座、交接仓与流程总控台 | planned | 100.0% (3/3 已验) | 搭好全系统 11 模块共用底座与总控台。 | - |
-| `MS-02` | 第 2 步（M1）：岗位要求与淘汰红线 | planned | 0.0% (0/2 已验) | 建立全流程统一岗位标准与硬淘汰红线。 | - |
-| `MS-03` | 第 3 步（M2）：简历收集与隐私脱敏 | planned | 0.0% (0/3 已验) | 打通安全简历入口并并行通知 M3 与 M9。 | - |
-| `MS-04` | 第 4 步（M9）：招聘全景知识库 | planned | 0.0% (0/2 已验) | 为 M3 备齐雷同与优质标杆召回底座。 | - |
-| `MS-05` | 第 5 步（M3）：深度查假、AgentOPS 与 Docker 盲盒实测 | planned | 0.0% (0/2 已验) | 落成全系统核心深度核验与真实产品实测引擎。 | - |
-| `MS-06` | 第 6 步（M4）：六维均衡打分与初筛分流 | planned | 0.0% (0/2 已验) | 公平均衡融合 M3 全部维度并五态分流。 | - |
-| `MS-07` | 第 7 步（M5）：人工复核与考试发信 | planned | 0.0% (0/3 已验) | 守住人类拍板与对外发信安全闸门。 | - |
-| `MS-08` | 第 8 步（M6）：18 分钟轻量实战笔试 | planned | 0.0% (0/3 已验) | 交付友好高效的 18 分钟基本功笔试。 | - |
-| `MS-09` | 第 9 步（M7）：免摄像头七层 AI 追问面试 | planned | 0.0% (0/3 已验) | 打通免摄像头深度追问与三位一体前端防作弊。 | - |
-| `MS-10` | 第 10 步（M8）：终审报告与招聘漏斗 | planned | 0.0% (0/3 已验) | 汇聚全流程实测证据供老板两分钟拍板。 | - |
-| `MS-11` | 第 11 步（M10）：筛查经验观察与自进化引擎 | planned | 0.0% (0/3 已验) | 闭合经验观察与受控自进化飞轮。 | - |
+| `MS-02` | 第 2 步（M1）：岗位要求与淘汰红线 | planned | 100.0% (2/2 已验) | 建立全流程统一岗位标准与硬淘汰红线。 | - |
+| `MS-03` | 第 3 步（M2）：简历收集与隐私脱敏 | planned | 81.7% (2/3 已验) | 打通安全简历入口并并行通知 M3 与 M9。 | - |
+| `MS-04` | 第 4 步（M9）：招聘全景知识库 | planned | 100.0% (2/2 已验) | 为 M3 备齐雷同与优质标杆召回底座。 | - |
+| `MS-05` | 第 5 步（M3）：深度查假、AgentOPS 与 Docker 盲盒实测 | planned | 100.0% (2/2 已验) | 落成全系统核心深度核验与真实产品实测引擎。 | - |
+| `MS-06` | 第 6 步（M4）：六维均衡打分与初筛分流 | planned | 100.0% (2/2 已验) | 公平均衡融合 M3 全部维度并五态分流。 | - |
+| `MS-07` | 第 7 步（M5）：人工复核与考试发信 | planned | 81.7% (2/3 已验) | 守住人类拍板与对外发信安全闸门。 | - |
+| `MS-08` | 第 8 步（M6）：18 分钟轻量实战笔试 | planned | 81.7% (2/3 已验) | 交付友好高效的 18 分钟基本功笔试。 | - |
+| `MS-09` | 第 9 步（M7）：免摄像头七层 AI 追问面试 | planned | 81.7% (2/3 已验) | 打通免摄像头深度追问与三位一体前端防作弊。 | - |
+| `MS-10` | 第 10 步（M8）：终审报告与招聘漏斗 | planned | 81.7% (2/3 已验) | 汇聚全流程实测证据供老板两分钟拍板。 | - |
+| `MS-11` | 第 11 步（M10）：筛查经验观察与自进化引擎 | planned | 81.7% (2/3 已验) | 闭合经验观察与受控自进化飞轮。 | - |
 
 ## 5. 实验沙盒豁免白名单 (`meta.sandbox_whitelist`)
 

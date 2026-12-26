@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 1f428067ce1830bfbed0c149eb27ec2e408ab78b266dfdc49cc77607a2884394 -->
-<!-- anchorline-doc-sha256: fcf32d04fb27ea19476ca7dd3042e6cff3bab1cd8019aed594366d0ba0938d45 -->
+<!-- anchorline-source-sha256: 0210d50592af5bb7466a677719920a3c9061a7556361976edc54b9e354880770 -->
+<!-- anchorline-doc-sha256: f9d559c8a3aa612a3ee99dd4cc6526fc51e807b09c3c263fef7545c8cc2796e4 -->
 # 02 · 功能契约 · 软件工作流(`WF-*`) · 系统提示词(`PRM-*`) 参照手册
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r16` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r19` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 > **排障与防漂移参照说明**：当你在开发过程中怀疑「原来设计的软件工作流程或系统提示词是不是写错了，或者被某次改动改坏了」时，直接在本手册或运行 `anchorline ref <ID/关键词>` 对照原始基线快照与哈希。
@@ -21,7 +21,7 @@
 - **状态流转**：PUBLISHED -> DISPATCHED -> CASCADED | HALTED | AWAITING_DOWNSTREAM_MODULE
 - **异常与恢复兜底**：下游未挂载记 AWAITING_DOWNSTREAM_MODULE 安全停靠
 
-### `FN-001` M1 岗位六维标尺发布与硬淘汰判断功能（v1 · 待开发）
+### `FN-001` M1 岗位六维标尺发布与硬淘汰判断功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：配置岗位六维标准、18 分钟题包、切屏阈值与硬淘汰条件。
 - **通俗详解 (`plain_detail`)**：维护 ai-agent-engineer 默认岗位六维标尺、18 分钟题包与切屏告警阈值，注册硬门禁端口。
@@ -33,7 +33,7 @@
 - **状态流转**：UPSERTED -> PUBLISHED_TO_DEPOT
 - **异常与恢复兜底**：权重非法返回 HTTP 422 不污染旧版本
 
-### `FN-002` M2 简历批量解析、白字拦截与隐私脱敏交接功能（v1 · 待开发）
+### `FN-002` M2 简历批量解析、白字拦截与隐私脱敏交接功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：接收投递导入，拦坏件与白字作弊，脱敏后并行通知 M3 与 M9。
 - **通俗详解 (`plain_detail`)**：校验岗位后解包去重、隔离乱码、抓白字越狱、拆分隐私与盲评正文并并行交接 M3 与 M9。
@@ -45,7 +45,7 @@
 - **状态流转**：VERIFIED -> PARSED_OK (并行 M3/M9) | QUARANTINE_RETRY
 - **异常与恢复兜底**：损坏乱码停驻 QUARANTINE_RETRY
 
-### `FN-003` M3 全量 LLM 深度查假、开源 Diff、AgentOPS 与 Docker 盲盒实测功能（v1 · 待开发）
+### `FN-003` M3 全量 LLM 深度查假、开源 Diff、AgentOPS 与 Docker 盲盒实测功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：全量 LLM 深度查假、自由洞察、开源 Diff、AgentOPS 与 Docker 盲盒真实用户测试。
 - **通俗详解 (`plain_detail`)**：执行必查五项与自由洞察、联动 M9 雷同标杆裁定、个人 Toy 提权与开源库上游真实 git diff 降权、轻量化 AgentOPS 体检及加固 Docker 盲盒真实用户测试。
@@ -57,7 +57,7 @@
 - **状态流转**：LLM_REVIEWED -> REPO_DIFF_AGENTOPS -> DOCKER_BLIND_UX -> FORENSICS_COMPLETED | QUARANTINE_RETRY
 - **异常与恢复兜底**：LLM 故障停驻 QUARANTINE_RETRY，绝不正则降级假审查
 
-### `FN-004` M4 原文引证六维均衡打分与五态分流功能（v1 · 待开发）
+### `FN-004` M4 原文引证六维均衡打分与五态分流功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：核对原文并按六维防偏科模型打分分流，提供雷达与切轴气泡图。
 - **通俗详解 (`plain_detail`)**：原文引号强校验降档，执行六维防失衡融合（含雷达、切轴气泡图与权重校验条）并五态分流交接 M5/M8/M10。
@@ -69,7 +69,7 @@
 - **状态流转**：SCORED_BALANCED -> EXAM_ELIGIBLE | PAUSED_GRAY_REVIEW | ARCHIVED | HARD_REJECTED | QUARANTINE_RETRY
 - **异常与恢复兜底**：上游 QUARANTINE_RETRY 同步停驻不误杀
 
-### `FN-005` M5 灰区人工复核、考试发信审批与令牌激活功能（v1 · 待开发）
+### `FN-005` M5 灰区人工复核、考试发信审批与令牌激活功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：处理灰区复核拍板、核对邮箱并审核激活笔试/面试链接。
 - **通俗详解 (`plain_detail`)**：展示六维摘要辅助灰区拍板，核验真实邮箱，审核发送笔试/面试通知并激活专属考试链接。
@@ -81,7 +81,7 @@
 - **状态流转**：GRAY -> PENDING_APPROVAL -> SENT | BLOCKED_INVALID_EMAIL
 - **异常与恢复兜底**：未核验邮箱强制 BLOCKED_INVALID_EMAIL
 
-### `FN-006` M6 18 分钟轻量实战笔试与及格回流功能（v1 · 待开发）
+### `FN-006` M6 18 分钟轻量实战笔试与及格回流功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：18 分钟轻量实战笔试（代码修复+简历短设计），无 90s 弹窗，及格回流发信。
 - **通俗详解 (`plain_detail`)**：运行 10 分钟单文件代码修复（60 分透明单测）+ 8 分钟结合简历短设计（40 分），温和遥测，及格回流 M5 发面试信并移交 design_notes 给 M7。
@@ -93,7 +93,7 @@
 - **状态流转**：IN_PROGRESS -> GRADED (回流 M5 & 移交 M7) | EXPIRED
 - **异常与恢复兜底**：超时标 GATE_EXAM_EXPIRED，死循环沙箱强杀
 
-### `FN-007` M7 七层四维 AI 追问面试与三位一体前端防作弊功能（v1 · 待开发）
+### `FN-007` M7 七层四维 AI 追问面试与三位一体前端防作弊功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：七层立体追问、四源对质与禁复制/输入法检测/全屏防切屏护栏。
 - **通俗详解 (`plain_detail`)**：执行 D1..D7 七层四维立体追问与四源对质，启用禁复制水印、输入法焦点分屏检测与全屏防切屏遮罩强管控。
@@ -105,7 +105,7 @@
 - **状态流转**：D1..D7_INTERROGATION -> COMPLETED (emit interview.completed)
 - **异常与恢复兜底**：纯 Web 边界诚实声明并预留可选桌面 KioskClientProtocol
 
-### `FN-008` M8 全证据终审报告汇总与全局漏斗功能（v1 · 待开发）
+### `FN-008` M8 全证据终审报告汇总与全局漏斗功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：只读汇总全流程实测证据，生成终审报告与全局招聘漏斗。
 - **通俗详解 (`plain_detail`)**：汇总六维初筛分、原创/Diff、Docker 盲测体验、18 分钟笔试、七层面试与防作弊切屏等级，输出终审卷宗与全局漏斗。
@@ -117,7 +117,7 @@
 - **状态流转**：COLLECTED -> DOSSIER_SYNTHESIZED
 - **异常与恢复兜底**：半程档案诚实标注未考阶段零崩溃
 
-### `FN-009` M9 招聘全景知识库入库、标杆收藏与混合召回功能（v1 · 待开发）
+### `FN-009` M9 招聘全景知识库入库、标杆收藏与混合召回功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：管理 6 类招聘知识资产（含优质标杆与开源指纹）并提供混合召回端口。
 - **通俗详解 (`plain_detail`)**：存储 6 类脱敏知识资产，提供三层混合召回并向 M0 注册只读 KnowledgeBasePort，支持 M8 优秀档案一键收藏进优质标杆库。
@@ -129,7 +129,7 @@
 - **状态流转**：INGESTED -> INDEXED -> QUERIED_BY_M3_M7_M10
 - **异常与恢复兜底**：明文手机号/邮箱 HTTP 422 拒收；无 Embedding 自动走本地 BM25+骨架
 
-### `FN-010` M10 筛查经验观察、影子回测与受控自进化功能（v1 · 待开发）
+### `FN-010` M10 筛查经验观察、影子回测与受控自进化功能（v1 · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：观察偏差与新线索，AI 归纳提案、标杆回测与人工审批热注入进化。
 - **通俗详解 (`plain_detail`)**：静默采集筛查经验与偏差，LLM 批量归纳提案并在 M9 优质标杆库影子回测，经人工批准热注入 M3 且支持一键回滚。

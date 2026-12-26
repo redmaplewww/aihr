@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 1f428067ce1830bfbed0c149eb27ec2e408ab78b266dfdc49cc77607a2884394 -->
-<!-- anchorline-doc-sha256: e4446fe15a5ce9da326cbf7ca1b90cd79925830d75198dae2cc13ef620e628ea -->
+<!-- anchorline-source-sha256: 0210d50592af5bb7466a677719920a3c9061a7556361976edc54b9e354880770 -->
+<!-- anchorline-doc-sha256: d692ef357eef29a5767bdb0d03d4469b5f7e2c28d056a409b35150d50046ecf9 -->
 # 03 · 代码维度规范与模块解耦边界 (`CD-*`)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r16` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r19` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 本文档对应架构流程图 [`../diagrams/project-flowchart.svg`](../diagrams/project-flowchart.svg) 底层 **L3 代码架构泳道**。静态依赖审计器会自动扫描源码 `import`，凡命中 `forbidden_dependencies` 跨层逆向引用的改动直接判为路径违规。
@@ -19,7 +19,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-004`, `CD-005`, `CD-006`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/conftest.py`, `tests/modules/test_m0_kernel_studio.py`
 
-## `CD-001` M1 岗位要求与淘汰红线配置 (m1_blueprint_gates)（分层：`domain` · 待开发）
+## `CD-001` M1 岗位要求与淘汰红线配置 (m1_blueprint_gates)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M1 岗位与红线：配置六维标准、题包、切屏阈值与硬淘汰规则，向全流程发布。
 - **通俗详解 (`plain_detail`)**：配置六维权重（单项<=25%）、18 分钟笔试题包 ai-agent-lightweight-v1、七层面试切屏策略与确定性硬淘汰规则并注册 HardGateEvaluatorPort。
@@ -31,7 +31,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-002`, `CD-003`, `CD-004`, `CD-005`, `CD-006`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m1_blueprint_gates.py`
 
-## `CD-002` M2 简历收集与隐私脱敏 (m2_ingestion_redaction)（分层：`domain` · 待开发）
+## `CD-002` M2 简历收集与隐私脱敏 (m2_ingestion_redaction)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M2 收简历与脱敏：接纳投递与批量导入，拦坏件与白字作弊，拆隐私后交接 M3 与 M9。
 - **通俗详解 (`plain_detail`)**：公开投递与中文 ZIP 批量导入，隔离乱码坏件、抓捕 1pt 白字越狱，拆出实名保管库与盲评正文并发射 resume.parsed 并行通知 M3 与 M9。
@@ -43,7 +43,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-003`, `CD-004`, `CD-005`, `CD-006`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m2_ingestion_redaction.py`
 
-## `CD-009` M9 招聘全景知识库 (m9_knowledge_hub)（分层：`domain` · 待开发）
+## `CD-009` M9 招聘全景知识库 (m9_knowledge_hub)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M9 招聘全景知识库：存简历/项目/优质标杆/开源指纹/自由情报，向 M3/M7/M10 供料。
 - **通俗详解 (`plain_detail`)**：管理 6 类脱敏知识资产，提供向量/BM25+去标题骨架+元数据三层混合召回并向 M0 注册 KnowledgeBasePort；严禁机械定罪抄袭，仅返回 Top-K 供 M3 LLM 研判与 M10 影子回测。
@@ -55,7 +55,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-004`, `CD-005`, `CD-006`, `CD-007`, `CD-008`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m9_knowledge_hub.py`
 
-## `CD-003` M3 简历深度查假与实测核验 (m3_static_forensics)（分层：`domain` · 待开发）
+## `CD-003` M3 简历深度查假与实测核验 (m3_static_forensics)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M3 深度查假与实测：全量 LLM 审查、开源 Diff、AgentOPS 与 Docker 盲盒真实用户测试。
 - **通俗详解 (`plain_detail`)**：绑定 PRM-003 与 PRM-004：严禁正则替代研判；必查五项+自由洞察+消费 M10 经验+上报新线索；联动 M9 雷同与优质标杆；个人 Toy 提权 vs 开源库上游真实 git diff 降权；轻量化 AgentOPS T0..T4 体检；加固 Docker 实跑 + 禁读文档黑盒用户测试。
@@ -67,7 +67,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-004`, `CD-005`, `CD-006`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m3_static_forensics.py`
 
-## `CD-004` M4 六维均衡打分与初筛分流 (m4_scoring_router)（分层：`domain` · 待开发）
+## `CD-004` M4 六维均衡打分与初筛分流 (m4_scoring_router)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M4 六维均衡打分：防单项权重过高失衡、无仓平滑重归一，并五向分流交接。
 - **通俗详解 (`plain_detail`)**：原文引证强校验降档 + 六维融合（单维权重<=25%、单信号封顶递减、无仓平滑重归一化）+ 六维雷达/切轴气泡/权重校验条 + 五态路由交接 M5/M8/M10。
@@ -79,7 +79,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-005`, `CD-006`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m4_scoring_router.py`
 
-## `CD-005` M5 人工复核与考试发信 (m5_outbox_gate)（分层：`domain` · 待开发）
+## `CD-005` M5 人工复核与考试发信 (m5_outbox_gate)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M5 复核与发通知：人工拍板灰区简历，审核发送笔试/面试邮件并激活考试链接。
 - **通俗详解 (`plain_detail`)**：展示 M4 六维均衡摘要与覆盖度辅助灰区拍板，核验 M2 真回邮，经 APPROVAL_GATE/FULL_AUTO 批准发出并激活 SENT 态考试令牌解锁 M6/M7。
@@ -91,7 +91,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-004`, `CD-006`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m5_outbox_gate.py`
 
-## `CD-006` M6 18 分钟轻量实战笔试 (m6_adversarial_exam)（分层：`domain` · 待开发）
+## `CD-006` M6 18 分钟轻量实战笔试 (m6_adversarial_exam)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M6 18 分钟轻量笔试：代码修复透明单测 + 简历短设计（取消 90s 弹窗），温和防作弊。
 - **通俗详解 (`plain_detail`)**：内置 ai-agent-lightweight-v1（10min 修复 agent_tool_runner.py 3 处真实缺陷 + 8min 结合简历 3 短问），净空沙箱透明单测，温和静默基础遥测，及格回流 M5 并移交 design_notes 给 M7。
@@ -103,7 +103,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-004`, `CD-005`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m6_adversarial_exam.py`
 
-## `CD-007` M7 免摄像头七层 AI 追问面试 (m7_redblue_interview)（分层：`domain` · 待开发）
+## `CD-007` M7 免摄像头七层 AI 追问面试 (m7_redblue_interview)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M7 七层 AI 追问面试：四源铁证当面对质 + 禁复制/输入法检测/全屏防切屏护栏。
 - **通俗详解 (`plain_detail`)**：AST 级三权隔离执行 D1..D7 七层立体追问，装填 M3 疑点/M9 雷同、开源 git diff、Docker 盲测 Bug 与 M6 设计笔记四源弹药；配备禁复制+Canvas 水印、输入法与分屏检测、全屏防切屏遮罩强管控与可选 KioskClientProtocol。
@@ -115,7 +115,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-004`, `CD-005`, `CD-006`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m7_redblue_interview.py`
 
-## `CD-008` M8 终审报告与招聘漏斗 (m8_executive_dossier)（分层：`domain` · 待开发）
+## `CD-008` M8 终审报告与招聘漏斗 (m8_executive_dossier)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M8 终审报告与漏斗：汇总三关与盲盒产品实测证据，出录用建议并联动 M9/M10。
 - **通俗详解 (`plain_detail`)**：汇聚六维初筛分、原创与开源 Diff 结论、Docker 盲测体验分、18 分钟笔试结果、七层面试与防作弊切屏分级，生成终审对比卷宗与全局漏斗。
@@ -127,7 +127,7 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-004`, `CD-005`, `CD-006`, `CD-007`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m8_executive_dossier.py`
 
-## `CD-010` M10 筛查经验观察与自进化引擎 (m10_evolution_observer)（分层：`domain` · 待开发）
+## `CD-010` M10 筛查经验观察与自进化引擎 (m10_evolution_observer)（分层：`domain` · 已验真）
 
 - **白话一句话职责 (`plain_summary`)**：M10 经验自进化：观察新规律与偏差、标杆库影子回测、人工审批热注入 M3 与回滚。
 - **通俗详解 (`plain_detail`)**：订阅全链路事件收集 M3 自由洞察、跨关背离与 HR 纠偏，LLM 批量归纳提案并在 M9 优质标杆库跑影子回测，经人工批准后注册 EvolutionRulePort 热注入 M3 并支持一键回滚。

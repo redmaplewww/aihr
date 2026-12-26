@@ -1,0 +1,73 @@
+# TRACE: M8-TC-01 / M8-TC-02 / M8-TC-03 -> docs/modules/M8-executive-dossier/implementation.md
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from aihr.app import create_app
+from aihr.config import AIHRSettings
+from aihr.kernel.envelopes import (
+    BlindEvalViewData,
+    ExamAssessmentEnvelope,
+    FocusViolationLevel,
+    ForensicLedgerEnvelope,
+    InterviewAssessmentEnvelope,
+    ParsedResumeEnvelope,
+    RouteDecision,
+    ScoringRouteEnvelope,
+)
+
+
+def test_m8_tc_01_02_03_three_verdicts_halfway_and_closed_funnel(tmp_path: Path) -> None:
+    app = create_app(AIHRSettings(db_path=tmp_path / "m8.sqlite3", token_secret="sec_m8"))
+    client = TestClient(app)
+
+    def seed(cid: str, claimed: float, cap: float, auth: float, focus: FocusViolationLevel, flags: list[str]) -> None:
+        app.state.depot.publish_envelope(
+            "ParsedResumeEnvelope",
+            cid,
+            "OK",
+            "M2",
+            ParsedResumeEnvelope(candidate_id=cid, job_slug="ai-agent-engineer", source_sha256=cid, source_filename=f"{cid}.md", blind_eval_view=BlindEvalViewData(redacted_text="2024.01-2025.01 Agent")),
+        )
+        app.state.depot.publish_envelope("ForensicLedgerEnvelope", cid, "LLM_FULL_REVIEW", "M3", ForensicLedgerEnvelope(candidate_id=cid, job_slug="ai-agent-engineer", initial_hypotheses=[{"topic": "幂等", "claim": "防重"}]))
+        app.state.depot.publish_envelope("ScoringRouteEnvelope", cid, "EXAM_ELIGIBLE", "M4", ScoringRouteEnvelope(candidate_id=cid, job_slug="ai-agent-engineer", total_balanced_score=claimed, capability_score=claimed, authenticity_confidence=auth, route_decision=RouteDecision.EXAM_ELIGIBLE))
+        app.state.depot.publish_envelope("ExamAssessmentEnvelope", cid, "GRADED", "M6", ExamAssessmentEnvelope(exam_session_id=f"e_{cid}", candidate_id=cid, job_slug="ai-agent-engineer", exam_total_score=cap, passed=True, design_notes=["幂等表设计"]))
+        app.state.depot.publish_envelope("InterviewAssessmentEnvelope", cid, "COMPLETED", "M7", InterviewAssessmentEnvelope(interview_session_id=f"i_{cid}", candidate_id=cid, job_slug="ai-agent-engineer", verified_capability_score=cap, verified_authenticity_confidence=auth, focus_violation_level=focus, flags=flags))
+        app.state.handoff_bus.emit("interview.completed", "M7", cid, "done")
+
+    seed("c_strong", 84.0, 86.0, 88.0, FocusViolationLevel.CLEAN, ["BAIT_DEFEATED"])
+    seed("c_water", 84.0, 64.0, 68.0, FocusViolationLevel.WARN, [])
+    seed("c_fab", 78.0, 45.0, 30.0, FocusViolationLevel.CRITICAL, ["BAIT_SWALLOWED"])
+
+    d_s = client.get("/api/m8/dossiers/c_strong").json()
+    d_w = client.get("/api/m8/dossiers/c_water").json()
+    d_f = client.get("/api/m8/dossiers/c_fab").json()
+
+    assert d_s["verdict_tier"] == "STRONG_RECOMMEND"
+    assert d_s["ai_usage_profile"] == "GENUINE_AI_DRIVER"
+    assert d_w["verdict_tier"] == "RECOMMEND_DOWNGRADED"
+    assert d_w["water_squeezed_delta"] >= 15.0
+    assert d_f["verdict_tier"] == "REJECT_FABRICATION"
+    assert d_f["ai_usage_profile"] == "HIGH_RISK_FAB_OR_COPILOT"
+    assert len(d_s["decisive_moments"]) <= 3
+    assert len(d_s["final_round_ammo"]) >= 2
+
+    # 半程档案合成零崩溃
+    app.state.depot.publish_envelope(
+        "ParsedResumeEnvelope",
+        "c_half",
+        "OK",
+        "M2",
+        ParsedResumeEnvelope(candidate_id="c_half", job_slug="ai-agent-engineer", source_sha256="half", source_filename="h.md", blind_eval_view=BlindEvalViewData(redacted_text="2024.01 后端")),
+    )
+    half = client.post("/api/m8/synthesize/c_half")
+    assert half.status_code == 200
+    assert "未考" in half.json()["summary"]
+
+    funnel = client.get("/api/m8/funnel-overview").json()
+    assert funnel["closure_check"]["m2_closed"] is True
+
+    for sid in ("M8-DEMO-01", "M8-DEMO-02", "M8-DEMO-03"):
+        assert client.post(f"/api/m8/demos/{sid}").status_code == 200

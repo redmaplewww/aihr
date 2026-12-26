@@ -1,0 +1,62 @@
+# TRACE: M7-FN-01..04 / M7-IMPL-01..04 -> docs/modules/M7-redblue-interview/functional.md
+"""M7 REST 路由（/api/m7）。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from aihr.kernel.envelopes import AntiCheatEvent
+
+from .demo_cases import M7_DEMO_CATALOG, run_m7_demo
+from .playbooks import list_playbooks
+from .service import InterviewService
+
+
+class InterviewTurnRequest(BaseModel):
+    answer: str
+
+
+def build_m7_router(service: InterviewService) -> APIRouter:
+    router = APIRouter(prefix="/api/m7", tags=["M7-免摄像头七层AI追问面试"])
+
+    @router.get("/playbooks")
+    def get_playbooks():
+        return {"playbooks": list_playbooks()}
+
+    @router.post("/sessions/{token}/start")
+    def start_session(token: str):
+        return service.start_session(token)
+
+    @router.get("/sessions/{token}")
+    def get_session(token: str):
+        view = service.get_session(token)
+        if view is None:
+            raise HTTPException(status_code=404, detail="面试会话尚未开始")
+        return view
+
+    @router.post("/sessions/{token}/turn")
+    def submit_turn(token: str, req: InterviewTurnRequest):
+        return service.submit_turn(token, req.answer)
+
+    @router.post("/sessions/{token}/anti-cheat-event")
+    def report_anti_cheat(token: str, event: AntiCheatEvent):
+        return service.record_anti_cheat_event(token, event)
+
+    @router.post("/sessions/{token}/finish")
+    def finish_session(token: str):
+        env = service.finish_session(token)
+        return env.model_dump(mode="json")
+
+    @router.get("/demos")
+    def list_demos():
+        return {"module_id": "M7", "demos": M7_DEMO_CATALOG}
+
+    @router.post("/demos/{scenario_id}")
+    def run_demo(scenario_id: str):
+        try:
+            return run_m7_demo(scenario_id, service).model_dump(mode="json")
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return router

@@ -1,0 +1,174 @@
+// TRACE: M7-FN-01..04 / M7-IMPL-01..04 -> docs/modules/M7-redblue-interview/functional.md
+import { useEffect, useRef, useState } from "react";
+import { attachThreeInOneAntiCheat, type GuardReport } from "./AntiCheatGuard";
+import { WatermarkedQuestionCanvas } from "./WatermarkedQuestionCanvas";
+
+interface InterviewState {
+  interview_session_id: string;
+  interview_status: string;
+  camera_required: boolean;
+  current_question: string;
+  turn_count: number;
+  focus_violation_level: string;
+  watermark_label: string;
+  browser_boundary: { statement: string };
+  turns: Array<{ turn: number; question: string; answer: string }>;
+}
+
+export function InterviewPage({ token }: { token: string }) {
+  const [started, setStarted] = useState(false);
+  const [state, setState] = useState<InterviewState | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [sending, setSending] = useState(false);
+  const [overlay, setOverlay] = useState<{ locked: boolean; reason: string }>({ locked: false, reason: "" });
+  const [err, setErr] = useState("");
+  const isComposingRef = useRef(false);
+
+  async function reportEvent(ev: GuardReport) {
+    await fetch(`/api/m7/sessions/${encodeURIComponent(token)}/anti-cheat-event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(ev),
+    }).catch(() => {});
+  }
+
+  useEffect(() => {
+    if (!started || state?.interview_status === "COMPLETED") return;
+    return attachThreeInOneAntiCheat(
+      (ev) => { reportEvent(ev); },
+      (locked, reason) => setOverlay({ locked, reason })
+    );
+  }, [started, state?.interview_status, token]);
+
+  async function handleStart() {
+    setErr("");
+    try {
+      const r = await fetch(`/api/m7/sessions/${encodeURIComponent(token)}/start`, { method: "POST" });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.detail || `无法开始面试（HTTP ${r.status}）`);
+      setState(body as InterviewState);
+      setStarted(true);
+      await document.documentElement.requestFullscreen?.().catch(() => {});
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "启动面试失败");
+    }
+  }
+
+  async function handleSend() {
+    if (!answer.trim() || sending) return;
+    setSending(true);
+    setErr("");
+    try {
+      const r = await fetch(`/api/m7/sessions/${encodeURIComponent(token)}/turn`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answer: answer.trim() }),
+      });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.detail || "提交回答失败");
+      setState(body as InterviewState);
+      setAnswer("");
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "提交失败");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="studio-shell" style={{ maxWidth: 860 }}>
+      <header className="studio-topbar">
+        <h1 className="studio-brand">免摄像头技术深聊</h1>
+        {state && <span className="status-tag pass">第 {state.turn_count + 1} 轮</span>}
+      </header>
+      {err && <div className="error-banner">{err}</div>}
+
+      {!started && (
+        <section className="panel">
+          <h2 className="panel-heading"><span>开始前说明（全程无需开启摄像头）</span></h2>
+          <p className="muted">
+            本环节为纯文字深度技术交流（约 7 轮追问）。为保证公平体验，进入后将自动切换全屏，禁用网页题面复制，并记录切屏或异常粘贴行为。
+          </p>
+          <p className="muted" style={{ fontSize: 12 }}>
+            提示：受浏览器安全机制限制，纯网页端无法在操作系统层锁死 Alt+Tab，请自觉保持全屏专注。
+          </p>
+          <button type="button" className="btn-primary" onClick={handleStart}>进入全屏并开始</button>
+        </section>
+      )}
+
+      {started && state && (
+        <>
+          {state.turns.map((t) => (
+            <div key={t.turn} className="panel" style={{ padding: 12 }}>
+              <div className="muted" style={{ marginBottom: 4 }}>第 {t.turn} 轮提问：{t.question}</div>
+              <div style={{ fontSize: 14 }}>你的回答：{t.answer}</div>
+            </div>
+          ))}
+          <section className="panel">
+            <WatermarkedQuestionCanvas text={state.current_question} watermarkLabel={state.watermark_label} />
+            {state.interview_status !== "COMPLETED" && (
+              <div style={{ marginTop: 12, display: "grid", gap: 10 }}>
+                <textarea
+                  className="text-input"
+                  style={{ width: "100%", minHeight: 110 }}
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value)}
+                  onCompositionStart={() => { isComposingRef.current = true; }}
+                  onCompositionEnd={() => { isComposingRef.current = false; }}
+                  onBeforeInput={(e) => {
+                    const ie = e.nativeEvent as InputEvent;
+                    if (!isComposingRef.current && ie.data && ie.data.length >= 40) {
+                      reportEvent({ event_type: "IME_ANOMALY", detail: `非拼写态单次注入 ${ie.data.length} 字` });
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                      handleSend();
+                    }
+                  }}
+                  placeholder="请输入你的具体思路、参数口径或伪代码（Ctrl+Enter 发送）"
+                />
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button type="button" className="btn-primary" disabled={sending} onClick={handleSend}>
+                    {sending ? "发送中..." : "发送回答"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {overlay.locked && state?.interview_status !== "COMPLETED" && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.92)",
+            color: "#fff",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 16,
+            zIndex: 9999,
+            padding: 24,
+            textAlign: "center",
+          }}
+        >
+          <h2 style={{ margin: 0 }}>{overlay.reason}</h2>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={async () => {
+              await document.documentElement.requestFullscreen?.().catch(() => {});
+              setOverlay({ locked: false, reason: "" });
+            }}
+          >
+            恢复全屏继续
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

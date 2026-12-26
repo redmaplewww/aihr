@@ -207,7 +207,8 @@ def test_m0_tc_05_parking_topology_ui_hygiene_and_health(client: TestClient) -> 
     assert topo.status_code == 200
     td = topo.json()
     assert td["module_count"] == 11
-    assert td["mounted_count"] == 1
+    assert td["mounted_count"] == 11
+    assert all(td["ports"].values())
     assert len(td["edges"]) >= 15
 
     health = client.get("/api/m0/health")

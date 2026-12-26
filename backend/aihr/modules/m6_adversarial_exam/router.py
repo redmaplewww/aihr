@@ -1,0 +1,81 @@
+# TRACE: M6-FN-01..04 / M6-IMPL-01..04 -> docs/modules/M6-adversarial-exam/functional.md
+"""M6 REST 路由（/api/m6）。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from .cartridges import list_cartridges
+from .demo_cases import M6_DEMO_CATALOG, run_m6_demo
+from .service import ExamService
+
+
+class SmokeRunRequest(BaseModel):
+    code: str
+    blur_count: int = 0
+    max_paste_chars: int = 0
+
+
+class SubmitExamRequest(BaseModel):
+    code: str
+    design_answers: dict[str, str] = Field(default_factory=dict)
+    blur_count: int = 0
+    max_paste_chars: int = 0
+
+
+def build_m6_router(service: ExamService) -> APIRouter:
+    router = APIRouter(prefix="/api/m6", tags=["M6-18分钟轻量实战笔试"])
+
+    @router.get("/cartridges")
+    def get_cartridges():
+        return {"cartridges": list_cartridges()}
+
+    @router.post("/sessions/{token}/start")
+    def start_session(token: str):
+        return service.start_session(token)
+
+    @router.post("/sessions/{token}/run-smoke")
+    def run_smoke(token: str, req: SmokeRunRequest):
+        return service.run_smoke(
+            token,
+            req.code,
+            blur_count=req.blur_count,
+            max_paste_chars=req.max_paste_chars,
+        )
+
+    @router.post("/sessions/{token}/submit")
+    def submit_exam(token: str, req: SubmitExamRequest):
+        env = service.submit_exam(
+            token,
+            code=req.code,
+            design_answers=req.design_answers,
+            blur_count=req.blur_count,
+            max_paste_chars=req.max_paste_chars,
+        )
+        return env.model_dump(mode="json")
+
+    @router.get("/sessions/{token}/result")
+    def get_result(token: str):
+        env = service.get_result(token)
+        if env is None:
+            raise HTTPException(status_code=404, detail="尚未交卷或会话不存在")
+        return env.model_dump(mode="json")
+
+    @router.post("/sweep-expired")
+    def sweep_expired():
+        ids = service.sweep_expired()
+        return {"expired_candidate_ids": ids, "count": len(ids)}
+
+    @router.get("/demos")
+    def list_demos():
+        return {"module_id": "M6", "demos": M6_DEMO_CATALOG}
+
+    @router.post("/demos/{scenario_id}")
+    def run_demo(scenario_id: str):
+        try:
+            return run_m6_demo(scenario_id, service).model_dump(mode="json")
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return router
