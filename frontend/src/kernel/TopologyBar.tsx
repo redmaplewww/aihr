@@ -1,6 +1,6 @@
 // TRACE: M0-FN-05 -> docs/modules/M0-kernel-studio/functional.md
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NativeDialog } from "./NativeDialog";
 import type { HandoffEdge, ModuleDescriptor, TopologySnapshot } from "./types";
 
@@ -12,14 +12,21 @@ interface TopologyBarProps {
 
 export function TopologyBar({ topology, selectedModuleId, onSelectModule }: TopologyBarProps) {
   const [activeEdge, setActiveEdge] = useState<HandoffEdge | null>(null);
+  const railRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const activeBtn = railRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    activeBtn?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectedModuleId]);
 
   return (
-    <section className="panel" aria-label="十一模块流程衔接图">
-      <div className="panel-heading">
-        <span>十一模块流程衔接图（已上线 {topology.mounted_count} / {topology.module_count}）</span>
-      </div>
-
-      <div className="topology-grid" role="tablist" aria-label="选择模块">
+    <section className="panel pipeline-panel" aria-label="流程模块导航">
+      <div
+        ref={railRef}
+        className="pipeline-rail"
+        role="tablist"
+        aria-label="选择模块"
+      >
         {topology.modules.map((mod: ModuleDescriptor) => {
           const isSelected = mod.module_id === selectedModuleId;
           return (
@@ -28,33 +35,33 @@ export function TopologyBar({ topology, selectedModuleId, onSelectModule }: Topo
               type="button"
               role="tab"
               aria-selected={isSelected}
-              className={`module-node ${isSelected ? "selected" : ""}`}
+              className="rail-tab"
               onClick={() => onSelectModule(mod.module_id)}
             >
-              <div className="module-node-top">
-                <span className="module-id">{mod.module_id}</span>
-                <span className={`status-tag ${mod.mounted ? "mounted" : "pending"}`}>
-                  {mod.mounted ? "已上线" : "待开发"}
-                </span>
-              </div>
-              <span className="module-title">{mod.title}</span>
+              <span className="rail-tab-code">{mod.module_id}</span>
+              <span>{mod.title}</span>
             </button>
           );
         })}
       </div>
 
-      <div className="edges-strip" aria-label="跨模块交接连线">
-        {topology.edges.map((edge) => (
-          <button
-            key={edge.edge_id}
-            type="button"
-            className="edge-pill"
-            onClick={() => setActiveEdge(edge)}
-          >
-            {edge.from_module} → {edge.to_module}：{edge.carrier}
-          </button>
-        ))}
-      </div>
+      <details className="edge-disclosure">
+        <summary>
+          交接连线图谱（{topology.edges.length} 条）
+        </summary>
+        <div className="edges-strip" aria-label="跨模块交接连线">
+          {topology.edges.map((edge) => (
+            <button
+              key={edge.edge_id}
+              type="button"
+              className="edge-pill"
+              onClick={() => setActiveEdge(edge)}
+            >
+              {edge.from_module} → {edge.to_module}：{edge.carrier}
+            </button>
+          ))}
+        </div>
+      </details>
 
       <NativeDialog
         open={activeEdge !== null}

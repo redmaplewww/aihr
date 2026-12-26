@@ -3,6 +3,7 @@
 import type { DemoCatalogItem, DemoRunResult } from "./types";
 
 interface StepPlayerProps {
+  title?: string;
   demos: DemoCatalogItem[];
   activeScenarioId: string;
   running: boolean;
@@ -17,13 +18,20 @@ const STEP_STATUS_LABEL: Record<string, string> = {
   INFO: "记录",
 };
 
-export function StepPlayer({ demos, activeScenarioId, running, result, onRunScenario }: StepPlayerProps) {
+export function StepPlayer({
+  title = "流程演示沙盘",
+  demos,
+  activeScenarioId,
+  running,
+  result,
+  onRunScenario,
+}: StepPlayerProps) {
   return (
-    <section className="panel" aria-label="四格流程演示框">
-      <h2 className="panel-heading">M0 系统底座演示（四格流程透视）</h2>
+    <section className="panel" aria-label={title}>
+      <h2 className="panel-heading">{title}</h2>
       <div className="four-grid">
         <div className="cell-card grid-samples">
-          <h3 className="cell-title">1. 选测试案例</h3>
+          <h3 className="cell-title">1. 选择测试案例</h3>
           <div className="demo-list">
             {demos.map((demo) => (
               <button
@@ -33,9 +41,7 @@ export function StepPlayer({ demos, activeScenarioId, running, result, onRunScen
                 disabled={running}
                 onClick={() => onRunScenario(demo.scenario_id)}
               >
-                <div className="demo-item-title">
-                  {demo.scenario_id} · {demo.title}
-                </div>
+                <div className="demo-item-title">{demo.title}</div>
                 <div className="demo-item-summary">{demo.summary}</div>
               </button>
             ))}
@@ -54,12 +60,12 @@ export function StepPlayer({ demos, activeScenarioId, running, result, onRunScen
               </div>
             ))
           ) : (
-            <div className="muted">{running ? "正在运行演示..." : "请点击左侧任一案例开始演示。"}</div>
+            <div className="muted">{running ? "正在运行..." : "点击左侧案例开始演示。"}</div>
           )}
         </div>
 
         <div className="cell-card">
-          <h3 className="cell-title">3. 本模块处理步骤</h3>
+          <h3 className="cell-title">3. 处理步骤</h3>
           {result ? (
             result.steps.map((step) => (
               <div key={step.seq} className="step-row">
@@ -75,12 +81,12 @@ export function StepPlayer({ demos, activeScenarioId, running, result, onRunScen
               </div>
             ))
           ) : (
-            <div className="muted">运行后逐步展示检查结果与拦截明细。</div>
+            <div className="muted">等待运行。</div>
           )}
         </div>
 
         <div className="cell-card">
-          <h3 className="cell-title">4. 交给下一关的结果与事件</h3>
+          <h3 className="cell-title">4. 产出结果与事件</h3>
           {result ? (
             <>
               {result.emitted_events.length > 0 && (
@@ -103,7 +109,7 @@ export function StepPlayer({ demos, activeScenarioId, running, result, onRunScen
               </pre>
             </>
           ) : (
-            <div className="muted">运行后展示封存的交接数据与触发事件。</div>
+            <div className="muted">等待运行。</div>
           )}
         </div>
       </div>

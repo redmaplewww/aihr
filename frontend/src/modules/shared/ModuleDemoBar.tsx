@@ -44,9 +44,10 @@ export function ModuleDemoBar({ moduleId, apiBase }: Props) {
   }
 
   return (
-    <div style={{ marginTop: 14 }}>
+    <div style={{ marginTop: 16 }}>
       {err && <div className="error-banner">{err}</div>}
       <StepPlayer
+        title={`${moduleId} 演练案例`}
         demos={demos}
         activeScenarioId={activeId}
         running={running}

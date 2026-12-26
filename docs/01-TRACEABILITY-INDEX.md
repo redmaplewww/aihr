@@ -11,6 +11,7 @@
    - `baseline-v2.0-docs`：纯文档与 `v2.0` 基线起点（零业务代码，随时可回到干净基线）。
    - `module-m0-verified`：`M0` 底座与流程总控台通过全部单测、构建、浏览器实测与 8 关门禁后的稳定锚点。
    - `all-11-modules-verified`：`M0..M10` 全部十一模块前后端、31/31 测试、构建、浏览器实测与 AnchorLine 门禁通过后的封版锚点。
+   - `ui-polish-seed-aispot-verified`：界面瑞士编辑风美化（`clean-ui-copy` + 可滚动单行导航轨 + 响应式表格）、内置 6 名仿真候选人幂等测试数据、`llm_gateway.py` 代理与 JSON 围栏容错修复，以及 `aispot-ds`（`deepseek-v4.1-flash-1214`）真实 API 全链路联调通过后的封版锚点。
    - 常用回退命令：`git status` → `git switch -c rollback-work <tag>`（安全新建分支回看/修改，不丢失现有历史）。
 
 ---
@@ -37,7 +38,7 @@
 
 | 红线 / 能力 | 精确代码位置 | 关键断言测试 |
 |---|---|---|
-| **M0 三大只读内核端口与 409 门禁** | [depot.py](../backend/aihr/kernel/depot.py) (`EnvelopeDepot`, `HandoffPreconditionError`) · [handoff.py](../backend/aihr/kernel/handoff.py) (`HandoffBus`) | `test_m0_tc_04_depot_precondition_409_ports_and_handoff_cascade` |
+| **M0 三大只读内核端口与 409 门禁** | [depot.py](../backend/aihr/kernel/depot.py) (`EnvelopeDepot`, `HandoffPreconditionError`) · [handoff.py](../backend/aihr/kernel/handoff.py) (`HandoffBus`) · [seed_data.py](../backend/aihr/modules/m0_studio/seed_data.py) (`seed_realistic_demo_dataset`) · [llm_gateway.py](../backend/aihr/kernel/llm_gateway.py) (`OpenAICompatibleGateway`, `trust_env=False`, `_parse_json_object`) | `test_m0_tc_04_depot_precondition_409_ports_and_handoff_cascade` · `test_m0_seed_sample_data_idempotent_and_json_fence` |
 | **M1 单维 ≤25% 与确定性硬淘汰** | [builtin_ai_agent.py](../backend/aihr/modules/m1_blueprint_gates/builtin_ai_agent.py) · [hard_gates.py](../backend/aihr/modules/m1_blueprint_gates/hard_gates.py) · [store.py](../backend/aihr/modules/m1_blueprint_gates/store.py) | `test_m1_tc_02_upsert_version_bump_and_422_guard` · `test_m1_tc_03_hard_gate_port_deterministic_only` |
 | **M2 防 zip-slip / 1pt 白字越狱 / 双态脱敏** | [adapters.py](../backend/aihr/modules/m2_ingestion_redaction/adapters.py) · [parser.py](../backend/aihr/modules/m2_ingestion_redaction/parser.py) · [redactor.py](../backend/aihr/modules/m2_ingestion_redaction/redactor.py) | `test_m2_tc_01..04` |
 | **M9 零 PII 强拒与三层混合召回** | [indexer.py](../backend/aihr/modules/m9_knowledge_hub/indexer.py) · [retriever.py](../backend/aihr/modules/m9_knowledge_hub/retriever.py) · [service.py](../backend/aihr/modules/m9_knowledge_hub/service.py) | `test_m9_tc_01..04` |

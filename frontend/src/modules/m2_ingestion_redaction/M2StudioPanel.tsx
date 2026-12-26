@@ -52,34 +52,50 @@ export function M2StudioPanel() {
   return (
     <section className="panel">
       <h2 className="panel-heading">
-        <span>M2 简历收集与隐私脱敏</span>
-        <a className="btn-secondary" href={`/apply/${jobSlug}`} style={{ textDecoration: "none" }}>
-          打开公开投递页
+        <span>简历收集与隐私脱敏</span>
+        <a className="btn-secondary btn-sm" href={`/apply/${jobSlug}`}>
+          打开投递页
         </a>
       </h2>
       {err && <div className="error-banner">{err}</div>}
-      {msg && <div className="cell-card" style={{ marginBottom: 10, color: "var(--ok)" }}>{msg}</div>}
+      {msg && <div className="ok-banner">{msg}</div>}
       <div className="search-row">
         <input className="text-input" value={jobSlug} onChange={(e) => setJobSlug(e.target.value)} placeholder="目标岗位标识" />
-        <label className="btn-primary" style={{ display: "inline-flex", alignItems: "center" }}>
+        <label className="btn-primary">
           导入简历 / ZIP
           <input type="file" accept=".pdf,.docx,.md,.txt,.html,.zip" hidden onChange={handleUpload} />
         </label>
       </div>
       {items.length > 0 && (
-        <div className="cell-card">
-          <h4 className="cell-title">已入库脱敏档案（{items.length}）</h4>
-          {items.slice(0, 6).map((it) => (
-            <div key={it.candidate_id} className="step-row">
-              <div className="step-head">
-                <span>{it.source_filename}（{it.candidate_id}）</span>
-                <span className={`status-tag ${it.parse_status === "OK" ? "pass" : "blocked"}`}>{it.parse_status}</span>
-              </div>
-              <div className="step-detail">
-                回邮核验：{it.identity_vault.email_verified ? "已命中原文" : "未命中/待核对"} ｜ 隐藏作弊信号：{it.tampering_signals.length} 条 ｜ 公开仓：{it.blind_eval_view.repo_urls.length} 个
-              </div>
-            </div>
-          ))}
+        <div className="table-wrapper" tabIndex={0} role="region" aria-label="脱敏简历列表">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>文件</th>
+                <th>候选人</th>
+                <th>状态</th>
+                <th>邮箱核验</th>
+                <th>隐藏异常</th>
+                <th>公开仓库</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((it) => (
+                <tr key={it.candidate_id}>
+                  <th>{it.source_filename}</th>
+                  <td>{it.identity_vault.raw_name || it.candidate_id}</td>
+                  <td>
+                    <span className={`status-tag ${it.parse_status === "OK" ? "pass" : "blocked"}`}>
+                      {it.parse_status === "OK" ? "已脱敏" : "已隔离"}
+                    </span>
+                  </td>
+                  <td>{it.identity_vault.email_verified ? "已命中" : "待核对"}</td>
+                  <td>{it.tampering_signals.length}</td>
+                  <td>{it.blind_eval_view.repo_urls.length}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
       <ModuleDemoBar moduleId="M2" apiBase="/api/m2" />

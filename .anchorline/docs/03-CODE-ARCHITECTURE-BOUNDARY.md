@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 0210d50592af5bb7466a677719920a3c9061a7556361976edc54b9e354880770 -->
-<!-- anchorline-doc-sha256: d692ef357eef29a5767bdb0d03d4469b5f7e2c28d056a409b35150d50046ecf9 -->
+<!-- anchorline-source-sha256: 07de3abda21154bf1b7edb163f1607116139f6512ad3d829cf4e44744def9f7c -->
+<!-- anchorline-doc-sha256: b4db836afdc7efcae0dfb81be0a15a80b7208820a86d99b317391bebcd760371 -->
 # 03 · 代码维度规范与模块解耦边界 (`CD-*`)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r19` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r22` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 本文档对应架构流程图 [`../diagrams/project-flowchart.svg`](../diagrams/project-flowchart.svg) 底层 **L3 代码架构泳道**。静态依赖审计器会自动扫描源码 `import`，凡命中 `forbidden_dependencies` 跨层逆向引用的改动直接判为路径违规。

@@ -5,7 +5,7 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 19,
+    "revision": 22,
     "baseline_version": "v2.0",
     "sandbox_whitelist": [
       "scratch/**",
@@ -25,7 +25,7 @@
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-26T15:24:29+00:00"
+    "updated_at": "2026-12-26T16:03:39+00:00"
   },
   "boundaries": [
     {
@@ -2414,30 +2414,33 @@
       "CD-009",
       "CD-010"
     ],
-    "active_summary": "按用户明确指令一次性完成 M1..M10 全链路前后端模块、自动化测试、双向追溯索引与总控台挂载（严格保持内部解耦×M0交接仓显式耦合与 BND-001..005 红线）",
+    "active_summary": "美化前端总控台与各模块工作台（遵循 clean-ui-copy 与 Modern Web Guidance），内置跨 M1..M10 的 6 名仿真候选人测试数据，修复 llm_gateway 代理与 JSON 围栏解析并接入 aispot-ds 实跑真实大模型端到端测试",
     "editing_scope_paths": [
+      "run_server.py",
       "backend/aihr/app.py",
-      "backend/aihr/modules/**",
+      "backend/aihr/kernel/llm_gateway.py",
+      "backend/aihr/modules/m0_studio/**",
+      "frontend/index.html",
       "frontend/src/App.tsx",
-      "frontend/src/kernel/styles.css",
+      "frontend/src/kernel/**",
       "frontend/src/modules/**",
       "tests/modules/**",
       "docs/01-TRACEABILITY-INDEX.md"
     ],
-    "intent_statement": "响应用户指令直接完成剩余全部 10 个模块，保留每个模块的独立测试、Git 标签回退点与 TRACE 锚点",
+    "intent_statement": "执行用户要求的界面美化、内置测试数据与 aispot-ds 真实 API 联调验收",
     "next_direction": {
       "immediate_next": [
-        "依次实现 M1、M2、M9 后端与单元测试",
-        "依次实现 M3（全量LLM+git diff+AgentOPS+Docker盲盒）、M4（六维防失衡）",
-        "依次实现 M5、M6（18分钟轻量卷）、M7（七层追问+三位一体防作弊）、M8、M10",
-        "实现前端各模块工作台与考生端页面并全量编译与端到端验真"
+        "修复 llm_gateway.py trust_env=False 与 Markdown JSON 围栏解析",
+        "新增 seed_data.py 与 /api/m0/seed-sample-data 并挂载到 run_server.py",
+        "按 clean-ui-copy 与 Modern Web Guidance 美化样式与 M0..M10 前端工作台",
+        "构建前端、通过 twin inject 接入 aispot-ds 启动服务并完成真实 LLM 测试与封版打标"
       ],
       "recommended_node_ids": [],
       "upcoming_milestone_id": "MS-10",
       "blockers": []
     },
     "owner": "agent",
-    "updated_at": "2026-12-26T15:05:02+00:00"
+    "updated_at": "2026-12-26T15:56:44+00:00"
   },
   "pending_amendments": [],
   "evidence": [
@@ -2607,6 +2610,78 @@
         "FN-008": "4c9203895038ff5b",
         "FN-009": "27307e829d8c2e4f",
         "FN-010": "47bd9e62f5d074b8"
+      }
+    },
+    {
+      "id": "EVD-009",
+      "track": "code",
+      "target_ids": [
+        "CD-000",
+        "CD-001",
+        "CD-002",
+        "CD-003",
+        "CD-004",
+        "CD-005",
+        "CD-006",
+        "CD-007",
+        "CD-008",
+        "CD-009",
+        "CD-010"
+      ],
+      "command_or_method": "python -m pytest tests/modules/ -v --tb=short && tsc --noEmit && vite build",
+      "result_summary": "界面瑞士编辑风美化（clean-ui-copy + 单行滚动导航轨 + 响应式表格）、内置 6 名仿真候选人幂等种子数据与 llm_gateway.py trust_env=False / JSON 围栏解析修复均编译通过，32/32 pytest 全绿，vite build 212ms。",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T16:03:28+00:00",
+      "code_tree_sha256": "c05d656bbbb8fabe",
+      "code_sha_by_target": {
+        "CD-000": "d81ae745dfdc80f1",
+        "CD-001": "b70138cfe00e06f7",
+        "CD-002": "5d59ab58bcdfce69",
+        "CD-003": "0d86955d4cb70894",
+        "CD-004": "69b7295fc7109a98",
+        "CD-005": "3195a9e729927d80",
+        "CD-006": "6399a64e89349861",
+        "CD-007": "e43e927a0692fc9b",
+        "CD-008": "c88ea6dc515b2f11",
+        "CD-009": "8c13307644fde99d",
+        "CD-010": "03db71176d505ed2"
+      }
+    },
+    {
+      "id": "EVD-010",
+      "track": "function",
+      "target_ids": [
+        "FN-000",
+        "FN-001",
+        "FN-002",
+        "FN-003",
+        "FN-004",
+        "FN-005",
+        "FN-006",
+        "FN-007",
+        "FN-008",
+        "FN-009",
+        "FN-010"
+      ],
+      "command_or_method": "live aispot-ds (deepseek-v4.1-flash-1214) E2E via twin inject on http://127.0.0.1:8765",
+      "result_summary": "真实大模型联调全通过：M3(46.7s) LLM_FULL_REVIEW 五项必查+5条自由洞察+5条线索并级联M4(EXAM_ELIGIBLE,70.0,4/6)；M6(6.3s) 代码60/60+真实LLM短设计35/40总分95；M10(17.5s) 合成2条规则提案并在M9标杆库精准触发RED_CARD_FP_RISK红牌预警。",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T16:03:39+00:00",
+      "code_tree_sha256": "c05d656bbbb8fabe",
+      "code_sha_by_target": {
+        "FN-000": "d81ae745dfdc80f1",
+        "FN-001": "49eee32eafb1ac2e",
+        "FN-002": "8e8529bd19e874a9",
+        "FN-003": "9665680c79a12cb3",
+        "FN-004": "336d6bdad5e4ad91",
+        "FN-005": "1dac259ef79007b7",
+        "FN-006": "f1d6edfe1f8e9732",
+        "FN-007": "690b49aa6101e7d7",
+        "FN-008": "05b9b7bb32ce1a66",
+        "FN-009": "558614b9bb5ed295",
+        "FN-010": "b96d8987cf40e79b"
       }
     }
   ],

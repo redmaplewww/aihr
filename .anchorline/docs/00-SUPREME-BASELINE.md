@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 0210d50592af5bb7466a677719920a3c9061a7556361976edc54b9e354880770 -->
-<!-- anchorline-doc-sha256: 88fcbfc24c02e53938936db2e824f7f58203b83220d8dfd12736b30f9b35d83e -->
+<!-- anchorline-source-sha256: 07de3abda21154bf1b7edb163f1607116139f6512ad3d829cf4e44744def9f7c -->
+<!-- anchorline-doc-sha256: c161db79689937d0a60ed5237d68b86b0b7b207a4ca69ac29c702c8daed30327 -->
 # 00 · 最高基线宪章与开发路线 (Supreme Baseline)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r19` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r22` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 北极星定位与开发主线
@@ -17,14 +17,14 @@
 ## 2. 当前修改焦点与下一步航向
 
 - **当前认领节点**：`PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007, FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010, CD-000, CD-001, CD-002, CD-003, CD-004, CD-005, CD-006, CD-007, CD-008, CD-009, CD-010`
-- **当前修改内容说明**：按用户明确指令一次性完成 M1..M10 全链路前后端模块、自动化测试、双向追溯索引与总控台挂载（严格保持内部解耦×M0交接仓显式耦合与 BND-001..005 红线）
-- **允许触碰的代码范围**：`backend/aihr/app.py, backend/aihr/modules/**, frontend/src/App.tsx, frontend/src/kernel/styles.css, frontend/src/modules/**, tests/modules/**, docs/01-TRACEABILITY-INDEX.md`
+- **当前修改内容说明**：美化前端总控台与各模块工作台（遵循 clean-ui-copy 与 Modern Web Guidance），内置跨 M1..M10 的 6 名仿真候选人测试数据，修复 llm_gateway 代理与 JSON 围栏解析并接入 aispot-ds 实跑真实大模型端到端测试
+- **允许触碰的代码范围**：`run_server.py, backend/aihr/app.py, backend/aihr/kernel/llm_gateway.py, backend/aihr/modules/m0_studio/**, frontend/index.html, frontend/src/App.tsx, frontend/src/kernel/**, frontend/src/modules/**, tests/modules/**, docs/01-TRACEABILITY-INDEX.md`
 - **受牵连耦合面**：产品 `PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007` ｜ 功能 `FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010` ｜ 工作流 `WF-001, WF-002, WF-003, WF-004` ｜ 提示词 `PRM-001, PRM-002, PRM-003, PRM-004`
 - **下一步推进方向**：
-  1. 依次实现 M1、M2、M9 后端与单元测试
-  1. 依次实现 M3（全量LLM+git diff+AgentOPS+Docker盲盒）、M4（六维防失衡）
-  1. 依次实现 M5、M6（18分钟轻量卷）、M7（七层追问+三位一体防作弊）、M8、M10
-  1. 实现前端各模块工作台与考生端页面并全量编译与端到端验真
+  1. 修复 llm_gateway.py trust_env=False 与 Markdown JSON 围栏解析
+  1. 新增 seed_data.py 与 /api/m0/seed-sample-data 并挂载到 run_server.py
+  1. 按 clean-ui-copy 与 Modern Web Guidance 美化样式与 M0..M10 前端工作台
+  1. 构建前端、通过 twin inject 接入 aispot-ds 启动服务并完成真实 LLM 测试与封版打标
 - **拓扑就绪推荐节点**：`PRD-002` 配置岗位要求、收集简历并隐去个人隐私
 
 ## 3. 严禁漂移红线与非目标边界 (`BND-*`)

@@ -249,3 +249,31 @@ def test_m0_traceability_anchors_present() -> None:
     corpus = "\n".join(corpus_parts)
     for rid in required_ids:
         assert f"TRACE:" in corpus and rid in corpus, f"源码缺少追溯锚点 {rid}"
+
+
+def test_m0_seed_sample_data_idempotent_and_json_fence(client: TestClient) -> None:
+    """验证内置仿真测试数据接口幂等性、全模块覆盖及 LLM Markdown JSON 围栏解析。"""
+    from aihr.kernel.llm_gateway import _parse_json_object
+
+    assert _parse_json_object('```json\n{"ok": true, "score": 88}\n```') == {"ok": True, "score": 88}
+    assert _parse_json_object('分析如下：{"verdict": "PASS"} 结束。') == {"verdict": "PASS"}
+
+    r1 = client.post("/api/m0/seed-sample-data")
+    assert r1.status_code == 200
+    b1 = r1.json()
+    assert b1["seeded"] is True and b1["count"] == 6
+
+    r2 = client.post("/api/m0/seed-sample-data")
+    assert r2.status_code == 200
+    assert r2.json()["skipped"] is True
+
+    # 校验 M2..M10 均能读到对应测试数据
+    assert client.get("/api/m2/envelopes").json()["count"] == 6
+    assert client.get("/api/m3/ledgers").json()["count"] >= 4
+    assert client.get("/api/m4/routes").json()["count"] == 5
+    assert client.get("/api/m5/gray-queue").json()["count"] == 1
+    assert client.get("/api/m5/outbox").json()["count"] >= 5
+    assert client.get("/api/m8/dossiers").json()["count"] == 2
+    assert client.get("/api/m8/funnel-overview").json()["closure_check"]["m2_closed"] is True
+    assert client.get("/api/m10/observations").json()["count"] >= 4
+    assert client.get("/api/m10/proposals").json()["count"] >= 1

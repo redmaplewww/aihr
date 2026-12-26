@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="al-svg-root" viewBox="0 0 3312 1020" width="3312" height="1020" role="img" aria-labelledby="change-delta-title change-delta-desc" data-source-sha256="0210d50592af5bb7466a677719920a3c9061a7556361976edc54b9e354880770" data-svg-sha256="3ba8245de37c555f56d33945566368d4a9f1d38e7afa5d6c8095521a491b5119" data-generated-at="2026-12-26T15:24:44+00:00">
+<svg xmlns="http://www.w3.org/2000/svg" class="al-svg-root" viewBox="0 0 3312 1020" width="3312" height="1020" role="img" aria-labelledby="change-delta-title change-delta-desc" data-source-sha256="07de3abda21154bf1b7edb163f1607116139f6512ad3d829cf4e44744def9f7c" data-svg-sha256="44d7230b4ed46000d64bc26efbbe22193804e0b14d476351ddc8209265d55578" data-generated-at="2026-12-26T16:03:48+00:00">
   <title id="change-delta-title">AIHR 模块化智能招聘攻防系统 · Session 跨轮次改动冲击追溯图</title>
   <desc id="change-delta-desc">顶层管用户怎么用(PRD)，中层管规则与提示词怎么编排(FN/WF/PRM)，底层管哪些代码文件负责落地且禁止逆向乱引(CD)。</desc>
   <defs>

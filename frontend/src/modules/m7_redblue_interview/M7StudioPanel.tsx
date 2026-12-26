@@ -15,16 +15,15 @@ export function M7StudioPanel() {
   return (
     <section className="panel">
       <h2 className="panel-heading">
-        <span>M7 免摄像头七层 AI 追问面试</span>
-        <span className="status-tag mounted">无 25s 快问 · 三位一体防作弊护栏</span>
+        <span>免摄像头七层 AI 追问面试</span>
       </h2>
       <div className="cell-card">
-        <h4 className="cell-title">D1..D7 七层四维立体深挖结构</h4>
+        <h4 className="cell-title">追问层级</h4>
         {layers.map((l) => (
           <div key={l.layer_id} className="step-row">
             <div className="step-head">
               <span>{l.title}</span>
-              <span className="status-tag pass">{l.layer_id}</span>
+              <span className="status-tag info">{l.layer_id}</span>
             </div>
             <div className="step-detail">{l.goal}</div>
           </div>

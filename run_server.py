@@ -17,7 +17,7 @@ from aihr.app import create_app  # noqa: E402
 from aihr.config import AIHRSettings  # noqa: E402
 
 settings = AIHRSettings()
-app = create_app(settings)
+app = create_app(settings, auto_seed_demo_data=True)
 
 if __name__ == "__main__":
     uvicorn.run(app, host=settings.host, port=settings.port, log_level="info")

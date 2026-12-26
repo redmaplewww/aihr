@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from aihr.config import AIHRSettings
@@ -15,6 +15,7 @@ from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.registry import ModuleRegistry
 
 from .demo_cases import DEMO_CATALOG, run_m0_demo
+from .seed_data import seed_realistic_demo_dataset
 
 
 class PreconditionProbeRequest(BaseModel):
@@ -88,5 +89,10 @@ def build_m0_router(
         else:
             depot.require_active_invitation(body.subject_id, "EXAM")
         return {"ok": True}
+
+    @router.post("/seed-sample-data")
+    def seed_sample_data(request: Request, force: bool = False) -> dict[str, Any]:
+        # TRACE: M0-FN-05 -> 幂等写入覆盖全流程 11 模块的仿真测试数据
+        return seed_realistic_demo_dataset(request.app, force=force)
 
     return router

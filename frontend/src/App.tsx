@@ -41,7 +41,7 @@ function matchStandaloneRoute(): { kind: "apply" | "exam" | "interview"; param: 
 function initialSelectedModule(): string {
   const m = window.location.pathname.match(/^\/studio\/(m\d+)/i);
   if (m) return m[1].toUpperCase();
-  return "M0";
+  return "M8";
 }
 
 export default function App() {
@@ -61,21 +61,25 @@ function StudioShell() {
   const [demoResult, setDemoResult] = useState<DemoRunResult | null>(null);
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [noticeMsg, setNoticeMsg] = useState("");
+  const [seeding, setSeeding] = useState(false);
+  const [seedNonce, setSeedNonce] = useState(0);
 
   const [healthOpen, setHealthOpen] = useState(false);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [recentEvents, setRecentEvents] = useState<HandoffEventRecord[]>([]);
 
   const [traceOpen, setTraceOpen] = useState(false);
-  const [subjectInput, setSubjectInput] = useState("cand_demo_001");
+  const [subjectInput, setSubjectInput] = useState("cand_seed_lin");
   const [traceData, setTraceData] = useState<SubjectHandoffs | null>(null);
   const [traceError, setTraceError] = useState("");
 
   useEffect(() => {
-    Promise.all([getTopology(), getDemos()])
-      .then(([topo, demoResp]) => {
+    Promise.all([getTopology(), getDemos(), getHealth()])
+      .then(([topo, demoResp, h]) => {
         setTopology(topo);
         setDemos(demoResp.demos);
+        setHealth(h);
       })
       .catch((err: unknown) => {
         setErrorMsg(err instanceof Error ? err.message : "加载总控台数据失败");
@@ -93,6 +97,23 @@ function StudioShell() {
       setErrorMsg(err instanceof Error ? err.message : "演示运行失败");
     } finally {
       setRunning(false);
+    }
+  }
+
+  async function handleSeedData() {
+    setSeeding(true);
+    setErrorMsg("");
+    setNoticeMsg("");
+    try {
+      const r = await fetch("/api/m0/seed-sample-data?force=true", { method: "POST" });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.detail || `载入失败（HTTP ${r.status}）`);
+      setNoticeMsg(`已载入 ${body.count ?? 6} 名仿真候选人测试数据，并同步到各模块。`);
+      setSeedNonce((n) => n + 1);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "载入测试数据失败");
+    } finally {
+      setSeeding(false);
     }
   }
 
@@ -125,6 +146,7 @@ function StudioShell() {
       case "M0":
         return (
           <StepPlayer
+            title="M0 底座交接演练"
             demos={demos}
             activeScenarioId={activeScenarioId}
             running={running}
@@ -132,16 +154,16 @@ function StudioShell() {
             onRunScenario={handleRunScenario}
           />
         );
-      case "M1": return <M1StudioPanel />;
-      case "M2": return <M2StudioPanel />;
-      case "M9": return <M9StudioPanel />;
-      case "M3": return <M3StudioPanel />;
-      case "M4": return <M4StudioPanel />;
-      case "M5": return <M5StudioPanel />;
-      case "M6": return <M6StudioPanel />;
-      case "M7": return <M7StudioPanel />;
-      case "M8": return <M8StudioPanel />;
-      case "M10": return <M10StudioPanel />;
+      case "M1": return <M1StudioPanel key={seedNonce} />;
+      case "M2": return <M2StudioPanel key={seedNonce} />;
+      case "M9": return <M9StudioPanel key={seedNonce} />;
+      case "M3": return <M3StudioPanel key={seedNonce} />;
+      case "M4": return <M4StudioPanel key={seedNonce} />;
+      case "M5": return <M5StudioPanel key={seedNonce} />;
+      case "M6": return <M6StudioPanel key={seedNonce} />;
+      case "M7": return <M7StudioPanel key={seedNonce} />;
+      case "M8": return <M8StudioPanel key={seedNonce} />;
+      case "M10": return <M10StudioPanel key={seedNonce} />;
       default: return null;
     }
   }
@@ -149,8 +171,25 @@ function StudioShell() {
   return (
     <div className="studio-shell">
       <header className="studio-topbar">
-        <h1 className="studio-brand">AIHR 招聘工作流总台</h1>
+        <div className="brand-group">
+          <span className="brand-mark" aria-hidden="true">HR</span>
+          <h1 className="studio-brand">AIHR 招聘工作流总台</h1>
+          {health && (
+            <span className={`llm-pill ${health.llm_configured ? "online" : "offline"}`}>
+              <span className="llm-dot" aria-hidden="true" />
+              {health.llm_configured ? `AI 已连接 · ${health.llm_model}` : "AI 待配置"}
+            </span>
+          )}
+        </div>
         <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={seeding}
+            onClick={handleSeedData}
+          >
+            {seeding ? "正在载入..." : "载入测试数据"}
+          </button>
           <button
             type="button"
             className="btn-secondary"
@@ -159,15 +198,16 @@ function StudioShell() {
               setTraceError("");
             }}
           >
-            候选人流转追踪
+            流转追踪
           </button>
           <button type="button" className="btn-primary" onClick={handleOpenHealth}>
-            系统运行状态
+            系统状态
           </button>
         </div>
       </header>
 
       {errorMsg && <div className="error-banner">{errorMsg}</div>}
+      {noticeMsg && <div className="ok-banner">{noticeMsg}</div>}
 
       {topology && (
         <TopologyBar
@@ -193,15 +233,15 @@ function StudioShell() {
                   <td>{health.db.journal_mode.toUpperCase()}（外键约束：{health.db.foreign_keys ? "已开启" : "未开启"}）</td>
                 </tr>
                 <tr>
-                  <th>已建数据表</th>
-                  <td>{health.db.tables.join("、")}</td>
+                  <th>数据表数量</th>
+                  <td>{health.db.table_count} 张</td>
                 </tr>
                 <tr>
                   <th>大模型网关</th>
                   <td>{health.llm_model}</td>
                 </tr>
                 <tr>
-                  <th>三大只读端口</th>
+                  <th>内核端口</th>
                   <td>
                     {Object.entries(health.ports)
                       .map(([k, v]) => `${k}：${v ? "已挂载" : "待挂载"}`)
@@ -243,7 +283,7 @@ function StudioShell() {
             className="text-input"
             value={subjectInput}
             onChange={(e) => setSubjectInput(e.target.value)}
-            placeholder="输入候选人编号或岗位标识"
+            placeholder="输入候选人编号（如 cand_seed_lin）"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 handleQueryTrace();

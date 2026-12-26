@@ -22,6 +22,7 @@ export function M5StudioPanel() {
   const [gray, setGray] = useState<GrayItem[]>([]);
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
 
   async function refresh() {
     const [g, o] = await Promise.all([
@@ -38,6 +39,7 @@ export function M5StudioPanel() {
 
   async function decideGray(cid: string, decision: "approve_exam" | "reject") {
     setErr("");
+    setMsg("");
     const r = await fetch(`/api/m5/gray-queue/${encodeURIComponent(cid)}/decide`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -48,11 +50,13 @@ export function M5StudioPanel() {
       setErr(b.detail || "审批操作失败");
       return;
     }
+    setMsg(decision === "approve_exam" ? `已放行 ${cid} 进入待发笔试信箱` : `已归档 ${cid}`);
     await refresh();
   }
 
   async function approveSend(outboxId: string) {
     setErr("");
+    setMsg("");
     const r = await fetch(`/api/m5/outbox/${encodeURIComponent(outboxId)}/approve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -63,33 +67,36 @@ export function M5StudioPanel() {
       setErr(b.detail || "发函失败");
       return;
     }
+    setMsg("已批准发送并激活专属链接");
     await refresh();
   }
 
   return (
     <section className="panel">
       <h2 className="panel-heading">
-        <span>M5 人工复核与考试发信</span>
-        <span className="status-tag mounted">双向承接 M4 初筛与 M6 笔试回流</span>
+        <span>人工复核与考试发信</span>
       </h2>
       {err && <div className="error-banner">{err}</div>}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+      {msg && <div className="ok-banner">{msg}</div>}
+      <div className="split-2">
         <div className="cell-card">
-          <h4 className="cell-title">灰区人工复核队列（{gray.length}）</h4>
+          <h4 className="cell-title">灰区人工复核（{gray.length}）</h4>
           {gray.length === 0 ? (
-            <div className="muted">当前无待复核灰区候选人。</div>
+            <div className="muted">暂无待复核候选人。</div>
           ) : (
             gray.map((g) => (
               <div key={g.candidate_id} className="step-row">
                 <div className="step-head">
                   <span>{g.candidate_id}</span>
-                  <span className="status-tag warn">{g.status}</span>
+                  <span className={`status-tag ${g.status === "PENDING_REVIEW" ? "warn" : g.status === "APPROVED_EXAM" ? "pass" : "blocked"}`}>
+                    {g.status === "PENDING_REVIEW" ? "待复核" : g.status === "APPROVED_EXAM" ? "已放行" : "已归档"}
+                  </span>
                 </div>
                 <div className="step-detail">{g.note}</div>
                 {g.status === "PENDING_REVIEW" && (
-                  <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                    <button type="button" className="btn-primary" onClick={() => decideGray(g.candidate_id, "approve_exam")}>放行发笔试</button>
-                    <button type="button" className="btn-secondary" onClick={() => decideGray(g.candidate_id, "reject")}>礼貌归档</button>
+                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                    <button type="button" className="btn-primary btn-sm" onClick={() => decideGray(g.candidate_id, "approve_exam")}>放行发笔试</button>
+                    <button type="button" className="btn-secondary btn-sm" onClick={() => decideGray(g.candidate_id, "reject")}>礼貌归档</button>
                   </div>
                 )}
               </div>
@@ -97,24 +104,24 @@ export function M5StudioPanel() {
           )}
         </div>
         <div className="cell-card">
-          <h4 className="cell-title">笔试 / 面试待发信箱（{outbox.length}）</h4>
+          <h4 className="cell-title">待发与已发通知（{outbox.length}）</h4>
           {outbox.length === 0 ? (
-            <div className="muted">当前发件箱为空。</div>
+            <div className="muted">发件箱为空。</div>
           ) : (
             outbox.map((o) => (
               <div key={o.outbox_id} className="step-row">
                 <div className="step-head">
                   <span>{o.candidate_id} · {o.invite_type === "EXAM" ? "笔试函" : "面试函"}</span>
                   <span className={`status-tag ${o.outbox_status === "SENT" ? "pass" : o.outbox_status === "BLOCKED_INVALID_EMAIL" ? "blocked" : "warn"}`}>
-                    {o.outbox_status}
+                    {o.outbox_status === "SENT" ? "已激活" : o.outbox_status === "PENDING_APPROVAL" ? "待批准" : "邮箱阻断"}
                   </span>
                 </div>
-                <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   {o.outbox_status === "PENDING_APPROVAL" && (
-                    <button type="button" className="btn-primary" onClick={() => approveSend(o.outbox_id)}>批准发送并激活链接</button>
+                    <button type="button" className="btn-primary btn-sm" onClick={() => approveSend(o.outbox_id)}>批准发送</button>
                   )}
                   {o.outbox_status === "SENT" && (
-                    <a className="btn-secondary" href={o.workbench_path} style={{ textDecoration: "none" }}>打开专属工作台</a>
+                    <a className="btn-secondary btn-sm" href={o.workbench_path}>进入工作台</a>
                   )}
                 </div>
               </div>

@@ -25,6 +25,7 @@ def create_app(
     *,
     mount_business_modules: bool = True,
     llm_gateway: OpenAICompatibleGateway | None = None,
+    auto_seed_demo_data: bool = False,
 ) -> FastAPI:
     cfg = settings or AIHRSettings()
     app = FastAPI(title="AIHR 招聘工作流总台", version="2.0.0")
@@ -64,6 +65,10 @@ def create_app(
     if mount_business_modules:
         for desc in load_all_business_descriptors():
             registry.register_and_mount(desc, app, kernel, depot, handoff_bus)
+        if auto_seed_demo_data:
+            from aihr.modules.m0_studio.seed_data import seed_realistic_demo_dataset
+
+            seed_realistic_demo_dataset(app, force=False)
 
     dist_dir = Path(cfg.frontend_dist)
     assets_dir = dist_dir / "assets"

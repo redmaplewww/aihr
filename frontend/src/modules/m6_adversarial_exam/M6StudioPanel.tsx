@@ -15,17 +15,16 @@ export function M6StudioPanel() {
   return (
     <section className="panel">
       <h2 className="panel-heading">
-        <span>M6 18 分钟轻量实战笔试</span>
-        <span className="status-tag mounted">无 90s 弹窗追问 · 温和基础防作弊</span>
+        <span>18 分钟轻量实战笔试</span>
       </h2>
       {cartridges.map((c) => (
         <div key={c.cartridge_id} className="cell-card">
           <div className="step-head">
-            <span>{c.title}（{c.cartridge_id}）</span>
+            <span>{c.title}</span>
             <span className="status-tag pass">{c.duration_minutes} 分钟</span>
           </div>
-          <div className="step-detail">{c.part1_title} ｜ {c.part2_title}</div>
-          <div className="step-detail">交卷后弹窗追问：{c.has_90s_diff_popup ? "开启" : "已取消（直接完卷评分并回流 M5）"}</div>
+          <div className="step-detail">{c.part1_title}</div>
+          <div className="step-detail">{c.part2_title}</div>
         </div>
       ))}
       <ModuleDemoBar moduleId="M6" apiBase="/api/m6" />

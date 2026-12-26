@@ -4,9 +4,31 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import httpx
+
+_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$", re.IGNORECASE)
+
+
+def _parse_json_object(content: str) -> dict[str, Any]:
+    """容错解析模型 JSON 对象（剥离可选 Markdown 围栏或前后说明文字）。"""
+    raw = (content or "").strip()
+    m = _FENCE_RE.match(raw)
+    if m:
+        raw = m.group(1).strip()
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        start = raw.find("{")
+        end = raw.rfind("}")
+        if start == -1 or end <= start:
+            raise
+        parsed = json.loads(raw[start : end + 1])
+    if not isinstance(parsed, dict):
+        raise ValueError(f"期望返回 JSON 对象，实际为 {type(parsed).__name__}")
+    return parsed
 
 
 class LLMGatewayError(Exception):
@@ -50,13 +72,15 @@ class OpenAICompatibleGateway:
         api_key: str,
         base_url: str = "https://api.openai.com/v1",
         model: str = "",
-        timeout_seconds: float = 45.0,
+        timeout_seconds: float = 60.0,
+        trust_env: bool = False,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.api_key = api_key.strip()
         self.base_url = base_url.rstrip("/")
         self.model = model.strip()
         self.timeout_seconds = timeout_seconds
+        self.trust_env = trust_env
         self._transport = transport
 
     @property
@@ -87,7 +111,11 @@ class OpenAICompatibleGateway:
             ],
         }
         try:
-            with httpx.Client(timeout=self.timeout_seconds, transport=self._transport) as client:
+            with httpx.Client(
+                timeout=self.timeout_seconds,
+                transport=self._transport,
+                trust_env=self.trust_env,
+            ) as client:
                 resp = client.post(url, headers=headers, json=body)
                 resp.raise_for_status()
                 data = resp.json()
@@ -96,6 +124,6 @@ class OpenAICompatibleGateway:
 
         try:
             content = data["choices"][0]["message"]["content"]
-            return json.loads(content)
+            return _parse_json_object(content)
         except Exception as exc:
             raise LLMContractError(f"模型未返回合法 JSON 对象：{exc}") from exc
