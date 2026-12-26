@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: ae8eb9bc809e48247e206809a1c93c59ba620fd85108c381b194023571b699b0 -->
-<!-- anchorline-doc-sha256: a6090a82d44442bdee976f38734f39eb48596c007a6db4a4a49ed82300ba262c -->
+<!-- anchorline-source-sha256: e716a30936d63d40f2198793ede52da8cfde06ad3b2c0edaef726dc0c2d3d011 -->
+<!-- anchorline-doc-sha256: cb51683aefe0fd65c4574974d5367b18188bacec277386b0e5eea491ea77ae60 -->
 # 04 · 代码·功能·产品三维耦合矩阵与受控变更日志
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r35` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r37` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 全链路三维耦合追踪表 (`Product ↔ Function ↔ Workflow/Prompt ↔ Code`)
@@ -54,3 +54,5 @@ _暂无待审或已裁决的 `PAMD-*` 变更单。_
 | `EVD-012` | `function` | `FN-000, FN-006, FN-007, FN-008` | `httpx live smoke against http://127.0.0.1:8765 with aispot-ds` | seed force=true 6 candidates; M6 lin 92/6 cases/1240 chars & chen 68/2 fails; M7 6 turns/7 traj points; M8 meta-competencies 100/97/80.9 vs 38/35.5/42.1; /studio serves index-C2nIwCvP.js | **PASS** |
 | `EVD-013` | `code` | `PRD-001, FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010, CD-000, CD-006, CD-007, CD-008` | `python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build` | 32/32 pytest passed; tsc 0 errors; vite build 114ms (37 modules, index-3feFO0di.js); App.tsx decoupled via import.meta.glob | **PASS** |
 | `EVD-014` | `function` | `FN-000, FN-006, FN-007, FN-008` | `httpx live smoke against http://127.0.0.1:8765 with aispot-ds` | seed force=true 6 candidates; M6 lin 92/6 cases & chen 68/2 fails; M7 6 turns/7 traj points; M8 meta 100/97/80.9 vs 38/35.5/42.1; /studio serves verified 290kB bundle | **PASS** |
+| `EVD-015` | `code` | `PRD-005, PRD-006, FN-000, FN-001, FN-007, FN-008, CD-000, CD-001, CD-007, CD-008` | `python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build` | 32/32 pytest passed (incl. zero pseudocode/25s & negation attribution regression); tsc 0 errors; vite build 342ms (37 modules, index-DB6bvztP.js) | **PASS** |
+| `EVD-016` | `function` | `FN-007, FN-008` | `live aispot-ds multi-round grilling against http://127.0.0.1:8765` | Wang 8 rounds (cap=86.67, auth=100, STRONG_RECOMMEND, BAIT_DEFEATED, 偏内归因) & Zhao 6 rounds autonomous close (cap=77.0, auth=65.0, dev_habits=45.0, GRAY_HUMAN_REVIEW, WARN); 4 completed interviews persisted | **PASS** |

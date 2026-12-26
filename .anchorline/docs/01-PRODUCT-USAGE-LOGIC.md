@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: ae8eb9bc809e48247e206809a1c93c59ba620fd85108c381b194023571b699b0 -->
-<!-- anchorline-doc-sha256: e8e41370dfd48c3d64d904c37020d9a94ff0853da6173ed9dfc396c9487fc9e4 -->
+<!-- anchorline-source-sha256: e716a30936d63d40f2198793ede52da8cfde06ad3b2c0edaef726dc0c2d3d011 -->
+<!-- anchorline-doc-sha256: 2c97814cd533fcebcd0ed013f9aa2064559be19cf130e5a7cf4f6ccc6119e390 -->
 # 01 · 产品维度规范与使用逻辑图解说明 (`PRD-*`)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r35` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r37` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 本文档对应架构流程图 [`../diagrams/project-flowchart.svg`](../diagrams/project-flowchart.svg) 顶层 **L1 产品维度泳道**。任何代码或功能修改若在未获 `AMD-*` 批准的情况下改变了下述已锁定节点的 `usage_logic`（用户操作序列、系统反馈契约或公共入口），均将被审计器判定为 **`UNAPPROVED_USAGE_DRIFT`**。

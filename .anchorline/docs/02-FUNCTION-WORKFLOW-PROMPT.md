@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: ae8eb9bc809e48247e206809a1c93c59ba620fd85108c381b194023571b699b0 -->
-<!-- anchorline-doc-sha256: dcf6414ff81a84d883de20a6d19ce66d5d17abb89d355248b6853cb48b437723 -->
+<!-- anchorline-source-sha256: e716a30936d63d40f2198793ede52da8cfde06ad3b2c0edaef726dc0c2d3d011 -->
+<!-- anchorline-doc-sha256: 2e70ca16df0811accb379b401b7756554746b97cf89a1ca904d31c8adc9101e6 -->
 # 02 · 功能契约 · 软件工作流(`WF-*`) · 系统提示词(`PRM-*`) 参照手册
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r35` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r37` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 > **排障与防漂移参照说明**：当你在开发过程中怀疑「原来设计的软件工作流程或系统提示词是不是写错了，或者被某次改动改坏了」时，直接在本手册或运行 `anchorline ref <ID/关键词>` 对照原始基线快照与哈希。

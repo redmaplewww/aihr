@@ -5,7 +5,7 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 35,
+    "revision": 37,
     "baseline_version": "v2.6",
     "sandbox_whitelist": [
       "scratch/**",
@@ -25,7 +25,7 @@
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-26T17:47:13+00:00"
+    "updated_at": "2026-12-26T18:05:48+00:00"
   },
   "boundaries": [
     {
@@ -3179,6 +3179,58 @@
         "FN-006": "b9cf5c202a7e5dfd",
         "FN-007": "40dbc8e055cb61b7",
         "FN-008": "d1fcba3bc0e93eb5"
+      }
+    },
+    {
+      "id": "EVD-015",
+      "track": "code",
+      "target_ids": [
+        "PRD-005",
+        "PRD-006",
+        "FN-000",
+        "FN-001",
+        "FN-007",
+        "FN-008",
+        "CD-000",
+        "CD-001",
+        "CD-007",
+        "CD-008"
+      ],
+      "command_or_method": "python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build",
+      "result_summary": "32/32 pytest passed (incl. zero pseudocode/25s & negation attribution regression); tsc 0 errors; vite build 342ms (37 modules, index-DB6bvztP.js)",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T18:05:47+00:00",
+      "code_tree_sha256": "0acc2437af360571",
+      "code_sha_by_target": {
+        "PRD-005": "116de69e9ee7af4d",
+        "PRD-006": "20a04c68bcffd38f",
+        "FN-000": "4b0ebe0b4f7b7b54",
+        "FN-001": "2bc4d4bdb3b6a751",
+        "FN-007": "3749c374b3e43d8d",
+        "FN-008": "6c1f75a3fa80c17f",
+        "CD-000": "4b0ebe0b4f7b7b54",
+        "CD-001": "292a85e6e54ded8d",
+        "CD-007": "1829ba0811f88053",
+        "CD-008": "ba89251a44112485"
+      }
+    },
+    {
+      "id": "EVD-016",
+      "track": "function",
+      "target_ids": [
+        "FN-007",
+        "FN-008"
+      ],
+      "command_or_method": "live aispot-ds multi-round grilling against http://127.0.0.1:8765",
+      "result_summary": "Wang 8 rounds (cap=86.67, auth=100, STRONG_RECOMMEND, BAIT_DEFEATED, 偏内归因) & Zhao 6 rounds autonomous close (cap=77.0, auth=65.0, dev_habits=45.0, GRAY_HUMAN_REVIEW, WARN); 4 completed interviews persisted",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-26T18:05:48+00:00",
+      "code_tree_sha256": "2c4e9d2022ecc983",
+      "code_sha_by_target": {
+        "FN-007": "3749c374b3e43d8d",
+        "FN-008": "6c1f75a3fa80c17f"
       }
     }
   ],

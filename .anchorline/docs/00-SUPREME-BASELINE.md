@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: ae8eb9bc809e48247e206809a1c93c59ba620fd85108c381b194023571b699b0 -->
-<!-- anchorline-doc-sha256: 9e1a9ef212cc4289d8b7c12dc3903760faab94a71e07631b85444c8d18e72ec8 -->
+<!-- anchorline-source-sha256: e716a30936d63d40f2198793ede52da8cfde06ad3b2c0edaef726dc0c2d3d011 -->
+<!-- anchorline-doc-sha256: 014ce930c9fa30387c540cea1764ffca9841d850dc67351e85d2611fca2fe1c8 -->
 # 00 · 最高基线宪章与开发路线 (Supreme Baseline)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r35` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r37` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 北极星定位与开发主线
