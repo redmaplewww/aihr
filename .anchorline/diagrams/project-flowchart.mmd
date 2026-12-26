@@ -1,12 +1,12 @@
-%% anchorline-source-sha256: 2b6ca8cada54438ce87d6daa8321afbe0796ea56bbca0a4c0b0cb718056e569c
-%% anchorline-mmd-sha256: 696dbe9b3ab0fddce4efeda6d89abb12c3fb2798a131f40d3564773cfe01abd6
+%% anchorline-source-sha256: ae8eb9bc809e48247e206809a1c93c59ba620fd85108c381b194023571b699b0
+%% anchorline-mmd-sha256: 28b1e2753e39695e0729d42e22e45f3de7f4d3a8af9566fe03f7dcfea9472f2a
 flowchart TB
   subgraph L1_PRD["L1 产品使用逻辑 · PRD-*"]
     PRD_001["PRD-001 · 全流程进度总控台与单模块分步演示"]
     PRD_002["PRD-002 · 配置岗位要求、收集简历并隐去个人隐私"]
     PRD_003["PRD-003 · 全量 LLM 深度查假、Docker 盲盒实测、六维均衡打分与人工发信"]
     PRD_004["PRD-004 · 18 分钟轻量友好实战笔试与及格回流发面试信"]
-    PRD_005["PRD-005 · 免摄像头七层四维 AI 追问面试与三位一体前端防作弊护栏"]
+    PRD_005["PRD-005 · 免摄像头五维全息人物侧写与自由追击 AI 面试"]
     PRD_006["PRD-006 · 候选人全证据终审报告与全局招聘漏斗"]
     PRD_007["PRD-007 · 招聘全景知识库沉淀与 AI 审查经验受控自进化闭环"]
   end
@@ -18,16 +18,16 @@ flowchart TB
     FN_004["FN-004 · M4 原文引证六维均衡打分与五态分流功能"]
     FN_005["FN-005 · M5 灰区人工复核、考试发信审批与令牌激活功能"]
     FN_006["FN-006 · M6 18 分钟轻量实战笔试与及格回流功能"]
-    FN_007["FN-007 · M7 七层四维 AI 追问面试与三位一体前端防作弊功能"]
+    FN_007["FN-007 · M7 五维全息人物侧写自由追击面试与三位一体前端防作弊功能"]
     FN_008["FN-008 · M8 全证据终审报告汇总与全局漏斗功能"]
     FN_009["FN-009 · M9 招聘全景知识库入库、标杆收藏与混合召回功能"]
     FN_010["FN-010 · M10 筛查经验观察、影子回测与受控自进化功能"]
     WF_001["WF-001 · WF-001 初筛全量 LLM 查假、盲盒实测、六维均衡打分与人工发信流"]
     WF_002["WF-002 · WF-002 18 分钟轻量友好笔试与及格回流发面试信流程"]
-    WF_003["WF-003 · WF-003 七层四维防作弊面试与全证据终审报告合龙流"]
+    WF_003["WF-003 · WF-003 五维全息人物侧写防作弊面试与全证据终审合龙流"]
     WF_004["WF-004 · WF-004 招聘知识库沉淀与 AI 经验受控自进化闭环流"]
-    PRM_001["PRM-001 · M7 AI 面试提问官提示词（七层四维追问与四源对质）"]
-    PRM_002["PRM-002 · M7 AI 面试独立核分官提示词（四源铁证核证）"]
+    PRM_001["PRM-001 · M7 自由追击面试官提示词（五维人物全息侧写）"]
+    PRM_002["PRM-002 · M7 独立侧写与证据核证官提示词（五维人物画像）"]
     PRM_003["PRM-003 · M3 全量 LLM 深度审查与自由洞察官提示词"]
     PRM_004["PRM-004 · M3 Docker 盲盒真实用户测试官提示词（禁读文档源码）"]
   end
@@ -40,7 +40,7 @@ flowchart TB
     CD_004["CD-004 · M4 六维均衡打分与初筛分流 (m4_scoring_router)"]
     CD_005["CD-005 · M5 人工复核与考试发信 (m5_outbox_gate)"]
     CD_006["CD-006 · M6 18 分钟轻量实战笔试 (m6_adversarial_exam)"]
-    CD_007["CD-007 · M7 免摄像头七层 AI 追问面试 (m7_redblue_interview)"]
+    CD_007["CD-007 · M7 免摄像头五维全息自由追问面试 (m7_redblue_interview)"]
     CD_008["CD-008 · M8 终审报告与招聘漏斗 (m8_executive_dossier)"]
     CD_010["CD-010 · M10 筛查经验观察与自进化引擎 (m10_evolution_observer)"]
   end
@@ -154,3 +154,4 @@ flowchart TB
   class CD_000,CD_001,CD_002,CD_003,CD_004,CD_005,CD_006,CD_007,CD_008,CD_009,CD_010,FN_000,FN_001,FN_002,FN_003,FN_004,FN_005,FN_006,FN_007,FN_008,FN_009,FN_010,PRD_001 st_verified
   class PRD_002,PRD_003,PRD_004,PRD_005,PRD_006,PRD_007,PRM_001,PRM_002,PRM_003,PRM_004,WF_001,WF_002,WF_003,WF_004 st_active
   class BND_001,BND_002,BND_003,BND_004,BND_005 st_planned
+  class CD_000,CD_001,CD_007,CD_008,FN_000,FN_001,FN_002,FN_003,FN_004,FN_005,FN_006,FN_007,FN_008,FN_009,FN_010,PRD_001,PRD_002,PRD_003,PRD_004,PRD_005,PRD_006,PRD_007,PRM_001,PRM_002,PRM_003,PRM_004,WF_001,WF_002,WF_003,WF_004 st_delta

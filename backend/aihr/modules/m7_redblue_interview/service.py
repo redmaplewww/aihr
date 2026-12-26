@@ -1,5 +1,5 @@
 # TRACE: M7-FN-01..04 / M7-DES-01..04 / M7-IMPL-01..04 -> docs/modules/M7-redblue-interview/functional.md
-"""M7 免摄像头七层四维追问面试与三位一体前端防作弊护栏编排服务。"""
+"""M7 免摄像头五维全息人物侧写自由追问面试与三位一体前端防作弊护栏编排服务。"""
 
 from __future__ import annotations
 
@@ -19,9 +19,10 @@ from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 
 from .actor import compose_interviewer_question
 from .anti_cheat import evaluate_focus_violation
-from .evaluator import InterviewTurnEvaluator
+from .evaluator import InterviewTurnEvaluator, apply_facet_deltas, build_person_portrait
 from .kiosk_protocol import BrowserOnlyBoundaryInfo
-from .planner import LAYER_ORDER, assemble_four_source_ammo, decide_next_step
+from .planner import assemble_four_source_ammo, init_facet_ledger, plan_next_freeflow_move
+from .playbooks import PLAYBOOK_ID
 from .store import InterviewStore
 
 
@@ -42,15 +43,14 @@ class InterviewService:
 
     def _public_view(self, sess: dict[str, Any]) -> dict[str, Any]:
         st = sess["state"]
-        # 硬红线：候选人端严禁泄露内部判官词、原始疑点评分或战术标签
+        # 硬红线：候选人端严禁泄露内部意图标签、侧写结论、判官评语或战术标志
         return {
             "interview_session_id": sess["interview_session_id"],
             "candidate_id": sess["candidate_id"],
             "job_slug": sess["job_slug"],
             "interview_status": sess["interview_status"],
-            "playbook_id": st["playbook_id"],
+            "playbook_id": st.get("playbook_id", PLAYBOOK_ID),
             "camera_required": False,
-            "current_layer": st["current_layer"],
             "current_question": st["current_question"],
             "turn_count": len(st["turns"]),
             "focus_violation_level": sess["focus_violation_level"],
@@ -75,25 +75,42 @@ class InterviewService:
         scoring = self.depot.get_scoring_route(inv.candidate_id)
 
         ammo = assemble_four_source_ammo(forensic, exam)
-        first_layer = LAYER_ORDER[0]
-        first_question = compose_interviewer_question(
-            layer_id=first_layer,
-            topic=ammo["primary_topic"],
-            anchor_detail=ammo["anchors"][0]["detail"] if ammo["anchors"] else "",
-            follow_up_mode="NORMAL",
-            llm_call=(self.gateway.chat_json if (self.gateway and self.gateway.is_configured) else None),
-        )
         base_cap = float(scoring.capability_score) if scoring is not None else 70.0
         base_auth = float(scoring.authenticity_confidence) if scoring is not None else 75.0
+        facet_ledger = init_facet_ledger(base_cap, base_auth)
+        plan = plan_next_freeflow_move(
+            facet_ledger=facet_ledger,
+            ammo=ammo,
+            turns=[],
+            consecutive_evasions=0,
+            last_verdict="",
+        )
+        llm_fn = self.gateway.chat_json if (self.gateway and self.gateway.is_configured) else None
+        q_meta = compose_interviewer_question(
+            topic=ammo["primary_topic"],
+            persona_archetype=ammo.get("persona_archetype", "GENERAL_CANDIDATE"),
+            dialogue_history=[],
+            blurry_facets=plan.blurry_facets,
+            suggested_intent=plan.suggested_intent,
+            allow_contextual_fundamental=plan.allow_contextual_fundamental,
+            unprobed_anchors=plan.unprobed_anchors,
+            selected_anchor=plan.selected_anchor,
+            follow_up_mode=plan.follow_up_mode,
+            exam_behavior_summary=ammo.get("exam_behavior_summary", ""),
+            llm_call=llm_fn,
+        )
         session_id = f"itv_{uuid.uuid4().hex[:10]}"
 
         state = {
-            "playbook_id": blueprint.interview_playbook_id,
-            "current_layer": first_layer,
-            "layer_idx": 0,
+            "playbook_id": blueprint.interview_playbook_id or PLAYBOOK_ID,
+            "current_question": q_meta["question"],
+            "current_intent_tag": q_meta["intent_tag"],
+            "current_target_facets": q_meta["target_facets"],
+            "current_used_anchor_id": q_meta["used_anchor_id"],
             "consecutive_evasions": 0,
-            "current_question": first_question,
             "ammo": ammo,
+            "facet_ledger": facet_ledger,
+            "person_portrait": {},
             "turns": [],
             "resolved_hypotheses": [],
             "anti_cheat_events": [],
@@ -131,45 +148,58 @@ class InterviewService:
             return self._public_view(sess)
 
         st = dict(sess["state"])
-        curr_layer = str(st["current_layer"])
-        curr_idx = int(st["layer_idx"])
         question = str(st["current_question"])
+        intent_tag = str(st.get("current_intent_tag") or "设计取舍深挖")
+        target_facets = list(st.get("current_target_facets") or ["F1_DESIGN_AND_FUNDAMENTALS"])
+        used_anchor_id = str(st.get("current_used_anchor_id") or "")
 
-        ev = self.evaluator.evaluate_turn(layer_id=curr_layer, question=question, answer=answer)
+        ev = self.evaluator.evaluate_turn(
+            intent_tag=intent_tag,
+            target_facets=target_facets,
+            question=question,
+            answer=answer,
+            ammo=st.get("ammo"),
+            recent_turns=st.get("turns"),
+        )
         new_cap = round(max(0.0, min(100.0, float(st["capability_score"]) + ev.capability_delta)), 2)
         new_auth = round(max(0.0, min(100.0, float(st["authenticity_confidence"]) + ev.auth_delta)), 2)
+        facet_ledger = apply_facet_deltas(st.get("facet_ledger") or init_facet_ledger(new_cap, new_auth), ev.facet_deltas, target_facets)
 
-        consec_ev = int(st["consecutive_evasions"]) + 1 if ev.answer_verdict in {"EVASIVE", "EMPTY"} else 0
-        flags = list(dict.fromkeys([*st["flags"], *ev.flags]))
+        consec_ev = int(st.get("consecutive_evasions", 0)) + 1 if ev.answer_verdict in {"EVASIVE", "EMPTY"} else 0
+        flags = list(dict.fromkeys([*st.get("flags", []), *ev.flags]))
         turns = list(st["turns"])
         turns.append(
             {
                 "turn": len(turns) + 1,
-                "layer_id": curr_layer,
+                "intent_tag": intent_tag,
+                "target_facets": target_facets,
+                "used_anchor_id": used_anchor_id,
                 "question": question,
                 "answer": (answer or "").strip(),
                 "verdict": ev.answer_verdict,
                 "bait_outcome": ev.bait_outcome,
                 "capability_delta": ev.capability_delta,
                 "auth_delta": ev.auth_delta,
+                "habit_signal": ev.habit_signal,
+                "personality_signal": ev.personality_signal,
+                "knowledge_signal": ev.knowledge_signal,
                 "note": ev.note,
             }
         )
 
-        decision = decide_next_step(
-            current_layer=curr_layer,
-            layer_idx=curr_idx,
-            consecutive_evasions=consec_ev,
-            answer_verdict=ev.answer_verdict,
+        plan = plan_next_freeflow_move(
+            facet_ledger=facet_ledger,
             ammo=st["ammo"],
-            turn_count=len(turns),
-            has_pending_contradiction=(ev.answer_verdict == "FLAW_EXPOSED"),
+            turns=turns,
+            consecutive_evasions=consec_ev,
+            last_verdict=ev.answer_verdict,
         )
-        resolved = list(st["resolved_hypotheses"])
+        resolved = list(st.get("resolved_hypotheses") or [])
         resolved.append(
             {
-                "layer_id": curr_layer,
-                "status": decision.hypothesis_status,
+                "intent_tag": intent_tag,
+                "target_facets": target_facets,
+                "status": "EVADED" if ev.answer_verdict == "EVASIVE" else "RESOLVED" if ev.answer_verdict == "SUBSTANTIVE" else "PROBING",
                 "verdict": ev.answer_verdict,
                 "note": ev.note,
             }
@@ -177,13 +207,15 @@ class InterviewService:
 
         st["turns"] = turns
         st["resolved_hypotheses"] = resolved
+        st["facet_ledger"] = facet_ledger
         st["flags"] = flags
         st["capability_score"] = new_cap
         st["authenticity_confidence"] = new_auth
-        st["consecutive_evasions"] = 0 if decision.next_layer != curr_layer else consec_ev
+        st["consecutive_evasions"] = consec_ev
+        st["person_portrait"] = build_person_portrait(facet_ledger, turns, flags, sess["focus_violation_level"])
 
-        if decision.should_finish:
-            st["current_question"] = "感谢你的时间，本次技术深聊已全部结束，我们会尽快整理反馈。"
+        if plan.should_finish:
+            st["current_question"] = "感谢你的坦诚交流，今天我们对你的思路和习惯已经有了很立体的了解，后续结果会尽快同步给你。"
             self.store.save_session(
                 interview_session_id=sess["interview_session_id"],
                 candidate_id=inv.candidate_id,
@@ -197,18 +229,24 @@ class InterviewService:
             assert updated is not None
             return self._public_view(updated)
 
-        next_idx = LAYER_ORDER.index(decision.next_layer) if decision.next_layer in LAYER_ORDER else curr_idx
-        next_q = compose_interviewer_question(
-            layer_id=decision.next_layer,
+        llm_fn = self.gateway.chat_json if (self.gateway and self.gateway.is_configured) else None
+        q_meta = compose_interviewer_question(
             topic=st["ammo"]["primary_topic"],
-            anchor_detail=decision.anchor_detail,
-            follow_up_mode=decision.follow_up_mode,
-            last_answer=answer,
-            llm_call=(self.gateway.chat_json if (self.gateway and self.gateway.is_configured) else None),
+            persona_archetype=st["ammo"].get("persona_archetype", "GENERAL_CANDIDATE"),
+            dialogue_history=turns,
+            blurry_facets=plan.blurry_facets,
+            suggested_intent=plan.suggested_intent,
+            allow_contextual_fundamental=plan.allow_contextual_fundamental,
+            unprobed_anchors=plan.unprobed_anchors,
+            selected_anchor=plan.selected_anchor,
+            follow_up_mode=plan.follow_up_mode,
+            exam_behavior_summary=st["ammo"].get("exam_behavior_summary", ""),
+            llm_call=llm_fn,
         )
-        st["current_layer"] = decision.next_layer
-        st["layer_idx"] = next_idx
-        st["current_question"] = next_q
+        st["current_question"] = q_meta["question"]
+        st["current_intent_tag"] = q_meta["intent_tag"]
+        st["current_target_facets"] = q_meta["target_facets"]
+        st["current_used_anchor_id"] = q_meta["used_anchor_id"]
 
         self.store.save_session(
             interview_session_id=sess["interview_session_id"],
@@ -262,20 +300,28 @@ class InterviewService:
             self.start_session(token)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
-        st = sess["state"]
+        st = dict(sess["state"])
 
         bp = self.depot.require_blueprint(inv.job_slug)
         ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
         level, _, _ = evaluate_focus_violation(ev_list, bp.interview_focus_policy)
+        portrait = build_person_portrait(
+            st.get("facet_ledger") or init_facet_ledger(float(st.get("capability_score", 70.0)), float(st.get("authenticity_confidence", 75.0))),
+            list(st.get("turns") or []),
+            list(st.get("flags") or []),
+            level,
+        )
+        st["person_portrait"] = portrait
 
         env = InterviewAssessmentEnvelope(
             interview_session_id=sess["interview_session_id"],
             candidate_id=inv.candidate_id,
             job_slug=inv.job_slug,
-            playbook_id=str(st["playbook_id"]),
+            playbook_id=str(st.get("playbook_id") or PLAYBOOK_ID),
             interview_status="COMPLETED",
             turns=list(st["turns"]),
             resolved_hypotheses=list(st["resolved_hypotheses"]),
+            person_portrait=portrait,
             anti_cheat_events=ev_list,
             focus_violation_level=level,
             verified_capability_score=round(float(st["capability_score"]), 2),
@@ -297,7 +343,7 @@ class InterviewService:
                 HandoffEventType.INTERVIEW_COMPLETED,
                 "M7",
                 env.candidate_id,
-                f"七层追问面试完赛：核验能力 {env.verified_capability_score}，真实性 {env.verified_authenticity_confidence}，防作弊等级 {level.value}",
+                f"五维全息自由面试完赛：核验能力 {env.verified_capability_score}，真实度 {env.verified_authenticity_confidence}，防作弊等级 {level.value}",
             )
         return env
 
@@ -310,30 +356,31 @@ class InterviewService:
 
     @staticmethod
     def _format_admin_transcript(sess: dict[str, Any]) -> dict[str, Any]:
-        # TRACE: M7-FN-02 / M7-FN-03 / M7-FN-04 -> 管理端聊天记录与逐轮判官暗评只读视图
+        # TRACE: M7-FN-02 / M7-FN-03 / M7-FN-04 -> 管理端聊天记录、逐轮暗评与五维人物侧写只读视图
         st = dict(sess["state"])
         env = sess["envelope"]
         turns = list(st.get("turns") or (env.turns if env else []))
         final_cap = float(env.verified_capability_score) if env is not None else float(st.get("capability_score", 70.0))
         final_auth = float(env.verified_authenticity_confidence) if env is not None else float(st.get("authenticity_confidence", 75.0))
 
-        # 由最终分逆推初始基线，生成逐轮走势折线点
         sum_cap_d = sum(float(t.get("capability_delta", 0.0)) for t in turns)
         sum_auth_d = sum(float(t.get("auth_delta", 0.0)) for t in turns)
         cur_cap = round(max(0.0, min(100.0, final_cap - sum_cap_d)), 2)
         cur_auth = round(max(0.0, min(100.0, final_auth - sum_auth_d)), 2)
-        trajectory: list[dict[str, Any]] = [
-            {"label": "初始", "capability": cur_cap, "authenticity": cur_auth}
-        ]
+        trajectory: list[dict[str, Any]] = [{"label": "初始", "capability": cur_cap, "authenticity": cur_auth}]
         for idx, t in enumerate(turns, start=1):
             cur_cap = round(max(0.0, min(100.0, cur_cap + float(t.get("capability_delta", 0.0)))), 2)
             cur_auth = round(max(0.0, min(100.0, cur_auth + float(t.get("auth_delta", 0.0)))), 2)
-            trajectory.append(
-                {
-                    "label": f"第{t.get('turn', idx)}轮",
-                    "capability": cur_cap,
-                    "authenticity": cur_auth,
-                }
+            trajectory.append({"label": f"第{t.get('turn', idx)}轮", "capability": cur_cap, "authenticity": cur_auth})
+
+        flags = list(st.get("flags") or (env.flags if env else []))
+        portrait = dict(st.get("person_portrait") or (env.person_portrait if env else {}))
+        if not portrait.get("facet_scores"):
+            portrait = build_person_portrait(
+                st.get("facet_ledger") or init_facet_ledger(final_cap, final_auth),
+                turns,
+                flags,
+                sess["focus_violation_level"],
             )
 
         return {
@@ -341,13 +388,14 @@ class InterviewService:
             "candidate_id": sess["candidate_id"],
             "job_slug": sess["job_slug"],
             "interview_status": sess["interview_status"],
-            "playbook_id": str(st.get("playbook_id") or (env.playbook_id if env else "ai-agent-seven-layer-v1")),
+            "playbook_id": str(st.get("playbook_id") or (env.playbook_id if env else PLAYBOOK_ID)),
             "focus_violation_level": sess["focus_violation_level"],
             "ammo": dict(st.get("ammo") or {"primary_topic": "", "anchors": [], "source_count": 0}),
             "turns": turns,
+            "person_portrait": portrait,
             "resolved_hypotheses": list(st.get("resolved_hypotheses") or (env.resolved_hypotheses if env else [])),
             "anti_cheat_events": list(st.get("anti_cheat_events") or ([e.model_dump(mode="json") for e in env.anti_cheat_events] if env else [])),
-            "flags": list(st.get("flags") or (env.flags if env else [])),
+            "flags": flags,
             "verified_capability_score": final_cap,
             "verified_authenticity_confidence": final_auth,
             "score_trajectory": trajectory,

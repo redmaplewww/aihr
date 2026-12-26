@@ -110,7 +110,7 @@ def build_default_ai_agent_blueprint() -> BlueprintSnapshot:
         outbound_mode="APPROVAL_GATE",
         exam_cartridge_id="ai-agent-lightweight-v1",
         exam_duration_minutes=18,
-        interview_playbook_id="ai-agent-seven-layer-v1",
+        interview_playbook_id="ai-agent-holistic-freeflow-v2",
         interview_focus_policy=InterviewFocusPolicy(
             warn_limit=1,
             critical_limit=3,

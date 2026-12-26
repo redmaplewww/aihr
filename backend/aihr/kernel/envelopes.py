@@ -238,7 +238,7 @@ class BlueprintSnapshot(_FrozenEnvelope):
     outbound_mode: Literal["APPROVAL_GATE", "FULL_AUTO"] = "APPROVAL_GATE"
     exam_cartridge_id: str = "ai-agent-lightweight-v1"
     exam_duration_minutes: int = 18
-    interview_playbook_id: str = "ai-agent-seven-layer-v1"
+    interview_playbook_id: str = "ai-agent-holistic-freeflow-v2"
     interview_focus_policy: InterviewFocusPolicy = Field(default_factory=InterviewFocusPolicy)
     version: int = 1
 
@@ -361,15 +361,16 @@ class ExamAssessmentEnvelope(_FrozenEnvelope):
 
 
 class InterviewAssessmentEnvelope(_FrozenEnvelope):
-    """M7 -> M8/M10：免摄像头七层四维 AI 追问面试与前端防作弊记录。"""
+    """M7 -> M8/M10：免摄像头五维全息人物侧写自由追问面试与前端防作弊记录。"""
 
     interview_session_id: str
     candidate_id: str
     job_slug: str
-    playbook_id: str = "ai-agent-seven-layer-v1"
+    playbook_id: str = "ai-agent-holistic-freeflow-v2"
     interview_status: Literal["IN_PROGRESS", "COMPLETED"] = "COMPLETED"
     turns: list[dict[str, Any]] = Field(default_factory=list)
     resolved_hypotheses: list[dict[str, Any]] = Field(default_factory=list)
+    person_portrait: dict[str, Any] = Field(default_factory=dict)
     anti_cheat_events: list[AntiCheatEvent] = Field(default_factory=list)
     focus_violation_level: FocusViolationLevel = FocusViolationLevel.CLEAN
     verified_capability_score: float = 0.0

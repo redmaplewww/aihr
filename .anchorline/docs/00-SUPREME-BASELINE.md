@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 2b6ca8cada54438ce87d6daa8321afbe0796ea56bbca0a4c0b0cb718056e569c -->
-<!-- anchorline-doc-sha256: 0369435f17104843ba0db99c90c5148f721311a8b5ed41cbd4d89da5850417fb -->
+<!-- anchorline-source-sha256: ae8eb9bc809e48247e206809a1c93c59ba620fd85108c381b194023571b699b0 -->
+<!-- anchorline-doc-sha256: 9e1a9ef212cc4289d8b7c12dc3903760faab94a71e07631b85444c8d18e72ec8 -->
 # 00 · 最高基线宪章与开发路线 (Supreme Baseline)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r27` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r35` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 北极星定位与开发主线
@@ -16,9 +16,9 @@
 
 ## 2. 当前修改焦点与下一步航向
 
-- **当前认领节点**：`PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007, FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010, CD-000, CD-001, CD-002, CD-003, CD-004, CD-005, CD-006, CD-007, CD-008, CD-009, CD-010`
-- **当前修改内容说明**：升级为企业级左侧边栏+数据可视化工作台：新增 M6 电子试卷+红笔批改阅卷接口与视图、M7 聊天记录+逐轮判官暗评接口与视图、M8 抽象元能力（自学能力/AI意识/工程边界）评估接口与雷达图，移除孤儿 shared 目录并全面图表化 M0..M10
-- **允许触碰的代码范围**：`backend/aihr/modules/m0_studio/**, backend/aihr/modules/m6_adversarial_exam/**, backend/aihr/modules/m7_redblue_interview/**, backend/aihr/modules/m8_executive_dossier/**, frontend/src/App.tsx, frontend/src/kernel/**, frontend/src/modules/**, tests/modules/**, docs/01-TRACEABILITY-INDEX.md`
+- **当前认领节点**：`PRD-005, PRD-006, FN-000, FN-001, FN-007, FN-008, CD-000, CD-001, CD-007, CD-008`
+- **当前修改内容说明**：升级 M7 为不锁流程的五维人物全息侧写与自由追击面试引擎（移除固定七层与伪代码，新增开发/AI习惯、性格归因与随境适度八股穿插），并进行多轮 aispot-ds 真模型高压拷打实测
+- **允许触碰的代码范围**：`AGENTS.md, docs/00-BASELINE-CHARTER.md, docs/01-TRACEABILITY-INDEX.md, docs/modules/M7-redblue-interview/**, backend/aihr/kernel/envelopes.py, backend/aihr/modules/m0_studio/**, backend/aihr/modules/m1_blueprint_gates/**, backend/aihr/modules/m7_redblue_interview/**, backend/aihr/modules/m8_executive_dossier/**, frontend/src/modules/m7_redblue_interview/**, frontend/src/modules/m8_executive_dossier/**, tests/modules/**`
 - **受牵连耦合面**：产品 `PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007` ｜ 功能 `FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010` ｜ 工作流 `WF-001, WF-002, WF-003, WF-004` ｜ 提示词 `PRM-001, PRM-002, PRM-003, PRM-004`
 - **下一步推进方向**：
   1. 新增 M6/M7/M8 管理端阅卷、聊天记录与元能力后端接口并升级种子数据

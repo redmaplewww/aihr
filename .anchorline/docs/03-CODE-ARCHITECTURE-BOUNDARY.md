@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 2b6ca8cada54438ce87d6daa8321afbe0796ea56bbca0a4c0b0cb718056e569c -->
-<!-- anchorline-doc-sha256: 4a7201c3edb1b18f623f13d3ba50daf2224038ff715273b46123063bc0401dc1 -->
+<!-- anchorline-source-sha256: ae8eb9bc809e48247e206809a1c93c59ba620fd85108c381b194023571b699b0 -->
+<!-- anchorline-doc-sha256: 0dc24d7d50ff1ba793e937e6e8f988a5b9c02b90f8dadb8997a9deffcef2de5b -->
 # 03 · 代码维度规范与模块解耦边界 (`CD-*`)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.0) ｜ **Revision**：`r27` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r35` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 本文档对应架构流程图 [`../diagrams/project-flowchart.svg`](../diagrams/project-flowchart.svg) 底层 **L3 代码架构泳道**。静态依赖审计器会自动扫描源码 `import`，凡命中 `forbidden_dependencies` 跨层逆向引用的改动直接判为路径违规。
@@ -103,11 +103,11 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-004`, `CD-005`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m6_adversarial_exam.py`
 
-## `CD-007` M7 免摄像头七层 AI 追问面试 (m7_redblue_interview)（分层：`domain` · 已验真）
+## `CD-007` M7 免摄像头五维全息自由追问面试 (m7_redblue_interview)（分层：`domain` · 已验真）
 
-- **白话一句话职责 (`plain_summary`)**：M7 七层 AI 追问面试：四源铁证当面对质 + 禁复制/输入法检测/全屏防切屏护栏。
-- **通俗详解 (`plain_detail`)**：AST 级三权隔离执行 D1..D7 七层立体追问，装填 M3 疑点/M9 雷同、开源 git diff、Docker 盲测 Bug 与 M6 设计笔记四源弹药；配备禁复制+Canvas 水印、输入法与分屏检测、全屏防切屏遮罩强管控与可选 KioskClientProtocol。
-- **设计初衷 (`design_rationale`)**：深度对抗主战场：七层四维立体深挖 + 四源跨关对质 + 三位一体前端防作弊护栏（取代 25s 快问）。
+- **白话一句话职责 (`plain_summary`)**：M7 五维人物侧写自由追问面试：不锁流程、零伪代码、随境适度八股、开发/AI习惯与性格侧写 + 三位一体防作弊护栏。
+- **通俗详解 (`plain_detail`)**：AST 级三权隔离执行五维全息自由追问（ai-agent-holistic-freeflow-v2），装填 M3/M9 疑点、开源 git diff、Docker 盲测 Bug 与 M6 笔试笔记四源底案；配备禁复制+Canvas 水印、输入法与分屏检测、全屏防切屏遮罩强管控与可选 KioskClientProtocol。
+- **设计初衷 (`design_rationale`)**：不锁提问流程的自由侦探式面试：全面刻画整个人（设计底蕴+随境适度八股+真实诚实+开发/AI习惯+性格归因）。
 - **归属路径 (`owned_paths`)**：`docs/modules/M7-redblue-interview/**`, `backend/aihr/modules/m7_redblue_interview/**`, `frontend/src/modules/m7_redblue_interview/**`
 - **核心入口符号 (`entrypoints`)**：`backend/aihr/modules/m7_redblue_interview/router.py`, `frontend/src/modules/m7_redblue_interview/InterviewPage.tsx`, `frontend/src/modules/m7_redblue_interview/AntiCheatGuard.ts`
 - **承接功能节点 (`function_ids`)**：`FN-007`

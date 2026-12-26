@@ -182,7 +182,7 @@ export function M8StudioPanel({
                 ariaLabel="自学能力、AI 意识与工程边界三角雷达图"
               />
               <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--text-muted)" }}>
-                {selMeta.evidence_bullets.slice(0, 3).map((b, i) => (
+                {selMeta.evidence_bullets.slice(0, 5).map((b, i) => (
                   <li key={i} style={{ marginBottom: 3 }}>{b}</li>
                 ))}
               </ul>

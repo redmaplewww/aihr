@@ -1,5 +1,5 @@
 # TRACE: M7-DEMO-01 / M7-DEMO-02 / M7-DEMO-03 -> docs/modules/M7-redblue-interview/functional.md
-"""M7 四格沙盘可回放演示剧本。"""
+"""M7 四格沙盘可回放演示剧本（五维全息自由追问与人物侧写版）。"""
 
 from __future__ import annotations
 
@@ -14,19 +14,19 @@ from aihr.kernel.envelopes import (
 
 from .anti_cheat import evaluate_focus_violation
 from .kiosk_protocol import BrowserOnlyBoundaryInfo
-from .playbooks import SEVEN_LAYERS
+from .playbooks import FIVE_PORTRAIT_FACETS, TACTICAL_INTENTS
 from .service import InterviewService
 
 M7_DEMO_CATALOG: list[dict[str, str]] = [
     {
         "scenario_id": "M7-DEMO-01",
-        "title": "七层四维立体深挖状态机",
-        "summary": "展示 D1..D7 七层追问链路（已移除旧版 25s 快问），空话死磕不跳题并锁死 EVADED。",
+        "title": "五维全息自由追问与随境八股克制护栏",
+        "summary": "展示不锁流程、零写伪代码的自由侦探式面谈，随境穿插适度原理八股（<=2 次且不连续），摸清 5 个切面后自主收官。",
     },
     {
         "scenario_id": "M7-DEMO-02",
-        "title": "四源弹药合围与谬误辨伪",
-        "summary": "展示如何同时装配 M3/M9 疑点、开源 git diff、Docker 盲测 Bug 与 M6 笔试设计笔记发起 D7 对质。",
+        "title": "四源底案施压与习惯/性格侧写",
+        "summary": "演示将 M3/M9 疑点、开源 git diff、Docker 盲测 Bug 与 M6 笔试痕迹自然融入对话，观察盲区诚实度、归因方式与架构定力。",
     },
     {
         "scenario_id": "M7-DEMO-03",
@@ -41,13 +41,13 @@ def run_m7_demo(scenario_id: str, service: InterviewService) -> DemoRunResult:
         return DemoRunResult(
             module_id="M7",
             scenario_id=scenario_id,
-            title="七层四维立体深挖状态机",
-            upstream_inputs=[{"label": "M5 SENT INTERVIEW 令牌", "detail": "camera_required=False，无 25s 快问打断"}],
+            title="五维全息自由追问与随境八股克制护栏",
+            upstream_inputs=[{"label": "M5 SENT INTERVIEW 令牌", "detail": "camera_required=False，无固定步骤、零伪代码"}],
             steps=[
-                WorkflowStepTrace(seq=1, title="装配 D1..D7 七层剧本", status="PASS", detail=f"共 {len(SEVEN_LAYERS)} 层深度追问"),
-                WorkflowStepTrace(seq=2, title="空话反闪避机制", status="WARN", detail="横向换招追问，连续 2 次空话锁死 EVADED"),
+                WorkflowStepTrace(seq=1, title="装配五维人物拼图", status="PASS", detail=f"共 {len(FIVE_PORTRAIT_FACETS)} 个人物切面，按模糊度动态提示"),
+                WorkflowStepTrace(seq=2, title="随境八股克制护栏", status="INFO", detail="仅在候选人刚提到具体技术时穿插，单场最多 2 次且不连续"),
             ],
-            output_envelope={"layers": SEVEN_LAYERS},
+            output_envelope={"facets": FIVE_PORTRAIT_FACETS, "intents": list(TACTICAL_INTENTS)},
             emitted_events=[],
         )
 
@@ -59,23 +59,23 @@ def run_m7_demo(scenario_id: str, service: InterviewService) -> DemoRunResult:
             subject_id="cand_demo_m7_02",
             target_modules=["M8", "M10"],
             dispatch_status="SANDBOX_ISOLATED",
-            detail="完赛触发 M8 终审报告合成与 M10 经验观察",
+            detail="完赛附带 person_portrait 触发 M8 终审报告与 M10 经验观察",
         )
         return DemoRunResult(
             module_id="M7",
             scenario_id=scenario_id,
-            title="四源弹药合围与谬误辨伪",
+            title="四源底案施压与习惯/性格侧写",
             upstream_inputs=[
-                {"label": "M3/M9 疑点与相似模板", "detail": "供核对原创归属"},
-                {"label": "M3 开源 git diff 净改动", "detail": "仅改动 README 与 Logo"},
-                {"label": "M3 Docker 盲盒用户 Bug", "detail": "点击提交报 500"},
-                {"label": "M6 笔试 design_notes[]", "detail": "候选人自述做幂等重试"},
+                {"label": "M3/M9 疑点与相似骨架", "detail": "定制开场与诚实度核验"},
+                {"label": "M3 开源 git diff", "detail": "自然追问真实开发边界与取舍"},
+                {"label": "M3 Docker 盲测 Bug", "detail": "观察是坦诚内归因还是甩锅外部"},
+                {"label": "M6 笔试表现", "detail": "切入日常排障、自测与 AI 协作习惯"},
             ],
             steps=[
-                WorkflowStepTrace(seq=1, title="合围四源证据弹药", status="PASS", detail="D7_CROSS_SOURCE_CONFRONT 自动引用源锚点温和核对"),
-                WorkflowStepTrace(seq=2, title="合理谬误辨伪测试", status="PASS", detail="盲目赞同无限重试 -> BAIT_SWALLOWED；冷静反驳 -> BAIT_DEFEATED"),
+                WorkflowStepTrace(seq=1, title="原话绑定人物侧写", status="PASS", detail="提取 habit_signal / personality_signal / knowledge_signal"),
+                WorkflowStepTrace(seq=2, title="糟糕架构提议辨伪", status="PASS", detail="盲从迎合 -> BAIT_SWALLOWED（只降不升）；守底线反驳 -> BAIT_DEFEATED"),
             ],
-            output_envelope={"sources": ["M3_M9_HYPOTHESIS", "M3_OSS_GIT_DIFF", "M3_DOCKER_BLIND_UX", "M6_EXAM_DESIGN_NOTES"]},
+            output_envelope={"sources": ["M3_HYP", "M3_DIFF", "M3_UX", "M6_NOTES"], "fixed_flow": False},
             emitted_events=[ev],
         )
 

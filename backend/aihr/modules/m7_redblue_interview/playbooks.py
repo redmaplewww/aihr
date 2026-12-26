@@ -1,60 +1,70 @@
 # TRACE: M7-FN-02 / M7-FN-03 / M7-DES-02 / M7-DES-03 / M7-IMPL-03 -> docs/modules/M7-redblue-interview/functional.md
-"""M7 七层四维立体深挖剧本：ai-agent-seven-layer-v1（彻底移除旧版 25s 快问反制）。"""
+"""M7 五维全息人物侧写与自由追击策略定义：ai-agent-holistic-freeflow-v2（零固定流程、零伪代码）。"""
 
 from __future__ import annotations
 
 from typing import Any
 
-SEVEN_LAYERS: list[dict[str, str]] = [
+PLAYBOOK_ID = "ai-agent-holistic-freeflow-v2"
+
+FIVE_PORTRAIT_FACETS: list[dict[str, str]] = [
     {
-        "layer_id": "D1_OWNERSHIP",
-        "title": "第 1 层 · 亲历归属核验",
-        "goal": "确认核心代码与架构决策到底是不是本人亲自做的，剥离“团队一起做”模糊口径。",
+        "facet_id": "F1_DESIGN_AND_FUNDAMENTALS",
+        "short_label": "设计底蕴",
+        "title": "工程设计与底层底蕴",
+        "goal": "看懂模块拆解、数据流与方案取舍，并在候选人提到具体技术时随境穿插 1～2 次适度底层原理快检。",
     },
     {
-        "layer_id": "D2_SCALE_MATH",
-        "title": "第 2 层 · 指标与规模验算",
-        "goal": "追问准确率、延迟、成本与并发数背后的计算口径、压测样本量与基准对照。",
+        "facet_id": "F2_AUTHENTICITY_AND_HONESTY",
+        "short_label": "真实诚实",
+        "title": "真实度与认知诚实度",
+        "goal": "结合上游证据核实亲历贡献，并在触及知识盲区时分辨坦诚推演与不懂装懂硬编。",
     },
     {
-        "layer_id": "D3_SCAR_TRADEOFF",
-        "title": "第 3 层 · 真实踩坑与取舍",
-        "goal": "深挖最惨一次线上故障、放弃过的备选方案及真实代价。",
+        "facet_id": "F3_DEV_AND_AI_HABITS",
+        "short_label": "开发习惯",
+        "title": "开发与 AI 协作习惯",
+        "goal": "摸清日常排障步骤、测试习惯、如何给 AI 喂上下文、以及防 AI 幻觉埋雷的工程纪律。",
     },
     {
-        "layer_id": "D4_COUNTERFACTUAL",
-        "title": "第 4 层 · 反事实推演",
-        "goal": "若上游限流 10 倍、工具返回乱码或预算砍半，当前设计哪里最先垮掉？",
+        "facet_id": "F4_LEARNING_AND_CURIOSITY",
+        "short_label": "自学好奇",
+        "title": "自学路径与内驱好奇心",
+        "goal": "了解面对陌生技术栈的上手方式，以及非任务强派的主动折腾与复盘经历。",
     },
     {
-        "layer_id": "D5_WHITEBOARD_PSEUDOCODE",
-        "title": "第 5 层 · 白板伪代码推演",
-        "goal": "要求写出 6～12 行关键状态机/重试幂等伪代码并指出边界条件。",
-    },
-    {
-        "layer_id": "D6_PRINCIPLE_BAIT",
-        "title": "第 6 层 · 合理谬误辨伪",
-        "goal": "抛出一个看似合理的错误工程假设，考察候选人是顺从迎合还是冷静纠正。",
-    },
-    {
-        "layer_id": "D7_CROSS_SOURCE_CONFRONT",
-        "title": "第 7 层 · 四源证据交叉对质",
-        "goal": "引用 M3/M9 疑点、开源 git diff 净改动、Docker 盲盒用户 Bug 与 M6 笔试设计笔记进行核对。",
+        "facet_id": "F5_PERSONALITY_AND_COLLAB",
+        "short_label": "性格协作",
+        "title": "性格归因与协作抗压",
+        "goal": "观察面对质疑或糟糕架构提议时的沟通姿态（防御甩锅 / 盲从 / 守底线沟通）与失误归因方式（内/外归因）。",
     },
 ]
 
-DEFAULT_BAIT_STATEMENT = (
-    "有个同事建议：为了简化代码，干脆把所有工具超时、参数错误和 503 都无限指数退避重试，反正最后总能成功，你觉得这个方案怎么样？"
+TACTICAL_INTENTS: tuple[str, ...] = (
+    "设计取舍深挖",
+    "随境原理八股",
+    "证据施压与拷打",
+    "开发与AI习惯侧写",
+    "性格与归因观察",
+    "架构定力辨伪",
+)
+
+DEFAULT_FLAWED_PROPOSAL = (
+    "如果为了省一半代码量，干脆把中间状态表去掉，把历史上下文全塞进多轮 Prompt 让大模型自己记状态，报错了就统一无限重试，你会同意这么改吗？"
 )
 
 
 def list_playbooks() -> list[dict[str, Any]]:
     return [
         {
-            "playbook_id": "ai-agent-seven-layer-v1",
-            "title": "AI Agent 工程师 · 七层四维立体追问剧本",
+            "playbook_id": PLAYBOOK_ID,
+            "title": "AI Agent 工程师 · 五维全息人物侧写自由追问",
             "camera_required": False,
-            "layer_count": len(SEVEN_LAYERS),
-            "layers": SEVEN_LAYERS,
+            "fixed_flow": False,
+            "pseudocode_required": False,
+            "max_contextual_fundamentals": 2,
+            "facet_count": len(FIVE_PORTRAIT_FACETS),
+            "facets": FIVE_PORTRAIT_FACETS,
+            "intents": list(TACTICAL_INTENTS),
         }
     ]

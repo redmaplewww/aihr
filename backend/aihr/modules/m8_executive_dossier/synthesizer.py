@@ -170,6 +170,10 @@ def synthesize_dossier(
         f"终审定性：{verdict.value}。初筛均衡分 {claimed} -> 实测核验分 {verified_cap}"
         f"（水分差 {water_delta}），真实性置信度 {auth_conf}。{stage_note}。"
     )
+    if interview is not None and interview.person_portrait:
+        p_sum = str(interview.person_portrait.get("overall_persona_summary") or "").strip()
+        if p_sum:
+            summary += f" 人物侧写：{p_sum}"
 
     return ExecutiveDossierEnvelope(
         dossier_id=f"dos_{uuid.uuid4().hex[:10]}",
@@ -237,13 +241,23 @@ def compute_meta_competencies(
     if interview is not None:
         deep_turns = [
             t for t in interview.turns
-            if str(t.get("layer_id", "")) in {"D3_SCAR_TRADEOFF", "D4_COUNTERFACTUAL", "D5_WHITEBOARD_PSEUDOCODE"}
+            if str(t.get("intent_tag") or "") in {"设计取舍深挖", "证据施压与拷打", "开发与AI习惯侧写", "架构定力辨伪"}
+            or str(t.get("layer_id", "")) in {"D3_SCAR_TRADEOFF", "D4_COUNTERFACTUAL"}
         ]
         subst_deep = sum(1 for t in deep_turns if str(t.get("verdict", "")) == "SUBSTANTIVE")
         evaded_deep = sum(1 for t in deep_turns if str(t.get("verdict", "")) in {"EVASIVE", "FLAW_EXPOSED"})
-        learn_score += subst_deep * 6.0 - evaded_deep * 7.0
+        learn_score += subst_deep * 4.5 - evaded_deep * 6.0
         if subst_deep >= 1:
-            evidence_bullets.append(f"推理证据：反事实/踩坑/白板深层追问扎实回答 {subst_deep} 轮")
+            evidence_bullets.append(f"推理证据：自由深挖追问扎实回答 {subst_deep} 轮")
+        if interview.person_portrait:
+            f_map = {str(x.get("facet_id")): float(x.get("score", 55.0)) for x in (interview.person_portrait.get("facet_scores") or [])}
+            if "F4_LEARNING_AND_CURIOSITY" in f_map:
+                learn_score += (f_map["F4_LEARNING_AND_CURIOSITY"] - 55.0) * 0.35
+            if "F3_DEV_AND_AI_HABITS" in f_map:
+                evidence_bullets.append(f"开发/AI习惯分 {f_map['F3_DEV_AND_AI_HABITS']:.0f}：{interview.person_portrait.get('dev_ai_habits', {}).get('summary', '')}")
+            if "F5_PERSONALITY_AND_COLLAB" in f_map:
+                p_col = interview.person_portrait.get("personality_collab", {})
+                evidence_bullets.append(f"性格归因：{p_col.get('attribution_style', '')} · {p_col.get('challenge_stance', '')}")
 
     # 2. AI 驾驭与防幻觉意识（ai_native_consciousness）
     ai_score = 52.0

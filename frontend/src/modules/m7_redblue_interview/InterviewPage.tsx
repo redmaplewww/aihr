@@ -87,7 +87,7 @@ export function InterviewPage({ token }: { token: string }) {
         <section className="panel">
           <h2 className="panel-heading"><span>开始前说明（全程无需开启摄像头）</span></h2>
           <p className="muted">
-            本环节为纯文字深度技术交流（约 7 轮追问）。为保证公平体验，进入后将自动切换全屏，禁用网页题面复制，并记录切屏或异常粘贴行为。
+            本环节为免摄像头的自由技术与工程习惯交流（无需写代码或伪代码，约 6～9 轮对话）。进入后将自动切换全屏，禁用网页题面复制，并记录切屏或异常粘贴行为。
           </p>
           <p className="muted" style={{ fontSize: 12 }}>
             提示：受浏览器安全机制限制，纯网页端无法在操作系统层锁死 Alt+Tab，请自觉保持全屏专注。
@@ -126,7 +126,7 @@ export function InterviewPage({ token }: { token: string }) {
                       handleSend();
                     }
                   }}
-                  placeholder="请输入你的具体思路、参数口径或伪代码（Ctrl+Enter 发送）"
+                  placeholder="自然聊聊你的设计思路、取舍原因或日常习惯（Ctrl+Enter 发送）"
                 />
                 <div style={{ display: "flex", gap: 10 }}>
                   <button type="button" className="btn-primary" disabled={sending} onClick={handleSend}>
