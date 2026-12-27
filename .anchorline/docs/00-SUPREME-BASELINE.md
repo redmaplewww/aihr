@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: e716a30936d63d40f2198793ede52da8cfde06ad3b2c0edaef726dc0c2d3d011 -->
-<!-- anchorline-doc-sha256: 014ce930c9fa30387c540cea1764ffca9841d850dc67351e85d2611fca2fe1c8 -->
+<!-- anchorline-source-sha256: b4285dea6f160685c3d15630badf8106357bbc83afb87b8cac59700c5a424b6f -->
+<!-- anchorline-doc-sha256: f1eb55128844d94ecb3ce2464cf28eff622b69bbc8b00ca01d0ab4e48adaf147 -->
 # 00 · 最高基线宪章与开发路线 (Supreme Baseline)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r37` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r44` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 北极星定位与开发主线
@@ -16,9 +16,9 @@
 
 ## 2. 当前修改焦点与下一步航向
 
-- **当前认领节点**：`PRD-005, PRD-006, FN-000, FN-001, FN-007, FN-008, CD-000, CD-001, CD-007, CD-008`
-- **当前修改内容说明**：升级 M7 为不锁流程的五维人物全息侧写与自由追击面试引擎（移除固定七层与伪代码，新增开发/AI习惯、性格归因与随境适度八股穿插），并进行多轮 aispot-ds 真模型高压拷打实测
-- **允许触碰的代码范围**：`AGENTS.md, docs/00-BASELINE-CHARTER.md, docs/01-TRACEABILITY-INDEX.md, docs/modules/M7-redblue-interview/**, backend/aihr/kernel/envelopes.py, backend/aihr/modules/m0_studio/**, backend/aihr/modules/m1_blueprint_gates/**, backend/aihr/modules/m7_redblue_interview/**, backend/aihr/modules/m8_executive_dossier/**, frontend/src/modules/m7_redblue_interview/**, frontend/src/modules/m8_executive_dossier/**, tests/modules/**`
+- **当前认领节点**：`PRD-004, PRD-005, PRD-006, FN-000, FN-001, FN-006, FN-007, FN-008, CD-000, CD-001, CD-006, CD-007, CD-008`
+- **当前修改内容说明**：修复 M6 Windows 子进程 UTF-8 乱码，并将 M6 升级为 45 分钟开放工具实战笔试：限时搭建迷你 Agent 项目（70分：5场景黑盒实测45分 + LLM项目结构与AgentOPS审阅25分，支持下载脚手架与上传 .zip 包）+ 实战场景问答（30分）
+- **允许触碰的代码范围**：`AGENTS.md, docs/00-BASELINE-CHARTER.md, docs/01-TRACEABILITY-INDEX.md, docs/modules/M6-adversarial-exam/**, backend/aihr/kernel/envelopes.py, backend/aihr/modules/m0_studio/**, backend/aihr/modules/m1_blueprint_gates/**, backend/aihr/modules/m6_adversarial_exam/**, backend/aihr/modules/m8_executive_dossier/**, frontend/src/modules/m6_adversarial_exam/**, tests/modules/**`
 - **受牵连耦合面**：产品 `PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007` ｜ 功能 `FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010` ｜ 工作流 `WF-001, WF-002, WF-003, WF-004` ｜ 提示词 `PRM-001, PRM-002, PRM-003, PRM-004`
 - **下一步推进方向**：
   1. 新增 M6/M7/M8 管理端阅卷、聊天记录与元能力后端接口并升级种子数据

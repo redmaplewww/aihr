@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: e716a30936d63d40f2198793ede52da8cfde06ad3b2c0edaef726dc0c2d3d011 -->
-<!-- anchorline-doc-sha256: 2a2e2571863920edb917f2baa18ae4b9a8da7ce49e4b40eddb5a49d1c56623a8 -->
+<!-- anchorline-source-sha256: b4285dea6f160685c3d15630badf8106357bbc83afb87b8cac59700c5a424b6f -->
+<!-- anchorline-doc-sha256: 99e8b6d0c9205833fedefd4d51117da2fb57d1308570201955912a3fe354fcd3 -->
 # 03 · 代码维度规范与模块解耦边界 (`CD-*`)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r37` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r44` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 本文档对应架构流程图 [`../diagrams/project-flowchart.svg`](../diagrams/project-flowchart.svg) 底层 **L3 代码架构泳道**。静态依赖审计器会自动扫描源码 `import`，凡命中 `forbidden_dependencies` 跨层逆向引用的改动直接判为路径违规。
@@ -91,11 +91,11 @@
 - **严禁依赖模块 (`forbidden_dependencies`)**：`CD-001`, `CD-002`, `CD-003`, `CD-004`, `CD-006`, `CD-007`, `CD-008`, `CD-009`, `CD-010`
 - **配套测试路径 (`test_paths`)**：`tests/modules/test_m5_outbox_gate.py`
 
-## `CD-006` M6 18 分钟轻量实战笔试 (m6_adversarial_exam)（分层：`domain` · 已验真）
+## `CD-006` M6 45 分钟开放工具迷你 Agent 项目实战笔试 (m6_adversarial_exam)（分层：`domain` · 已验真）
 
-- **白话一句话职责 (`plain_summary`)**：M6 18 分钟轻量笔试：代码修复透明单测 + 简历短设计（取消 90s 弹窗），温和防作弊。
-- **通俗详解 (`plain_detail`)**：内置 ai-agent-lightweight-v1（10min 修复 agent_tool_runner.py 3 处真实缺陷 + 8min 结合简历 3 短问），净空沙箱透明单测，温和静默基础遥测，及格回流 M5 并移交 design_notes 给 M7。
-- **设计初衷 (`design_rationale`)**：友好高效的 18 分钟基本功核验（取消 90s 弹窗 Diff 追问），把重对抗留给 M7。
+- **白话一句话职责 (`plain_summary`)**：M6 45 分钟迷你 Agent 项目实战（5 场景 UTF-8 黑盒 45 分 + 架构审阅 25 分）+ 场景问答（30 分），支持脚手架下载与 .zip 上传。
+- **通俗详解 (`plain_detail`)**：内置 ai-agent-project-challenge-v2（售后分诊退单核验迷你 Agent），支持 starter-kit.zip 下载与安全 .zip 上传，python -I -B -X utf8 净空沙箱 5 场景黑盒实测（45分）+ LLM 项目结构与 AgentOPS 审阅（25分）+ 3 题场景问答（30分）。
+- **设计初衷 (`design_rationale`)**：贴合开放 AI 工具真实开发方式，根治 Windows 子进程乱码并增强高管越权诱导/503 降级区分度。
 - **归属路径 (`owned_paths`)**：`docs/modules/M6-adversarial-exam/**`, `backend/aihr/modules/m6_adversarial_exam/**`, `frontend/src/modules/m6_adversarial_exam/**`
 - **核心入口符号 (`entrypoints`)**：`backend/aihr/modules/m6_adversarial_exam/router.py`, `frontend/src/modules/m6_adversarial_exam/ExamPage.tsx`
 - **承接功能节点 (`function_ids`)**：`FN-006`

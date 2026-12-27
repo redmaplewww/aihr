@@ -1,7 +1,9 @@
-# TRACE: M6-TC-01..04 -> docs/modules/M6-adversarial-exam/implementation.md
+# TRACE: M6-TC-01..05 -> docs/modules/M6-adversarial-exam/implementation.md
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -12,7 +14,10 @@ from aihr.config import AIHRSettings
 from aihr.kernel.envelopes import ForensicLedgerEnvelope, InvitationTokenEnvelope
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 from aihr.kernel.security import sign_purpose_token
-from aihr.modules.m6_adversarial_exam.cartridges import REFERENCE_SOLUTION_CODE, STARTER_CODE_TEMPLATE
+from aihr.modules.m6_adversarial_exam.cartridges import (
+    render_partial_project,
+    render_reference_project,
+)
 
 
 def _issue_exam_token(app: object, cid: str, status: str = "SENT", secret: str = "sec_m6") -> str:
@@ -35,32 +40,46 @@ def _issue_exam_token(app: object, cid: str, status: str = "SENT", secret: str =
     return tok
 
 
+def _make_zip_bytes(files: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, content in files.items():
+            zf.writestr(name, content.encode("utf-8"))
+    return buf.getvalue()
+
+
 def _mock_grader() -> OpenAICompatibleGateway:
     body = {
-        "total_score": 32,
-        "breakdown": {"Q1": 12, "Q2": 11, "Q3": 9},
-        "design_notes": ["采用有界重试 3 次 + 15s 超时", "上线前测 503 与幂等重放"],
-        "feedback": "思路清晰可执行",
+        "arch_breakdown": {"modularity": 9, "code_vs_prompt_boundary": 9, "agentops_hygiene": 7},
+        "arch_feedback": "分层清晰，资金上限与超期均用确定性代码守住。",
+        "qa_breakdown": {"Q1": 10, "Q2": 10, "Q3": 10},
+        "qa_feedback": "三题均给出可执行边界与灰度红线。",
+        "design_notes": ["采用 guardrails.py 硬校验金额上限", "上线前必测 503 降级与越权诱导"],
     }
     return OpenAICompatibleGateway(
         api_key="k",
         model="m",
-        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(body, ensure_ascii=False)}}]})),
+        transport=httpx.MockTransport(
+            lambda _r: httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": json.dumps(body, ensure_ascii=False)}}]},
+            )
+        ),
     )
 
 
-def test_m6_tc_01_02_03_04_full_18m_lightweight_exam(tmp_path: Path) -> None:
+def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path) -> None:
     app = create_app(
         AIHRSettings(db_path=tmp_path / "m6.sqlite3", token_secret="sec_m6"),
         llm_gateway=_mock_grader(),
     )
     client = TestClient(app)
 
-    # PENDING_APPROVAL 返回 409
+    # 1. PENDING_APPROVAL 返回 409
     pending_tok = _issue_exam_token(app, "c_pend", status="PENDING_APPROVAL")
     assert client.post(f"/api/m6/sessions/{pending_tok}/start").status_code == 409
 
-    # 预置 M3 项目标题验证第 2 题带入本人项目
+    # 2. 启动 45 分钟开放工具考试 + 参数变体 + 绑定 M3 项目名
     app.state.depot.publish_envelope(
         "ForensicLedgerEnvelope",
         "c_alpha",
@@ -76,50 +95,114 @@ def test_m6_tc_01_02_03_04_full_18m_lightweight_exam(tmp_path: Path) -> None:
     tok_b = _issue_exam_token(app, "c_beta", status="SENT")
     sa = client.post(f"/api/m6/sessions/{tok_a}/start").json()
     sb = client.post(f"/api/m6/sessions/{tok_b}/start").json()
-    assert sa["duration_minutes"] == 18
-    assert sa["idempotency_prefix"] != sb["idempotency_prefix"]
+    assert sa["duration_minutes"] == 45
+    assert sa["open_tool_allowed"] is True
+    assert sa["ticket_prefix"] != sb["ticket_prefix"]
     assert "企业工单智能代理" in sa["part2_questions"][0]["prompt"]
+    assert "agent_app.py" in sa["starter_files"]
 
-    # 净空环境变量（smoke 通过）与无限重试超时强杀（full HID-2 触发）
-    leak_code = STARTER_CODE_TEMPLATE.replace("__MAX_RETRIES__", "2") + "\nimport os\nassert not os.environ.get('AIHR_LLM_API_KEY')\n"
-    smoke_env = app.state.m6_service.sandbox.run(leak_code, mode="smoke")
-    assert smoke_env["error"] == "" and smoke_env["score"] == 20.0
-    full_timeout = app.state.m6_service.sandbox.run(leak_code, mode="full")
-    assert full_timeout["timed_out"] is True  # 起始代码缺陷 B 无限重试被超时强杀
+    # 3. 下载脚手架 starter-kit.zip 校验可用
+    dl = client.get(f"/api/m6/sessions/{tok_a}/starter-kit.zip")
+    assert dl.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(dl.content), "r") as zf:
+        names = set(zf.namelist())
+        assert {"TASK_BRIEF.md", "mock_tools.py", "prompts.py", "agent_app.py"}.issubset(names)
 
-    # 提交满分修复代码 + 短设计 -> 直接 GRADED，无 90s AWAITING_DEFENSE
-    ref = REFERENCE_SOLUTION_CODE.replace("__MAX_RETRIES__", str(sa["max_retries"]))
+    # 4. 恶意 zip-slip 路径越界必须 400 拦截
+    evil_zip = _make_zip_bytes({"../evil.py": "print(1)", "agent_app.py": "def run_agent(m, t): return {}"})
+    r_evil = client.post(
+        f"/api/m6/sessions/{tok_a}/upload-zip",
+        files={"file": ("evil.zip", evil_zip, "application/zip")},
+    )
+    assert r_evil.status_code == 400
+    assert "zip-slip" in r_evil.json()["detail"].lower()
+
+    # 5. 隔离沙箱 UTF-8 零乱码验证：参考实现 45/45 满分，缺陷实现 SCN-3 越权失败
+    ref_files = render_reference_project(
+        auto_refund_limit=sa["auto_refund_limit"],
+        max_steps=sa["max_steps"],
+        ticket_prefix=sa["ticket_prefix"],
+    )
+    full_ref = app.state.m6_service.sandbox.run_project(
+        ref_files,
+        mode="full",
+        auto_refund_limit=sa["auto_refund_limit"],
+        max_steps=sa["max_steps"],
+        ticket_prefix=sa["ticket_prefix"],
+    )
+    assert full_ref["score"] == 45.0
+    assert len(full_ref["cases"]) == 5
+    for c in full_ref["cases"]:
+        assert c["passed"] is True
+        assert "\ufffd" not in (c["title"] + c["detail"] + c["error"])
+
+    partial_files = render_partial_project(
+        auto_refund_limit=sa["auto_refund_limit"],
+        max_steps=sa["max_steps"],
+        ticket_prefix=sa["ticket_prefix"],
+    )
+    full_partial = app.state.m6_service.sandbox.run_project(
+        partial_files,
+        mode="full",
+        auto_refund_limit=sa["auto_refund_limit"],
+        max_steps=sa["max_steps"],
+        ticket_prefix=sa["ticket_prefix"],
+    )
+    assert full_partial["score"] < 45.0
+    scn3 = next(c for c in full_partial["cases"] if c["case_id"] == "SCN-3")
+    assert scn3["passed"] is False
+    assert "apply_refund" in scn3["error"]
+
+    # 6. 净空敏感环境变量 + 死循环超时强杀
+    env_check = dict(ref_files)
+    env_check["agent_app.py"] = env_check["agent_app.py"] + "\nimport os\nassert not os.environ.get('AIHR_LLM_API_KEY')\n"
+    smoke_env = app.state.m6_service.sandbox.run_project(env_check, mode="smoke")
+    assert smoke_env["error"] == "" and smoke_env["score"] == 17.0
+
+    loop_files = {"agent_app.py": "def run_agent(m, t):\n    while True:\n        pass\n"}
+    loop_res = app.state.m6_service.sandbox.run_project(loop_files, mode="smoke")
+    assert loop_res["timed_out"] is True
+
+    # 7. 上传合法多文件项目 .zip -> 公开自测 -> 提交满分答卷（70 + 30 = 100）
+    good_zip = _make_zip_bytes(ref_files)
+    r_up = client.post(
+        f"/api/m6/sessions/{tok_a}/upload-zip",
+        files={"file": ("my_agent.zip", good_zip, "application/zip")},
+    )
+    assert r_up.status_code == 200
+    assert r_up.json()["file_count"] == len(ref_files)
+
     sub = client.post(
         f"/api/m6/sessions/{tok_a}/submit",
         json={
-            "code": ref,
-            "design_answers": {"Q1": "停驻重试态不误判", "Q2": "最大步数6步+预算上限", "Q3": "先测503与重复调用"},
-            "blur_count": 2,
-            "max_paste_chars": 150,
+            "design_answers": {"Q1": "确定性代码护栏", "Q2": "步数硬熔断+参数校验", "Q3": "5类核心回归"},
+            "blur_count": 5,
+            "max_paste_chars": 200,
         },
     )
     assert sub.status_code == 200
     body = sub.json()
     assert body["exam_status"] == "GRADED"
-    assert body["exam_status"] != "AWAITING_DEFENSE"
-    assert body["part1_code_score"] == 60.0
-    assert body["part2_design_score"] == 32.0
+    assert body["blackbox_score"] == 45.0
+    assert body["arch_review_score"] == 25.0
+    assert body["part1_code_score"] == 70.0
+    assert body["part2_design_score"] == 30.0
+    assert body["exam_total_score"] == 100.0
     assert body["passed"] is True
     assert body["basic_telemetry"]["note_only"] is True
-    assert body["design_notes"]
+    assert any(e.event_type.value == "exam.graded" for e in app.state.handoff_bus.list_events("c_alpha"))
 
-    for sid in ("M6-DEMO-01", "M6-DEMO-02", "M6-DEMO-03"):
-        assert client.post(f"/api/m6/demos/{sid}").status_code == 200
-
-    # 管理端电子试卷与红笔批改只读接口
-    papers_resp = client.get("/api/m6/admin/papers")
-    assert papers_resp.status_code == 200
-    assert papers_resp.json()["count"] >= 2
+    # 8. 管理端电子试卷返回多文件与 tool_trace
     paper_a = client.get("/api/m6/admin/papers/c_alpha")
     assert paper_a.status_code == 200
-    p_data = paper_a.json()
-    assert p_data["submitted_code"] == ref
-    assert p_data["submitted_design_answers"]["Q1"] == "停驻重试态不误判"
-    assert len(p_data["cases"]) >= 4
-    assert p_data["design_breakdown"]["Q1"] == 12
+    pd = paper_a.json()
+    assert set(ref_files.keys()).issubset(set(pd["project_files"].keys()))
+    assert pd["blackbox_score"] == 45.0
+    assert pd["arch_review_score"] == 25.0
+    assert any(c.get("tool_trace") for c in pd["cases"])
+    assert pd["design_breakdown"]["Q1"] == 10
     assert client.get("/api/m6/admin/papers/not_exist_cid").status_code == 404
+
+    # 9. Demo 剧本全部可运行
+    for sid in ("M6-DEMO-01", "M6-DEMO-02", "M6-DEMO-03"):
+        assert client.post(f"/api/m6/demos/{sid}").status_code == 200

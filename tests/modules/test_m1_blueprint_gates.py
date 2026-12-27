@@ -21,7 +21,7 @@ def test_m1_tc_01_builtin_blueprint_and_demo(tmp_path: Path) -> None:
     assert bp.version == 1
     assert len(bp.rubric_dimensions) == 6
     assert max(d.weight for d in bp.rubric_dimensions) <= 0.25
-    assert bp.exam_duration_minutes == 18
+    assert bp.exam_duration_minutes == 45
     assert bp.tech_release_catalog
     assert bp.template_skeletons
 

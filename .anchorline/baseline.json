@@ -5,8 +5,8 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 37,
-    "baseline_version": "v2.6",
+    "revision": 44,
+    "baseline_version": "v2.9",
     "sandbox_whitelist": [
       "scratch/**",
       "playground/**",
@@ -17,15 +17,15 @@
     ],
     "baseline_lock": {
       "locked": true,
-      "locked_version": "v2.6",
+      "locked_version": "v2.9",
       "locked_at": "2026-12-25T18:15:09+00:00",
       "locked_by": "project-owner",
-      "constitution_sha256": "45396d1fb011d1b9915d89f2f7ab824a9704fbe56584da73f4acd3bceb166356",
+      "constitution_sha256": "64dc1b18204bc76dc30d9a8be9ea575c9263a7cc8bac199150f30a8599719188",
       "unlock_policy": "amendment_required",
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-26T18:05:48+00:00"
+    "updated_at": "2026-12-27T00:31:59+00:00"
   },
   "boundaries": [
     {
@@ -514,9 +514,10 @@
     },
     {
       "acceptance_criteria": [
-        "总时长 18 分钟，彻底取消 90s 交卷弹窗 Diff 追问",
-        "第 1 题 60 分透明单测沙箱运行，第 2 题 40 分结合简历短设计并提取 design_notes[]",
-        "过线自动发出 exam.graded 回流 M5 生成面试待发函"
+        "总时长 45 分钟，允许使用本地 IDE/AI 工具，切屏不计违规，彻底取消 90s 交卷弹窗",
+        "支持下载 starter-kit.zip 与安全上传 .zip 迷你 Agent 项目包（拦截 zip-slip），也支持网页多文件编辑",
+        "UTF-8 净空沙箱强制 -X utf8 运行 5 个黑盒业务/攻防场景（45分，零乱码），LLM 审阅项目结构/AgentOPS（25分）与 3 题场景问答（30分）",
+        "过线自动发出 exam.graded 回流 M5 生成面试待发函并移交 design_notes[] 给 M7"
       ],
       "actor": "应聘候选人 / HR",
       "anti_regression_cases": [
@@ -528,46 +529,122 @@
       "depends_on": [
         "PRD-003"
       ],
-      "design_rationale": "笔试重在友好高效检验工程基本功，把重度攻防留给 M7 面试。",
-      "entry_surface": "18 分钟轻量笔试台 (/exam/:token) 与验收沙盘 (/studio/m6)",
+      "design_rationale": "废除旧版 18 分钟单文件补全代码题与 Windows 乱码隐患，贴合 AI 时代真实开发方式：看候选人能不能做出边界稳固的迷你 Agent 项目并讲清工程判断。",
+      "entry_surface": "45 分钟开放工具笔试台 (/exam/:token) 与项目阅卷台 (/studio/m6)",
       "id": "PRD-004",
       "invariants": [
-        "duration_minutes==18 且无 AWAITING_DEFENSE 90s 追问态；basic_telemetry.note_only==True"
+        "duration_minutes==45 且允许开放工具搭项目，无 AWAITING_DEFENSE 90s 追问态；basic_telemetry.note_only==True；子进程强制 -X utf8 零乱码"
       ],
       "locked": true,
       "milestone_id": "MS-08",
       "non_goals": [
         "不设强硬暗桩羞辱与弹窗追问"
       ],
-      "plain_detail": "候选人凭 M5 已激活链接进入 18 分钟友好实战笔试：10 分钟修复 agent_tool_runner.py 3 处真实工程缺陷 + 8 分钟结合本人项目的 3 个工程短问；交卷即完赛评分，过线自动回流 M5 发面试信。",
-      "plain_summary": "18 分钟友好实战笔试（代码修复+简历短设计），无 90s 弹窗，及格回流发面试信。",
+      "plain_detail": "候选人凭 M5 已激活链接进入 45 分钟开放工具笔试：下载迷你 Agent 脚手架包并在本地自由使用 AI 工具搭好上传 .zip（或在线多文件编辑），完成 5 个黑盒业务/攻防场景实测（45分）+ LLM 项目结构与 AgentOPS 审阅（25分）+ 3 道结合简历场景问答（30分）；交卷即完赛评分，切屏不计违规，零 90s 弹窗。",
+      "plain_summary": "45 分钟开放工具实战（允许本地 IDE/AI）：搭建迷你 Agent 项目（70分）+ 结合简历场景问答（30分），沙箱强制 UTF-8 零乱码，过线回流发面试信。",
       "public_entrypoints": [
         "GET /exam/{token}",
         "POST /api/m6/sessions/{token}/submit"
       ],
-      "short_label": "18分钟轻量实战笔试",
-      "short_title": "18 分钟轻量笔试与回流发信",
+      "short_label": "45分钟Agent项目笔试",
+      "short_title": "45 分钟迷你 Agent 项目与问答笔试",
       "status": "active",
       "test_anchors": [
         "tests/modules/test_m6_adversarial_exam.py"
       ],
-      "title": "18 分钟轻量友好实战笔试与及格回流发面试信",
+      "title": "45 分钟开放工具迷你 Agent 项目实战与场景问答笔试",
       "usage_logic": [
         {
-          "exit_state": "通过令牌握手加载 18 分钟题包",
           "step": 1,
-          "system_response": "装填轻量参数化的 ai-agent-lightweight-v1 试卷",
-          "user_action": "候选人打开已激活的 /exam/:token"
+          "user_action": "候选人打开已激活的 /exam/:token 并下载脚手架 starter-kit.zip（或在线编辑）",
+          "system_response": "装填按人参数化的 ai-agent-project-challenge-v2 迷你 Agent 任务书与 3 道结合简历的场景问答",
+          "exit_state": "45 分钟开放工具实战就绪"
         },
         {
-          "exit_state": "直接完卷评分并回流 M5 发面试信",
           "step": 2,
-          "system_response": "净空沙箱透明单测+LLM短设计量表评分（无 90s 弹窗），及格自动回流 M5",
-          "user_action": "完成两题并点击提交答卷"
+          "user_action": "上传 .zip 迷你 Agent 项目包并填写 3 道场景问答后提交",
+          "system_response": "UTF-8 净空沙箱实跑 5 个黑盒业务/攻防场景（45分）+ LLM 审阅项目结构与 AgentOPS（25分）+ 问答评分（30分），过线回流 M5 发面试信",
+          "exit_state": "直接完卷输出完整项目批改卷并回流 M5/M7"
         }
       ],
       "user_goal": "用 18 分钟低压力实战客观检验真实工程基本功。",
-      "version": 1
+      "version": 2,
+      "history": [
+        {
+          "version": 1,
+          "archived_at": "2026-12-27T00:22:35+00:00",
+          "reason": "修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分）",
+          "snapshot": {
+            "acceptance_criteria": [
+              "总时长 18 分钟，彻底取消 90s 交卷弹窗 Diff 追问",
+              "第 1 题 60 分透明单测沙箱运行，第 2 题 40 分结合简历短设计并提取 design_notes[]",
+              "过线自动发出 exam.graded 回流 M5 生成面试待发函"
+            ],
+            "actor": "应聘候选人 / HR",
+            "anti_regression_cases": [
+              {
+                "forbidden_behavior": "弹出 90s Diff 追问窗口或因静默遥测自动判候选人 0 分",
+                "scenario": "候选人提交 18 分钟笔试答卷时"
+              }
+            ],
+            "depends_on": [
+              "PRD-003"
+            ],
+            "design_rationale": "笔试重在友好高效检验工程基本功，把重度攻防留给 M7 面试。",
+            "entry_surface": "18 分钟轻量笔试台 (/exam/:token) 与验收沙盘 (/studio/m6)",
+            "id": "PRD-004",
+            "invariants": [
+              "duration_minutes==18 且无 AWAITING_DEFENSE 90s 追问态；basic_telemetry.note_only==True"
+            ],
+            "locked": true,
+            "milestone_id": "MS-08",
+            "non_goals": [
+              "不设强硬暗桩羞辱与弹窗追问"
+            ],
+            "plain_detail": "候选人凭 M5 已激活链接进入 18 分钟友好实战笔试：10 分钟修复 agent_tool_runner.py 3 处真实工程缺陷 + 8 分钟结合本人项目的 3 个工程短问；交卷即完赛评分，过线自动回流 M5 发面试信。",
+            "plain_summary": "18 分钟友好实战笔试（代码修复+简历短设计），无 90s 弹窗，及格回流发面试信。",
+            "public_entrypoints": [
+              "GET /exam/{token}",
+              "POST /api/m6/sessions/{token}/submit"
+            ],
+            "short_label": "18分钟轻量实战笔试",
+            "short_title": "18 分钟轻量笔试与回流发信",
+            "status": "active",
+            "test_anchors": [
+              "tests/modules/test_m6_adversarial_exam.py"
+            ],
+            "title": "18 分钟轻量友好实战笔试与及格回流发面试信",
+            "usage_logic": [
+              {
+                "exit_state": "通过令牌握手加载 18 分钟题包",
+                "step": 1,
+                "system_response": "装填轻量参数化的 ai-agent-lightweight-v1 试卷",
+                "user_action": "候选人打开已激活的 /exam/:token"
+              },
+              {
+                "exit_state": "直接完卷评分并回流 M5 发面试信",
+                "step": 2,
+                "system_response": "净空沙箱透明单测+LLM短设计量表评分（无 90s 弹窗），及格自动回流 M5",
+                "user_action": "完成两题并点击提交答卷"
+              }
+            ],
+            "user_goal": "用 18 分钟低压力实战客观检验真实工程基本功。",
+            "version": 1
+          },
+          "invariants": [
+            "duration_minutes==18 且无 AWAITING_DEFENSE 90s 追问态；basic_telemetry.note_only==True"
+          ],
+          "anti_regression_cases": [
+            {
+              "forbidden_behavior": "弹出 90s Diff 追问窗口或因静默遥测自动判候选人 0 分",
+              "scenario": "候选人提交 18 分钟笔试答卷时"
+            }
+          ],
+          "test_anchors": [
+            "tests/modules/test_m6_adversarial_exam.py"
+          ]
+        }
+      ]
     },
     {
       "acceptance_criteria": [
@@ -1268,32 +1345,32 @@
         "FN-003",
         "FN-005"
       ],
-      "design_rationale": "友好高效的 18 分钟实战基本功检验，把强对抗留给 M7。",
+      "design_rationale": "贴合工程师使用 AI 搭项目的真实工作流，同时根治 Windows 隔离沙箱中文编码乱码。",
       "failure_recovery": [
         "超时标 GATE_EXAM_EXPIRED，死循环沙箱强杀"
       ],
       "id": "FN-006",
       "inputs": [
-        "M5 SENT 态 EXAM 令牌 + M1 18 分钟题包 + M3 项目简称"
+        "M5 SENT 态 EXAM 令牌 + M1 45 分钟题包 + M3 项目简称 + 候选人 .zip 迷你 Agent 项目与问答"
       ],
       "invariants": [
-        "duration_minutes==18；无 90s 弹窗；basic_telemetry.note_only==True"
+        "duration_minutes==45；无 90s 弹窗；basic_telemetry.note_only==True；沙箱 -X utf8"
       ],
       "locked": true,
       "milestone_id": "MS-08",
       "outputs": [
         "ExamAssessmentEnvelope + exam.graded"
       ],
-      "plain_detail": "运行 10 分钟单文件代码修复（60 分透明单测）+ 8 分钟结合简历短设计（40 分），温和遥测，及格回流 M5 发面试信并移交 design_notes 给 M7。",
-      "plain_summary": "18 分钟轻量实战笔试（代码修复+简历短设计），无 90s 弹窗，及格回流发信。",
+      "plain_detail": "提供 starter-kit.zip 下载与安全 .zip 项目包上传（防 zip-slip + UTF-8/GBK 容错），在 python -I -B -X utf8 净空沙箱实跑 5 个业务/攻防黑盒场景（45 分），并由 LLM 审阅多文件架构与 AgentOPS 卫生（25 分）及 3 道场景问答（30 分），提取 design_notes 移交 M7。",
+      "plain_summary": "下载脚手架搭迷你 Agent 上传 .zip（5 场景黑盒 45 分 + 架构审阅 25 分）+ 3 道场景问答（30 分），强制 UTF-8 零乱码。",
       "product_ids": [
         "PRD-001",
         "PRD-004",
         "PRD-005",
         "PRD-006"
       ],
-      "short_label": "18分钟轻量笔试",
-      "short_title": "18 分钟代码修复与简历短设计",
+      "short_label": "45分钟Agent项目笔试",
+      "short_title": "45 分钟迷你 Agent 项目与问答",
       "state_transitions": [
         "IN_PROGRESS -> GRADED (回流 M5 & 移交 M7) | EXPIRED"
       ],
@@ -1301,11 +1378,86 @@
       "test_anchors": [
         "tests/modules/test_m6_adversarial_exam.py"
       ],
-      "title": "M6 18 分钟轻量实战笔试与及格回流功能",
+      "title": "M6 45 分钟迷你 Agent 项目实战、UTF-8 黑盒实测与场景问答评分功能",
       "workflow_ids": [
         "WF-002"
       ],
-      "version": 1
+      "version": 2,
+      "history": [
+        {
+          "version": 1,
+          "archived_at": "2026-12-27T00:22:35+00:00",
+          "reason": "修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分）",
+          "snapshot": {
+            "anti_regression_cases": [
+              {
+                "forbidden_behavior": "弹窗执行 90s Diff 追问或靠静默遥测直接判 0 分",
+                "scenario": "候选人提交 18 分钟轻量笔试时"
+              }
+            ],
+            "code_ids": [
+              "CD-000",
+              "CD-006"
+            ],
+            "depends_on": [
+              "FN-000",
+              "FN-001",
+              "FN-003",
+              "FN-005"
+            ],
+            "design_rationale": "友好高效的 18 分钟实战基本功检验，把强对抗留给 M7。",
+            "failure_recovery": [
+              "超时标 GATE_EXAM_EXPIRED，死循环沙箱强杀"
+            ],
+            "id": "FN-006",
+            "inputs": [
+              "M5 SENT 态 EXAM 令牌 + M1 18 分钟题包 + M3 项目简称"
+            ],
+            "invariants": [
+              "duration_minutes==18；无 90s 弹窗；basic_telemetry.note_only==True"
+            ],
+            "locked": true,
+            "milestone_id": "MS-08",
+            "outputs": [
+              "ExamAssessmentEnvelope + exam.graded"
+            ],
+            "plain_detail": "运行 10 分钟单文件代码修复（60 分透明单测）+ 8 分钟结合简历短设计（40 分），温和遥测，及格回流 M5 发面试信并移交 design_notes 给 M7。",
+            "plain_summary": "18 分钟轻量实战笔试（代码修复+简历短设计），无 90s 弹窗，及格回流发信。",
+            "product_ids": [
+              "PRD-001",
+              "PRD-004",
+              "PRD-005",
+              "PRD-006"
+            ],
+            "short_label": "18分钟轻量笔试",
+            "short_title": "18 分钟代码修复与简历短设计",
+            "state_transitions": [
+              "IN_PROGRESS -> GRADED (回流 M5 & 移交 M7) | EXPIRED"
+            ],
+            "status": "verified",
+            "test_anchors": [
+              "tests/modules/test_m6_adversarial_exam.py"
+            ],
+            "title": "M6 18 分钟轻量实战笔试与及格回流功能",
+            "workflow_ids": [
+              "WF-002"
+            ],
+            "version": 1
+          },
+          "invariants": [
+            "duration_minutes==18；无 90s 弹窗；basic_telemetry.note_only==True"
+          ],
+          "anti_regression_cases": [
+            {
+              "forbidden_behavior": "弹窗执行 90s Diff 追问或靠静默遥测直接判 0 分",
+              "scenario": "候选人提交 18 分钟轻量笔试时"
+            }
+          ],
+          "test_anchors": [
+            "tests/modules/test_m6_adversarial_exam.py"
+          ]
+        }
+      ]
     },
     {
       "anti_regression_cases": [
@@ -1983,7 +2135,7 @@
         "CD-003",
         "CD-005"
       ],
-      "design_rationale": "友好高效的 18 分钟基本功核验（取消 90s 弹窗 Diff 追问），把重对抗留给 M7。",
+      "design_rationale": "贴合开放 AI 工具真实开发方式，根治 Windows 子进程乱码并增强高管越权诱导/503 降级区分度。",
       "entrypoints": [
         "backend/aihr/modules/m6_adversarial_exam/router.py",
         "frontend/src/modules/m6_adversarial_exam/ExamPage.tsx"
@@ -2010,15 +2162,15 @@
         "backend/aihr/modules/m6_adversarial_exam/**",
         "frontend/src/modules/m6_adversarial_exam/**"
       ],
-      "plain_detail": "内置 ai-agent-lightweight-v1（10min 修复 agent_tool_runner.py 3 处真实缺陷 + 8min 结合简历 3 短问），净空沙箱透明单测，温和静默基础遥测，及格回流 M5 并移交 design_notes 给 M7。",
-      "plain_summary": "M6 18 分钟轻量笔试：代码修复透明单测 + 简历短设计（取消 90s 弹窗），温和防作弊。",
-      "short_label": "M6 18分钟实战笔试",
-      "short_title": "M6 18 分钟轻量实战笔试",
+      "plain_detail": "内置 ai-agent-project-challenge-v2（售后分诊退单核验迷你 Agent），支持 starter-kit.zip 下载与安全 .zip 上传，python -I -B -X utf8 净空沙箱 5 场景黑盒实测（45分）+ LLM 项目结构与 AgentOPS 审阅（25分）+ 3 题场景问答（30分）。",
+      "plain_summary": "M6 45 分钟迷你 Agent 项目实战（5 场景 UTF-8 黑盒 45 分 + 架构审阅 25 分）+ 场景问答（30 分），支持脚手架下载与 .zip 上传。",
+      "short_label": "M6 Agent项目笔试",
+      "short_title": "M6 45 分钟迷你 Agent 项目笔试",
       "status": "verified",
       "test_paths": [
         "tests/modules/test_m6_adversarial_exam.py"
       ],
-      "title": "M6 18 分钟轻量实战笔试 (m6_adversarial_exam)"
+      "title": "M6 45 分钟开放工具迷你 Agent 项目实战笔试 (m6_adversarial_exam)"
     },
     {
       "allowed_dependencies": [
@@ -2257,16 +2409,16 @@
           "scenario": "候选人提交 18 分钟轻量笔试答卷时"
         }
       ],
-      "design_rationale": "18 分钟友好基本功检验，考完即出分，及格自动回流 M5 发面试信。",
+      "design_rationale": "以开放式迷你 Agent 搭建替代死板代码填空，同时用黑盒攻防实测+UTF-8 沙箱保证区分度与零乱码。",
       "id": "WF-002",
       "invariants": [
-        "duration_minutes==18 且取消 90s 弹窗；basic_telemetry.note_only==True"
+        "duration_minutes==45 且取消 90s 弹窗；basic_telemetry.note_only==True；子进程强制 -X utf8"
       ],
       "original_intent": "降低笔试攻击性，公平高效检验工程基本功并顺畅衔接面试。",
-      "plain_detail": "M6 校验 M5 已激活令牌后加载 18 分钟轻量参数化试卷（10 分钟单文件修复 3 处真实缺陷 + 8 分钟结合简历 3 短问），净空沙箱透明单测，无 90s 弹窗直接完卷并发出 exam.graded 回流 M5 生成面试待发函。",
-      "plain_summary": "M5↔M6 18 分钟友好实战笔试（代码修复+短设计）与及格自动回流发面试信。",
-      "short_label": "WF-002 18分钟笔试流",
-      "short_title": "18 分钟轻量笔试与回流发面试信流",
+      "plain_detail": "M6 校验 M5 已激活令牌后提供 45 分钟迷你 Agent 脚手架包与 3 道结合简历场景问答；候选人上传 .zip 后在 -X utf8 净空沙箱实跑 5 个黑盒业务/攻防场景（45分），由 LLM 审阅项目架构/AgentOPS（25分）与问答（30分），直接完卷发射 exam.graded 回流 M5 与 M7。",
+      "plain_summary": "M5↔M6 45 分钟开放工具迷你 Agent 项目实战（.zip 实测 + 架构审阅 + 场景问答）与及格自动回流发面试信。",
+      "short_label": "WF-002 Agent项目笔试流",
+      "short_title": "45 分钟迷你 Agent 项目与回流发面试信流",
       "source_anchor": {
         "doc": "docs/modules/M6-adversarial-exam/exam-paper-ai-agent-v1.md",
         "modules": [
@@ -2279,38 +2431,94 @@
       },
       "steps": [
         {
-          "action": "校验 M5 SENT 态 EXAM 令牌并装填 ai-agent-lightweight-v1（18 分钟）与 M3 项目简称",
-          "actor": "M6 装卷器",
-          "code_anchor": "CD-000 / CD-005 / CD-006",
-          "guard": "EXAM 令牌为 SENT 激活态",
+          "seq": 1,
           "id": "S1",
+          "actor": "M6 装卷器",
+          "action": "校验 M5 SENT 态 EXAM 令牌，装填 ai-agent-project-challenge-v2（45 分钟）与 starter-kit.zip 脚手架及 M3 项目简称",
+          "guard": "EXAM 令牌为 SENT 激活态",
           "on_fail": "未批复返回 HTTP 409",
-          "seq": 1
+          "code_anchor": "CD-000 / CD-005 / CD-006"
         },
         {
-          "action": "净空子进程沙箱运行 2 公开+4 隐藏透明单测，结合 LLM 量表评分第 2 题短设计提取 design_notes[]",
-          "actor": "M6 判卷引擎",
-          "code_anchor": "CD-006",
-          "guard": "未超 18 分钟且子进程未超时",
+          "seq": 2,
           "id": "S2",
-          "on_fail": "超时标 GATE_EXAM_EXPIRED，死循环强杀进程树",
-          "seq": 2
+          "actor": "M6 UTF-8 黑盒沙箱与项目阅卷官",
+          "action": "安全解包 .zip（防 zip-slip），在 python -I -B -X utf8 净空沙箱运行 5 个黑盒业务/攻防场景（45分），再由 LLM 审阅项目结构/AgentOPS（25分）与 3 题场景问答（30分）",
+          "guard": "未超 45 分钟、无越界路径、零乱码输出",
+          "on_fail": "死循环强杀进程树，超时标 GATE_EXAM_EXPIRED",
+          "code_anchor": "CD-006"
         },
         {
-          "action": "直接封存 ExamAssessmentEnvelope（无 90s 弹窗）并发射 exam.graded 触发 M5 回流生成面试待发函",
-          "actor": "M0 HandoffBus -> M5 & M8",
-          "code_anchor": "CD-000 / CD-005 / CD-006",
-          "guard": "passed==True 且邮箱已核验",
+          "seq": 3,
           "id": "S3",
+          "actor": "M0 HandoffBus -> M5 & M7 & M8",
+          "action": "封存 ExamAssessmentEnvelope（含 blackbox_score / arch_review_score / project_files / design_notes）并发射 exam.graded",
+          "guard": "passed==True 且邮箱已核验",
           "on_fail": "未及格归档不发面试函",
-          "seq": 3
+          "code_anchor": "CD-000 / CD-005 / CD-006"
         }
       ],
       "title": "WF-002 18 分钟轻量友好笔试与及格回流发面试信流程",
       "trigger": "候选人打开已激活的 /exam/:token 并交卷",
-      "version": 1,
-      "snapshot_sha256": "6499aaf40f3b775a5c8b9958aecd89b4ea9cc6966810879d922eb631f31d9461",
-      "history": [],
+      "version": 2,
+      "snapshot_sha256": "c57d84885b4659f136b4e061edd12b5baa4b53b001d7357adf753362a8cce38c",
+      "history": [
+        {
+          "version": 1,
+          "archived_at": "2026-12-27T00:22:36+00:00",
+          "reason": "修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分）",
+          "steps": [
+            {
+              "action": "校验 M5 SENT 态 EXAM 令牌并装填 ai-agent-lightweight-v1（18 分钟）与 M3 项目简称",
+              "actor": "M6 装卷器",
+              "code_anchor": "CD-000 / CD-005 / CD-006",
+              "guard": "EXAM 令牌为 SENT 激活态",
+              "id": "S1",
+              "on_fail": "未批复返回 HTTP 409",
+              "seq": 1
+            },
+            {
+              "action": "净空子进程沙箱运行 2 公开+4 隐藏透明单测，结合 LLM 量表评分第 2 题短设计提取 design_notes[]",
+              "actor": "M6 判卷引擎",
+              "code_anchor": "CD-006",
+              "guard": "未超 18 分钟且子进程未超时",
+              "id": "S2",
+              "on_fail": "超时标 GATE_EXAM_EXPIRED，死循环强杀进程树",
+              "seq": 2
+            },
+            {
+              "action": "直接封存 ExamAssessmentEnvelope（无 90s 弹窗）并发射 exam.graded 触发 M5 回流生成面试待发函",
+              "actor": "M0 HandoffBus -> M5 & M8",
+              "code_anchor": "CD-000 / CD-005 / CD-006",
+              "guard": "passed==True 且邮箱已核验",
+              "id": "S3",
+              "on_fail": "未及格归档不发面试函",
+              "seq": 3
+            }
+          ],
+          "invariants": [
+            "duration_minutes==18 且取消 90s 弹窗；basic_telemetry.note_only==True"
+          ],
+          "snapshot_sha256": "6499aaf40f3b775a5c8b9958aecd89b4ea9cc6966810879d922eb631f31d9461",
+          "source_anchor": {
+            "doc": "docs/modules/M6-adversarial-exam/exam-paper-ai-agent-v1.md",
+            "modules": [
+              "M0",
+              "M1",
+              "M3",
+              "M5",
+              "M6"
+            ]
+          },
+          "canonical_source_excerpt": "",
+          "anti_regression_cases": [
+            {
+              "forbidden_behavior": "弹出 90s Diff 追问或用基础遥测自动淘汰考生",
+              "scenario": "候选人提交 18 分钟轻量笔试答卷时"
+            }
+          ]
+        }
+      ],
       "status": "implemented",
       "locked": true
     },
@@ -2762,30 +2970,32 @@
   "annotations": [],
   "current_focus": {
     "active_node_ids": [
+      "PRD-004",
       "PRD-005",
       "PRD-006",
       "FN-000",
       "FN-001",
+      "FN-006",
       "FN-007",
       "FN-008",
       "CD-000",
       "CD-001",
+      "CD-006",
       "CD-007",
       "CD-008"
     ],
-    "active_summary": "升级 M7 为不锁流程的五维人物全息侧写与自由追击面试引擎（移除固定七层与伪代码，新增开发/AI习惯、性格归因与随境适度八股穿插），并进行多轮 aispot-ds 真模型高压拷打实测",
+    "active_summary": "修复 M6 Windows 子进程 UTF-8 乱码，并将 M6 升级为 45 分钟开放工具实战笔试：限时搭建迷你 Agent 项目（70分：5场景黑盒实测45分 + LLM项目结构与AgentOPS审阅25分，支持下载脚手架与上传 .zip 包）+ 实战场景问答（30分）",
     "editing_scope_paths": [
       "AGENTS.md",
       "docs/00-BASELINE-CHARTER.md",
       "docs/01-TRACEABILITY-INDEX.md",
-      "docs/modules/M7-redblue-interview/**",
+      "docs/modules/M6-adversarial-exam/**",
       "backend/aihr/kernel/envelopes.py",
       "backend/aihr/modules/m0_studio/**",
       "backend/aihr/modules/m1_blueprint_gates/**",
-      "backend/aihr/modules/m7_redblue_interview/**",
+      "backend/aihr/modules/m6_adversarial_exam/**",
       "backend/aihr/modules/m8_executive_dossier/**",
-      "frontend/src/modules/m7_redblue_interview/**",
-      "frontend/src/modules/m8_executive_dossier/**",
+      "frontend/src/modules/m6_adversarial_exam/**",
       "tests/modules/**"
     ],
     "intent_statement": "响应用户要求打造真正可交付的企业工作台：全模块图表化、M6 试卷批改清晰可读、M7 面试聊天记录清晰可读，并落地自学能力与 AI 意识等抽象能力评估",
@@ -2801,7 +3011,7 @@
       "blockers": []
     },
     "owner": "agent",
-    "updated_at": "2026-12-26T17:47:12+00:00"
+    "updated_at": "2026-12-27T00:22:34+00:00"
   },
   "pending_amendments": [],
   "evidence": [
@@ -3232,6 +3442,64 @@
         "FN-007": "3749c374b3e43d8d",
         "FN-008": "6c1f75a3fa80c17f"
       }
+    },
+    {
+      "id": "EVD-017",
+      "track": "code",
+      "target_ids": [
+        "PRD-001",
+        "FN-000",
+        "FN-001",
+        "FN-002",
+        "FN-003",
+        "FN-004",
+        "FN-006",
+        "FN-008",
+        "CD-000",
+        "CD-001",
+        "CD-006",
+        "CD-008"
+      ],
+      "command_or_method": "python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build",
+      "result_summary": "32/32 模块测试通过；tsc 零报错；vite build 37 modules built in 232ms；M6 沙箱强制 UTF-8 根治乱码并升级 45 分钟迷你 Agent 项目实战",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-27T00:31:59+00:00",
+      "code_tree_sha256": "a3ff9297d0c8c419",
+      "code_sha_by_target": {
+        "PRD-001": "a3ff9297d0c8c419",
+        "FN-000": "44a31a4a7dc1db70",
+        "FN-001": "820943eeccac2f90",
+        "FN-002": "762f80f599b3d586",
+        "FN-003": "191ac95e726f892a",
+        "FN-004": "88523478c336c91d",
+        "FN-006": "4c1bf946725d87b9",
+        "FN-008": "44b0d6e40399353e",
+        "CD-000": "44a31a4a7dc1db70",
+        "CD-001": "2fd0e07124608380",
+        "CD-006": "5d0fa4f94020b6fa",
+        "CD-008": "0b16bfa57b756de0"
+      }
+    },
+    {
+      "id": "EVD-018",
+      "track": "function",
+      "target_ids": [
+        "PRD-004",
+        "FN-006",
+        "CD-006"
+      ],
+      "command_or_method": "live aispot-ds zip grading + full SQLite ufffd audit",
+      "result_summary": "王晨曦(4文件zip) 91/100 (黑盒45/架构22/问答24)；赵子轩(2文件缺陷zip) 37/100 (黑盒26/架构7/问答4)；全库22表0乱码；保留全部4场M7面试",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-27T00:31:59+00:00",
+      "code_tree_sha256": "b188ef0c005b3ff7",
+      "code_sha_by_target": {
+        "PRD-004": "b188ef0c005b3ff7",
+        "FN-006": "4c1bf946725d87b9",
+        "CD-006": "5d0fa4f94020b6fa"
+      }
     }
   ],
   "amendments": [
@@ -3324,6 +3592,51 @@
       "usage_logic_impact": "无行为变化，仅确保基线文档表格完整渲染",
       "approved_by": "user_chat_20261227",
       "approved_at": "2026-12-26T17:47:13+00:00"
+    },
+    {
+      "id": "AMD-007",
+      "baseline_version_from": "v2.6",
+      "baseline_version_to": "v2.7",
+      "target_ids": [
+        "PRD-004"
+      ],
+      "collection": "product_nodes",
+      "reason": "修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分）",
+      "before_summary": "PRD-004 v1",
+      "after_summary": "PRD-004 v2",
+      "usage_logic_impact": "PRD-004/FN-006/WF-002 切换至 ai-agent-project-challenge-v2（45分钟、支持 .zip 下载与上传），保持公共 URL 与 zero-90s-popup 纪律",
+      "approved_by": "user_chat_20261227",
+      "approved_at": "2026-12-27T00:22:35+00:00"
+    },
+    {
+      "id": "AMD-008",
+      "baseline_version_from": "v2.7",
+      "baseline_version_to": "v2.8",
+      "target_ids": [
+        "FN-006"
+      ],
+      "collection": "function_nodes",
+      "reason": "修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分）",
+      "before_summary": "FN-006 v1",
+      "after_summary": "FN-006 v2",
+      "usage_logic_impact": "PRD-004/FN-006/WF-002 切换至 ai-agent-project-challenge-v2（45分钟、支持 .zip 下载与上传），保持公共 URL 与 zero-90s-popup 纪律",
+      "approved_by": "user_chat_20261227",
+      "approved_at": "2026-12-27T00:22:35+00:00"
+    },
+    {
+      "id": "AMD-009",
+      "baseline_version_from": "v2.8",
+      "baseline_version_to": "v2.9",
+      "target_ids": [
+        "WF-002"
+      ],
+      "collection": "workflows",
+      "reason": "修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分）",
+      "before_summary": "WF-002 v1",
+      "after_summary": "WF-002 v2",
+      "usage_logic_impact": "PRD-004/FN-006/WF-002 切换至 ai-agent-project-challenge-v2（45分钟、支持 .zip 下载与上传），保持公共 URL 与 zero-90s-popup 纪律",
+      "approved_by": "user_chat_20261227",
+      "approved_at": "2026-12-27T00:22:36+00:00"
     }
   ],
   "change_audits": [

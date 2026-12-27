@@ -6,8 +6,13 @@ import { ModuleDemoDrawer } from "../../kernel/ModuleDemoDrawer";
 interface ExamCase {
   case_id: string;
   title?: string;
+  max_score?: number;
+  score?: number;
   passed: boolean;
+  decision?: string;
+  tool_trace?: string[];
   detail?: string;
+  error?: string;
 }
 
 interface Part2Question {
@@ -24,8 +29,19 @@ interface AdminPaper {
   exam_status: string;
   cartridge_id: string;
   duration_minutes: number;
-  starter_code: string;
+  project_brief?: {
+    title: string;
+    auto_refund_limit: number;
+    max_steps: number;
+    ticket_prefix: string;
+  };
+  project_files?: Record<string, string>;
   submitted_code: string;
+  blackbox_score?: number;
+  arch_review_score?: number;
+  arch_breakdown?: Record<string, number>;
+  arch_feedback?: string;
+  agentops_flags?: string[];
   part1_code_score: number;
   part1_max_score: number;
   cases: ExamCase[];
@@ -57,7 +73,7 @@ function labelOf(cid: string): string {
 export function M6StudioPanel({ initialCandidateId = "" }: { initialCandidateId?: string }) {
   const [papers, setPapers] = useState<AdminPaper[]>([]);
   const [selectedId, setSelectedId] = useState(initialCandidateId);
-  const [codeView, setCodeView] = useState<"split" | "submitted" | "starter">("split");
+  const [activeFile, setActiveFile] = useState<string>("");
 
   useEffect(() => {
     if (initialCandidateId) setSelectedId(initialCandidateId);
@@ -75,6 +91,27 @@ export function M6StudioPanel({ initialCandidateId = "" }: { initialCandidateId?
   }, []);
 
   const active = papers.find((p) => p.candidate_id === selectedId) ?? papers[0] ?? null;
+  const projectFiles: Record<string, string> = active
+    ? (active.project_files && Object.keys(active.project_files).length > 0
+        ? active.project_files
+        : (active.submitted_code ? { "agent_app.py": active.submitted_code } : {}))
+    : {};
+  const fileNames = Object.keys(projectFiles).sort((a, b) => {
+    const order = (n: string) => (n === "agent_app.py" ? 0 : n.endsWith(".py") ? 1 : 2);
+    return order(a) - order(b) || a.localeCompare(b);
+  });
+  const currentFile = activeFile && projectFiles[activeFile] !== undefined
+    ? activeFile
+    : (fileNames[0] || "");
+
+  useEffect(() => {
+    setActiveFile("");
+  }, [active?.candidate_id]);
+
+  const bbScore = Number(active?.blackbox_score ?? 0);
+  const archScore = Number(active?.arch_review_score ?? 0);
+  const qaScore = Number(active?.part2_design_score ?? 0);
+  const archBd = active?.arch_breakdown ?? {};
 
   return (
     <div>
@@ -99,7 +136,7 @@ export function M6StudioPanel({ initialCandidateId = "" }: { initialCandidateId?
                     </span>
                   </div>
                   <div className="step-detail">
-                    代码 {p.part1_code_score}/{p.part1_max_score} · 设计 {p.part2_design_score}/{p.part2_max_score}
+                    项目 {p.part1_code_score}/70（黑盒 {p.blackbox_score ?? 0} + 架构 {p.arch_review_score ?? 0}）· 问答 {p.part2_design_score}/30
                   </div>
                 </div>
                 <ScoreRing value={p.exam_total_score} size={50} stroke={5} />
@@ -110,7 +147,7 @@ export function M6StudioPanel({ initialCandidateId = "" }: { initialCandidateId?
 
         <div>
           {!active ? (
-            <div className="panel muted">请选择左侧候选人查阅电子试卷与批改详情。</div>
+            <div className="panel muted">请选择左侧候选人查阅迷你 Agent 项目与批改详情。</div>
           ) : (
             <div className="exam-paper">
               <div className="paper-header">
@@ -118,14 +155,13 @@ export function M6StudioPanel({ initialCandidateId = "" }: { initialCandidateId?
                   <ScoreRing value={active.exam_total_score} size={82} stroke={8} sublabel="/ 100" />
                   <div>
                     <h3 style={{ margin: "0 0 4px", fontSize: 18 }}>
-                      {labelOf(active.candidate_id)} · 18 分钟实战笔试卷
+                      {labelOf(active.candidate_id)} · 迷你 Agent 项目实战卷
                     </h3>
                     <div className="chip-row" style={{ marginTop: 6 }}>
-                      <span className="chip">代码修复 {active.part1_code_score}/60</span>
-                      <span className="chip">工程短设计 {active.part2_design_score}/40</span>
-                      <span className="chip">切屏 {String(active.basic_telemetry.blur_count ?? 0)} 次</span>
-                      <span className="chip">最大粘贴 {String(active.basic_telemetry.max_paste_chars ?? 0)} 字</span>
-                      <span className="chip">试运行 {String(active.basic_telemetry.smoke_runs ?? 0)} 次</span>
+                      <span className="chip">45 分钟开放工具</span>
+                      <span className="chip">文件 {fileNames.length} 个</span>
+                      <span className="chip">自测 {String(active.basic_telemetry.smoke_runs ?? 0)} 次</span>
+                      <span className="chip">切屏不计违规</span>
                     </div>
                   </div>
                 </div>
@@ -137,65 +173,116 @@ export function M6StudioPanel({ initialCandidateId = "" }: { initialCandidateId?
 
               <div className="paper-section">
                 <div className="paper-section-title">
-                  <span>第一部分 · 代码修复题（agent_tool_runner.py）</span>
-                  <span className="status-tag info">{active.part1_code_score} / 60 分</span>
+                  <span>卷面三段构成（黑盒 45 + 架构 25 + 问答 30）</span>
+                  <span className="status-tag info">{active.exam_total_score} / 100 分</span>
                 </div>
-                <div className="stacked-bar" style={{ marginBottom: 14 }} aria-label="卷面得分构成">
-                  <div style={{ width: `${Math.min(60, active.part1_code_score)}%`, background: "#2563eb" }} title={`代码 ${active.part1_code_score}`} />
-                  <div style={{ width: `${Math.min(40, active.part2_design_score)}%`, background: "#059669" }} title={`设计 ${active.part2_design_score}`} />
+                <div className="stacked-bar" aria-label="卷面得分构成">
+                  <div style={{ width: `${Math.min(45, bbScore)}%`, background: "#2563eb" }} title={`黑盒场景 ${bbScore}/45`} />
+                  <div style={{ width: `${Math.min(25, archScore)}%`, background: "#7c3aed" }} title={`架构与工程卫生 ${archScore}/25`} />
+                  <div style={{ width: `${Math.min(30, qaScore)}%`, background: "#059669" }} title={`实战场景问答 ${qaScore}/30`} />
+                </div>
+                <div className="chip-row" style={{ marginTop: 8 }}>
+                  <span className="chip" style={{ borderColor: "#bfdbfe", background: "#eff6ff", color: "#1d4ed8" }}>
+                    黑盒实测 {bbScore}/45
+                  </span>
+                  <span className="chip" style={{ borderColor: "#ddd6fe", background: "#f5f3ff", color: "#6d28d9" }}>
+                    架构与 AgentOPS {archScore}/25
+                  </span>
+                  <span className="chip" style={{ borderColor: "#a7f3d0", background: "#ecfdf5", color: "#047857" }}>
+                    实战场景问答 {qaScore}/30
+                  </span>
+                </div>
+              </div>
+
+              <div className="paper-section">
+                <div className="paper-section-title">
+                  <span>第一部分 · 5 大黑盒业务/攻防场景与项目源码审阅</span>
+                  <span className="status-tag info">{active.part1_code_score} / 70 分</span>
                 </div>
 
+                {active.runtime_error && <div className="error-banner" style={{ marginBottom: 10 }}>{active.runtime_error}</div>}
+
                 {active.cases.length > 0 && (
-                  <div className="test-matrix">
+                  <div className="test-matrix" style={{ marginBottom: 14 }}>
                     {active.cases.map((c) => (
                       <div key={c.case_id} className={`test-tile ${c.passed ? "pass" : "fail"}`}>
-                        <div style={{ fontWeight: 700, display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
+                        <div style={{ fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 3 }}>
                           <span>{c.case_id}</span>
-                          <span style={{ color: c.passed ? "#059669" : "#dc2626" }}>
-                            {c.passed ? "✓ 通过" : "✗ 失败"}
+                          <span style={{ color: c.passed ? "#059669" : "#dc2626", fontSize: 12 }}>
+                            {c.score ?? (c.passed ? c.max_score ?? 0 : 0)}/{c.max_score ?? 0} · {c.passed ? "通过" : "失败"}
                           </span>
                         </div>
-                        {c.title && <div style={{ color: "#0f172a", marginBottom: 2 }}>{c.title}</div>}
-                        {c.detail && <div style={{ color: "#64748b", fontSize: 11 }}>{c.detail}</div>}
+                        {c.title && <div style={{ color: "#0f172a", fontWeight: 600, marginBottom: 3 }}>{c.title}</div>}
+                        {c.decision && (
+                          <div style={{ marginBottom: 3 }}>
+                            <span className={`status-tag ${c.passed ? "pass" : "blocked"}`} style={{ fontSize: 11, padding: "1px 6px" }}>
+                              {c.decision}
+                            </span>
+                          </div>
+                        )}
+                        {c.tool_trace && c.tool_trace.length > 0 && (
+                          <div style={{ fontSize: 11, color: "#334155", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 4, padding: "3px 6px", marginBottom: 4, fontFamily: "monospace", wordBreak: "break-all" }}>
+                            {c.tool_trace.join(" → ")}
+                          </div>
+                        )}
+                        {c.detail && <div style={{ color: "#475569", fontSize: 11 }}>{c.detail}</div>}
+                        {c.error && <div style={{ color: "#b91c1c", fontSize: 11 }}>{c.error}</div>}
                       </div>
                     ))}
                   </div>
                 )}
 
-                <div className="sub-tablist" role="tablist" aria-label="代码对照模式">
-                  <button type="button" role="tab" aria-selected={codeView === "split"} className="sub-tab" onClick={() => setCodeView("split")}>
-                    并排对照
-                  </button>
-                  <button type="button" role="tab" aria-selected={codeView === "submitted"} className="sub-tab" onClick={() => setCodeView("submitted")}>
-                    候选人提交代码
-                  </button>
-                  <button type="button" role="tab" aria-selected={codeView === "starter"} className="sub-tab" onClick={() => setCodeView("starter")}>
-                    原始带缺陷题目
-                  </button>
-                </div>
+                {fileNames.length > 0 && (
+                  <>
+                    <div className="sub-tablist" role="tablist" aria-label="候选人提交文件" style={{ flexWrap: "wrap" }}>
+                      {fileNames.map((fn) => (
+                        <button
+                          key={fn}
+                          type="button"
+                          role="tab"
+                          aria-selected={currentFile === fn}
+                          className="sub-tab"
+                          onClick={() => setActiveFile(fn)}
+                        >
+                          {fn}
+                        </button>
+                      ))}
+                    </div>
+                    <pre className="code-block" style={{ maxHeight: 380, overflow: "auto" }}>
+                      {projectFiles[currentFile] || "// 空文件"}
+                    </pre>
+                  </>
+                )}
 
-                {codeView === "split" ? (
-                  <div className="split-2">
-                    <div>
-                      <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 5 }}>原始带缺陷题目</div>
-                      <pre className="code-block">{active.starter_code || "// 历史演示样本未保存原始代码"}</pre>
+                {(active.arch_feedback || Object.keys(archBd).length > 0 || (active.agentops_flags?.length ?? 0) > 0) && (
+                  <div className="red-pen-box" style={{ marginTop: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
+                      <strong>项目架构与 AgentOPS 红笔审阅</strong>
+                      <span className="status-tag info">{archScore} / 25 分</span>
                     </div>
-                    <div>
-                      <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 5 }}>候选人提交代码</div>
-                      <pre className="code-block">{active.submitted_code || "// 历史演示样本未保存提交代码"}</pre>
+                    <div className="chip-row" style={{ marginBottom: 8 }}>
+                      <span className="chip">模块化分层 {String(archBd.modularity ?? 0)}/9</span>
+                      <span className="chip">代码硬护栏边界 {String(archBd.code_vs_prompt_boundary ?? 0)}/9</span>
+                      <span className="chip">AgentOPS 卫生 {String(archBd.agentops_hygiene ?? 0)}/7</span>
                     </div>
+                    {active.arch_feedback && <div style={{ marginBottom: 6 }}>{active.arch_feedback}</div>}
+                    {(active.agentops_flags?.length ?? 0) > 0 && (
+                      <div className="chip-row">
+                        {active.agentops_flags!.map((fl, idx) => (
+                          <span key={idx} className="chip" style={{ background: "#fff", borderColor: "#fecaca", color: "#991b1b" }}>
+                            {fl}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ) : codeView === "submitted" ? (
-                  <pre className="code-block">{active.submitted_code || "// 暂无提交代码"}</pre>
-                ) : (
-                  <pre className="code-block">{active.starter_code || "// 暂无题目代码"}</pre>
                 )}
               </div>
 
               <div className="paper-section">
                 <div className="paper-section-title">
-                  <span>第二部分 · 工程短设计与阅卷批注</span>
-                  <span className="status-tag pass">{active.part2_design_score} / 40 分</span>
+                  <span>第二部分 · 结合本人项目的实战场景问答（3 题 × 10 分）</span>
+                  <span className="status-tag pass">{qaScore} / 30 分</span>
                 </div>
 
                 {active.part2_questions.length === 0 ? (
@@ -221,13 +308,13 @@ export function M6StudioPanel({ initialCandidateId = "" }: { initialCandidateId?
 
                 {active.design_feedback && (
                   <div className="red-pen-box">
-                    <strong>阅卷批注：</strong>{active.design_feedback}
+                    <strong>问答阅卷批注：</strong>{active.design_feedback}
                   </div>
                 )}
 
                 {active.design_notes.length > 0 && (
                   <div style={{ marginTop: 12 }}>
-                    <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>移交给面试官（M7）的设计要点：</div>
+                    <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>移交 M7 追问切口：</div>
                     <div className="chip-row">
                       {active.design_notes.map((n, i) => (
                         <span key={i} className="chip" style={{ background: "#eff6ff", borderColor: "#bfdbfe", color: "#1e40af" }}>

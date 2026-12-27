@@ -132,7 +132,7 @@ def synthesize_dossier(
     if water_delta >= 12.0:
         candidates_moments.append((80, {"stage": "M8", "title": "挤水分落差显著", "detail": f"初筛均衡分 {claimed} vs 实测核验分 {verified_cap}（落差 {water_delta}）"}))
     if exam is not None:
-        candidates_moments.append((70, {"stage": "M6", "title": "18 分钟实战笔试结果", "detail": f"代码 {exam.part1_code_score}/60 + 短设计 {exam.part2_design_score}/40，passed={exam.passed}"}))
+        candidates_moments.append((70, {"stage": "M6", "title": "45 分钟迷你 Agent 实战笔试", "detail": f"Agent项目 {exam.part1_code_score}/70（黑盒 {exam.blackbox_score}/45 + 架构 {exam.arch_review_score}/25）+ 场景问答 {exam.part2_design_score}/30，passed={exam.passed}"}))
     if parsed is not None and parsed.tampering_signals:
         candidates_moments.append((88, {"stage": "M2", "title": "简历隐藏层异常信号", "detail": f"共检出 {len(parsed.tampering_signals)} 条异常"}))
     decisive_moments = [m for _, m in sorted(candidates_moments, key=lambda x: x[0], reverse=True)[:3]]
@@ -233,10 +233,10 @@ def compute_meta_competencies(
             learn_score += (g_dim.effective_level - 1.5) * 8.0
 
     if exam is not None:
-        code_ratio = float(exam.part1_code_score) / 60.0
+        code_ratio = float(exam.part1_code_score) / 70.0
         learn_score += (code_ratio - 0.6) * 20.0
-        if exam.part1_code_score >= 54.0:
-            evidence_bullets.append(f"迁移证据：陌生工具执行器 Bug 修复获 {exam.part1_code_score}/60")
+        if exam.part1_code_score >= 60.0:
+            evidence_bullets.append(f"迁移证据：迷你 Agent 项目实战获 {exam.part1_code_score}/70")
 
     if interview is not None:
         deep_turns = [
@@ -274,9 +274,9 @@ def compute_meta_competencies(
             ai_score -= 10.0
 
     if exam is not None:
-        ai_score += (float(exam.part2_design_score) / 40.0 - 0.5) * 30.0
-        if exam.part2_design_score >= 28.0:
-            evidence_bullets.append(f"AI 意识证据：线上容错/控成本/验收短设计获 {exam.part2_design_score}/40")
+        ai_score += (float(exam.part2_design_score) / 30.0 - 0.5) * 30.0
+        if exam.part2_design_score >= 22.0:
+            evidence_bullets.append(f"AI 意识证据：实战场景问答获 {exam.part2_design_score}/30")
 
     if interview is not None:
         flags = set(interview.flags)

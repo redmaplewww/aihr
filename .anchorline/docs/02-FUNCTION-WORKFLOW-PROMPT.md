@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: e716a30936d63d40f2198793ede52da8cfde06ad3b2c0edaef726dc0c2d3d011 -->
-<!-- anchorline-doc-sha256: 2e70ca16df0811accb379b401b7756554746b97cf89a1ca904d31c8adc9101e6 -->
+<!-- anchorline-source-sha256: b4285dea6f160685c3d15630badf8106357bbc83afb87b8cac59700c5a424b6f -->
+<!-- anchorline-doc-sha256: 7b74be68aea4cea7673db6b9f3fbe8e452e73003970961e8d7ec174d87ff5804 -->
 # 02 · 功能契约 · 软件工作流(`WF-*`) · 系统提示词(`PRM-*`) 参照手册
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r37` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r44` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 > **排障与防漂移参照说明**：当你在开发过程中怀疑「原来设计的软件工作流程或系统提示词是不是写错了，或者被某次改动改坏了」时，直接在本手册或运行 `anchorline ref <ID/关键词>` 对照原始基线快照与哈希。
@@ -81,14 +81,14 @@
 - **状态流转**：GRAY -> PENDING_APPROVAL -> SENT | BLOCKED_INVALID_EMAIL
 - **异常与恢复兜底**：未核验邮箱强制 BLOCKED_INVALID_EMAIL
 
-### `FN-006` M6 18 分钟轻量实战笔试与及格回流功能（v1 · 已验真）
+### `FN-006` M6 45 分钟迷你 Agent 项目实战、UTF-8 黑盒实测与场景问答评分功能（v2 · 已验真）
 
-- **白话一句话职责 (`plain_summary`)**：18 分钟轻量实战笔试（代码修复+简历短设计），无 90s 弹窗，及格回流发信。
-- **通俗详解 (`plain_detail`)**：运行 10 分钟单文件代码修复（60 分透明单测）+ 8 分钟结合简历短设计（40 分），温和遥测，及格回流 M5 发面试信并移交 design_notes 给 M7。
-- **设计初衷 (`design_rationale`)**：友好高效的 18 分钟实战基本功检验，把强对抗留给 M7。
+- **白话一句话职责 (`plain_summary`)**：下载脚手架搭迷你 Agent 上传 .zip（5 场景黑盒 45 分 + 架构审阅 25 分）+ 3 道场景问答（30 分），强制 UTF-8 零乱码。
+- **通俗详解 (`plain_detail`)**：提供 starter-kit.zip 下载与安全 .zip 项目包上传（防 zip-slip + UTF-8/GBK 容错），在 python -I -B -X utf8 净空沙箱实跑 5 个业务/攻防黑盒场景（45 分），并由 LLM 审阅多文件架构与 AgentOPS 卫生（25 分）及 3 道场景问答（30 分），提取 design_notes 移交 M7。
+- **设计初衷 (`design_rationale`)**：贴合工程师使用 AI 搭项目的真实工作流，同时根治 Windows 隔离沙箱中文编码乱码。
 - **能力摘要**：
 - **三维耦合锚点**：上承产品 `PRD-001, PRD-004, PRD-005, PRD-006` ｜ 挂载工作流 `WF-002` ｜ 挂载提示词 `-` ｜ 下辖代码 `CD-000, CD-006`
-- **输入契约**：M5 SENT 态 EXAM 令牌 + M1 18 分钟题包 + M3 项目简称
+- **输入契约**：M5 SENT 态 EXAM 令牌 + M1 45 分钟题包 + M3 项目简称 + 候选人 .zip 迷你 Agent 项目与问答
 - **输出契约**：ExamAssessmentEnvelope + exam.graded
 - **状态流转**：IN_PROGRESS -> GRADED (回流 M5 & 移交 M7) | EXPIRED
 - **异常与恢复兜底**：超时标 GATE_EXAM_EXPIRED，死循环沙箱强杀
@@ -161,11 +161,11 @@
 | 3 | `S3` | M4 六维打分分流器 | M4 执行原文引证降档、六维防偏科融合（单维<=25%、缺项重归一）并五态分流发射 scoring.routed | 单维有效权重 <= 0.25 | 硬淘汰归档，上游故障同步停驻 | `CD-000 / CD-004` |
 | 4 | `S4` | M5 复核与发信闸门 | M5 承接过线与灰区名单，人工拍板并核验真实邮箱后批准激活 SENT 态 EXAM 令牌 | email_verified==True 且完成人工批准 | 未核验置 BLOCKED_INVALID_EMAIL，未批复下游返回 409 | `CD-000 / CD-005` |
 
-### `WF-002` WF-002 18 分钟轻量友好笔试与及格回流发面试信流程（v1 · 快照哈希 `6499aaf40f3b`）
+### `WF-002` WF-002 18 分钟轻量友好笔试与及格回流发面试信流程（v2 · 快照哈希 `c57d84885b46`）
 
 - **触发条件**：候选人打开已激活的 /exam/:token 并交卷
-- **当初设计初衷 (Design Rationale)**：18 分钟友好基本功检验，考完即出分，及格自动回流 M5 发面试信。
-- **不可破坏不变量 (Invariants)**：duration_minutes==18 且取消 90s 弹窗；basic_telemetry.note_only==True
+- **当初设计初衷 (Design Rationale)**：以开放式迷你 Agent 搭建替代死板代码填空，同时用黑盒攻防实测+UTF-8 沙箱保证区分度与零乱码。
+- **不可破坏不变量 (Invariants)**：duration_minutes==45 且取消 90s 弹窗；basic_telemetry.note_only==True；子进程强制 -X utf8
 - **防复发典型反例 (`anti_regression_cases`)**：
 
 | 反例 ID | 触发场景 | 严禁重蹈的禁止行为 | 引入版本 |
@@ -174,9 +174,9 @@
 
 | 顺序 | 阶段 ID | 执行主体 | 核心动作 | 守卫条件 (Guard) | 失败分支 (On Fail) | 关联提示词/代码 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `S1` | M6 装卷器 | 校验 M5 SENT 态 EXAM 令牌并装填 ai-agent-lightweight-v1（18 分钟）与 M3 项目简称 | EXAM 令牌为 SENT 激活态 | 未批复返回 HTTP 409 | `CD-000 / CD-005 / CD-006` |
-| 2 | `S2` | M6 判卷引擎 | 净空子进程沙箱运行 2 公开+4 隐藏透明单测，结合 LLM 量表评分第 2 题短设计提取 design_notes[] | 未超 18 分钟且子进程未超时 | 超时标 GATE_EXAM_EXPIRED，死循环强杀进程树 | `CD-006` |
-| 3 | `S3` | M0 HandoffBus -> M5 & M8 | 直接封存 ExamAssessmentEnvelope（无 90s 弹窗）并发射 exam.graded 触发 M5 回流生成面试待发函 | passed==True 且邮箱已核验 | 未及格归档不发面试函 | `CD-000 / CD-005 / CD-006` |
+| 1 | `S1` | M6 装卷器 | 校验 M5 SENT 态 EXAM 令牌，装填 ai-agent-project-challenge-v2（45 分钟）与 starter-kit.zip 脚手架及 M3 项目简称 | EXAM 令牌为 SENT 激活态 | 未批复返回 HTTP 409 | `CD-000 / CD-005 / CD-006` |
+| 2 | `S2` | M6 UTF-8 黑盒沙箱与项目阅卷官 | 安全解包 .zip（防 zip-slip），在 python -I -B -X utf8 净空沙箱运行 5 个黑盒业务/攻防场景（45分），再由 LLM 审阅项目结构/AgentOPS（25分）与 3 题场景问答（30分） | 未超 45 分钟、无越界路径、零乱码输出 | 死循环强杀进程树，超时标 GATE_EXAM_EXPIRED | `CD-006` |
+| 3 | `S3` | M0 HandoffBus -> M5 & M7 & M8 | 封存 ExamAssessmentEnvelope（含 blackbox_score / arch_review_score / project_files / design_notes）并发射 exam.graded | passed==True 且邮箱已核验 | 未及格归档不发面试函 | `CD-000 / CD-005 / CD-006` |
 
 ### `WF-003` WF-003 五维全息人物侧写防作弊面试与全证据终审合龙流（v2 · 快照哈希 `5d4c9853e579`）
 

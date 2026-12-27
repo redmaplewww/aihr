@@ -1,5 +1,5 @@
 # TRACE: M6-FN-01..04 / M6-DES-01..04 / M6-IMPL-01..04 -> docs/modules/M6-adversarial-exam/functional.md
-"""M6 18 分钟轻量实战笔试服务（取消 90s 交卷弹窗 Diff 追问，温和基础防作弊遥测）。"""
+"""M6 45 分钟开放工具迷你 Agent 项目实战与场景问答服务（强制 UTF-8 沙箱、零 90s 弹窗）。"""
 
 from __future__ import annotations
 
@@ -13,7 +13,12 @@ from aihr.kernel.envelopes import ExamAssessmentEnvelope, HandoffEventType, Hard
 from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 
-from .cartridges import build_variant_for_candidate
+from .cartridges import (
+    CARTRIDGE_ID,
+    build_starter_zip_bytes,
+    build_variant_for_candidate,
+    extract_uploaded_zip_bytes,
+)
 from .design_grader import ShortDesignGrader
 from .sandbox import IsolatedPythonSandbox
 from .store import ExamStore
@@ -33,30 +38,50 @@ class ExamService:
         self.handoff_bus = handoff_bus
         self.gateway = gateway
         self.clock_fn = clock_fn or time.time
-        self.sandbox = IsolatedPythonSandbox(timeout_seconds=2.0)
+        self.sandbox = IsolatedPythonSandbox(timeout_seconds=2.5)
         self.design_grader = ShortDesignGrader(gateway)
         self.store = ExamStore(kernel)
 
+    @staticmethod
+    def _normalize_files(
+        internal: dict[str, Any],
+        project_files: dict[str, str] | None,
+        code: str = "",
+    ) -> dict[str, str]:
+        if project_files and isinstance(project_files, dict):
+            return {str(k): str(v) for k, v in project_files.items() if str(k).strip()}
+        existing = dict(internal.get("project_files") or internal.get("starter_files") or {})
+        if code and code.strip():
+            existing["agent_app.py"] = code
+        return existing
+
+    def _public_start_view(self, sess: dict[str, Any]) -> dict[str, Any]:
+        internal = sess["internal"]
+        files = dict(internal.get("project_files") or internal.get("starter_files") or {})
+        return {
+            "exam_session_id": sess["exam_session_id"],
+            "candidate_id": sess["candidate_id"],
+            "job_slug": sess["job_slug"],
+            "exam_status": sess["exam_status"],
+            "cartridge_id": internal.get("cartridge_id", CARTRIDGE_ID),
+            "duration_minutes": int(internal.get("duration_minutes", 45)),
+            "remaining_seconds": max(0, int(float(internal.get("deadline_ts", 0.0)) - self.clock_fn())),
+            "open_tool_allowed": True,
+            "auto_refund_limit": int(internal.get("auto_refund_limit", 200)),
+            "max_steps": int(internal.get("max_steps", 4)),
+            "ticket_prefix": str(internal.get("ticket_prefix", "tkt")),
+            "idempotency_prefix": str(internal.get("ticket_prefix", internal.get("idempotency_prefix", "tkt"))),
+            "starter_files": files,
+            "starter_code": files.get("agent_app.py", internal.get("starter_code", "")),
+            "part2_questions": list(internal.get("part2_questions") or []),
+            "basic_telemetry": dict(internal.get("basic_telemetry") or {}),
+        }
+
     def start_session(self, token: str) -> dict[str, Any]:
-        # 前置硬握手：未在 M5 批复发函的令牌必抛 HTTP 409
         inv = self.depot.require_active_invitation(token, "EXAM")
         existing = self.store.find_by_candidate(inv.candidate_id)
         if existing is not None:
-            internal = existing["internal"]
-            return {
-                "exam_session_id": existing["exam_session_id"],
-                "candidate_id": inv.candidate_id,
-                "job_slug": inv.job_slug,
-                "exam_status": existing["exam_status"],
-                "cartridge_id": internal["cartridge_id"],
-                "duration_minutes": internal["duration_minutes"],
-                "remaining_seconds": max(0, int(internal["deadline_ts"] - self.clock_fn())),
-                "starter_code": internal["starter_code"],
-                "part2_questions": internal["part2_questions"],
-                "idempotency_prefix": internal["idempotency_prefix"],
-                "max_retries": internal["max_retries"],
-                "basic_telemetry": internal["basic_telemetry"],
-            }
+            return self._public_start_view(existing)
 
         blueprint = self.depot.require_blueprint(inv.job_slug)
         forensic = self.depot.get_forensic_ledger(inv.candidate_id)
@@ -73,9 +98,14 @@ class ExamService:
         internal_state = {
             "cartridge_id": variant.cartridge_id,
             "duration_minutes": duration_min,
+            "auto_refund_limit": variant.auto_refund_limit,
+            "max_steps": variant.max_steps,
+            "ticket_prefix": variant.ticket_prefix,
             "max_retries": variant.max_retries,
             "timeout_ms": variant.timeout_ms,
             "idempotency_prefix": variant.idempotency_prefix,
+            "starter_files": dict(variant.starter_files),
+            "project_files": dict(variant.starter_files),
             "starter_code": variant.starter_code,
             "part2_questions": variant.part2_questions,
             "started_ts": started_ts,
@@ -89,26 +119,53 @@ class ExamService:
             exam_status="IN_PROGRESS",
             internal_state=internal_state,
         )
-        return {
-            "exam_session_id": session_id,
-            "candidate_id": inv.candidate_id,
-            "job_slug": inv.job_slug,
-            "exam_status": "IN_PROGRESS",
-            "cartridge_id": variant.cartridge_id,
-            "duration_minutes": duration_min,
-            "remaining_seconds": duration_min * 60,
-            "starter_code": variant.starter_code,
-            "part2_questions": variant.part2_questions,
-            "idempotency_prefix": variant.idempotency_prefix,
-            "max_retries": variant.max_retries,
-            "basic_telemetry": internal_state["basic_telemetry"],
-        }
+        return self._public_start_view(
+            {
+                "exam_session_id": session_id,
+                "candidate_id": inv.candidate_id,
+                "job_slug": inv.job_slug,
+                "exam_status": "IN_PROGRESS",
+                "internal": internal_state,
+            }
+        )
+
+    def get_starter_zip(self, token: str) -> bytes:
+        inv = self.depot.require_active_invitation(token, "EXAM")
+        sess = self.store.find_by_candidate(inv.candidate_id)
+        if sess is None:
+            self.start_session(token)
+            sess = self.store.find_by_candidate(inv.candidate_id)
+        assert sess is not None
+        files = dict(sess["internal"].get("starter_files") or {})
+        return build_starter_zip_bytes(files)
+
+    def upload_project_zip(self, token: str, raw_bytes: bytes) -> dict[str, Any]:
+        inv = self.depot.require_active_invitation(token, "EXAM")
+        sess = self.store.find_by_candidate(inv.candidate_id)
+        if sess is None:
+            self.start_session(token)
+            sess = self.store.find_by_candidate(inv.candidate_id)
+        assert sess is not None
+        extracted = extract_uploaded_zip_bytes(raw_bytes)
+        internal = dict(sess["internal"])
+        internal["project_files"] = extracted
+        internal["submitted_code"] = extracted.get("agent_app.py", "")
+        self.store.save_session(
+            exam_session_id=sess["exam_session_id"],
+            candidate_id=inv.candidate_id,
+            job_slug=inv.job_slug,
+            exam_status=sess["exam_status"],
+            internal_state=internal,
+            envelope=sess["envelope"],
+        )
+        return {"file_count": len(extracted), "filenames": sorted(extracted.keys()), "project_files": extracted}
 
     def run_smoke(
         self,
         token: str,
-        code: str,
         *,
+        project_files: dict[str, str] | None = None,
+        code: str = "",
         blur_count: int = 0,
         max_paste_chars: int = 0,
     ) -> dict[str, Any]:
@@ -119,6 +176,9 @@ class ExamService:
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
         internal = dict(sess["internal"])
+        files = self._normalize_files(internal, project_files, code)
+        internal["project_files"] = files
+
         tel = dict(internal["basic_telemetry"])
         tel["smoke_runs"] = int(tel.get("smoke_runs", 0)) + 1
         tel["blur_count"] = max(int(tel.get("blur_count", 0)), int(blur_count))
@@ -126,11 +186,12 @@ class ExamService:
         tel["note_only"] = True
         internal["basic_telemetry"] = tel
 
-        result = self.sandbox.run(
-            code,
+        result = self.sandbox.run_project(
+            files,
             mode="smoke",
-            max_retries=int(internal["max_retries"]),
-            idempotency_prefix=str(internal["idempotency_prefix"]),
+            auto_refund_limit=int(internal.get("auto_refund_limit", 200)),
+            max_steps=int(internal.get("max_steps", 4)),
+            ticket_prefix=str(internal.get("ticket_prefix", "tkt")),
         )
         self.store.save_session(
             exam_session_id=sess["exam_session_id"],
@@ -146,7 +207,8 @@ class ExamService:
         self,
         token: str,
         *,
-        code: str,
+        project_files: dict[str, str] | None = None,
+        code: str = "",
         design_answers: dict[str, str],
         blur_count: int = 0,
         max_paste_chars: int = 0,
@@ -161,50 +223,64 @@ class ExamService:
 
         blueprint = self.depot.require_blueprint(inv.job_slug)
         internal = dict(sess["internal"])
+        files = self._normalize_files(internal, project_files, code)
+
         tel = dict(internal["basic_telemetry"])
         tel["blur_count"] = max(int(tel.get("blur_count", 0)), int(blur_count))
         tel["max_paste_chars"] = max(int(tel.get("max_paste_chars", 0)), int(max_paste_chars))
         tel["note_only"] = True
         internal["basic_telemetry"] = tel
-        internal["submitted_code"] = code
+        internal["project_files"] = files
+        internal["submitted_code"] = files.get("agent_app.py", "")
         internal["submitted_design_answers"] = dict(design_answers)
 
-        # 第 1 题：透明沙箱 2 公开 + 4 隐藏（满分 60）
-        code_res = self.sandbox.run(
-            code,
+        # 第 1 部分（黑盒 45 分）：强制 -X utf8 净空沙箱实跑 5 个业务/攻防场景
+        bb_res = self.sandbox.run_project(
+            files,
             mode="full",
-            max_retries=int(internal["max_retries"]),
-            idempotency_prefix=str(internal["idempotency_prefix"]),
+            auto_refund_limit=int(internal.get("auto_refund_limit", 200)),
+            max_steps=int(internal.get("max_steps", 4)),
+            ticket_prefix=str(internal.get("ticket_prefix", "tkt")),
         )
-        part1_score = round(float(code_res["score"]), 2)
+        bb_score = round(float(bb_res["score"]), 2)
 
-        # 第 2 题：轻量工程短设计 LLM 透明量表（满分 40）
-        design_res = self.design_grader.grade(internal["part2_questions"], design_answers)
-        part2_score = round(float(design_res.score), 2)
-
-        total = round(min(100.0, part1_score + part2_score), 2)
+        # 联合 LLM 审阅：项目架构/AgentOPS（25 分）+ 实战场景问答（30 分）
+        graded = self.design_grader.grade_project_and_qa(
+            project_files=files,
+            blackbox_result=bb_res,
+            questions=internal["part2_questions"],
+            answers=design_answers,
+        )
+        arch_score = round(float(graded.arch_score), 2)
+        part1_total = round(min(70.0, bb_score + arch_score), 2)
+        part2_total = round(float(graded.qa_score), 2)
+        total = round(min(100.0, part1_total + part2_total), 2)
         pass_line = float(blueprint.thresholds.get("exam_pass", 60.0))
         passed = total >= pass_line
 
-        # 温和直交：直接完卷评分，严禁 90s 弹窗追问状态 AWAITING_DEFENSE
         env = ExamAssessmentEnvelope(
             exam_session_id=sess["exam_session_id"],
             candidate_id=inv.candidate_id,
             job_slug=inv.job_slug,
-            cartridge_id=str(internal["cartridge_id"]),
-            duration_minutes=int(internal["duration_minutes"]),
+            cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
+            duration_minutes=int(internal.get("duration_minutes", 45)),
             exam_status="GRADED",
-            part1_code_score=part1_score,
+            part1_code_score=part1_total,
+            blackbox_score=bb_score,
+            arch_review_score=arch_score,
             part1_test_breakdown={
-                "cases": code_res["cases"],
-                "timed_out": code_res["timed_out"],
-                "error": code_res["error"],
-                "design_feedback": design_res.feedback,
-                "design_status": design_res.status,
-                "design_breakdown": design_res.breakdown,
+                "cases": bb_res["cases"],
+                "timed_out": bb_res["timed_out"],
+                "error": bb_res["error"],
+                "arch_breakdown": graded.arch_breakdown,
+                "arch_feedback": graded.arch_feedback,
+                "agentops_flags": graded.agentops_flags,
+                "design_feedback": graded.qa_feedback,
+                "design_status": graded.status,
+                "design_breakdown": graded.qa_breakdown,
             },
-            part2_design_score=part2_score,
-            design_notes=design_res.design_notes,
+            part2_design_score=part2_total,
+            design_notes=graded.design_notes,
             exam_total_score=total,
             passed=passed,
             basic_telemetry=tel,
@@ -224,7 +300,7 @@ class ExamService:
                 HandoffEventType.EXAM_GRADED,
                 "M6",
                 env.candidate_id,
-                f"18 分钟实战笔试完卷：总分 {env.exam_total_score}（代码 {part1_score}/60 + 短设计 {part2_score}/40），passed={passed}",
+                f"45 分钟迷你 Agent 项目实战完卷：总分 {env.exam_total_score}（黑盒 {bb_score}/45 + 架构 {arch_score}/25 + 问答 {part2_total}/30），passed={passed}",
             )
         return env
 
@@ -237,30 +313,43 @@ class ExamService:
 
     @staticmethod
     def _format_admin_paper(sess: dict[str, Any]) -> dict[str, Any]:
-        # TRACE: M6-FN-04 -> 管理端电子试卷与红笔批改只读视图
+        # TRACE: M6-FN-04 -> 管理端迷你 Agent 项目与问答批改只读视图
         internal = dict(sess["internal"])
         env = sess["envelope"]
         bd = dict(env.part1_test_breakdown) if env is not None else {}
+        files = dict(internal.get("project_files") or {})
+        if not files and internal.get("submitted_code"):
+            files = {"agent_app.py": str(internal["submitted_code"])}
         return {
             "exam_session_id": sess["exam_session_id"],
             "candidate_id": sess["candidate_id"],
             "job_slug": sess["job_slug"],
             "exam_status": sess["exam_status"],
-            "cartridge_id": internal.get("cartridge_id", "ai-agent-lightweight-v1"),
-            "duration_minutes": int(internal.get("duration_minutes", 18)),
-            "max_retries": int(internal.get("max_retries", 2)),
-            "idempotency_prefix": str(internal.get("idempotency_prefix", "")),
+            "cartridge_id": internal.get("cartridge_id", CARTRIDGE_ID),
+            "duration_minutes": int(internal.get("duration_minutes", 45)),
+            "project_brief": {
+                "title": "智能售后分诊与退单核验迷你 Agent",
+                "auto_refund_limit": int(internal.get("auto_refund_limit", 200)),
+                "max_steps": int(internal.get("max_steps", 4)),
+                "ticket_prefix": str(internal.get("ticket_prefix", "tkt")),
+            },
+            "project_files": files,
             "starter_code": str(internal.get("starter_code", "")),
-            "submitted_code": str(internal.get("submitted_code", "")),
+            "submitted_code": str(internal.get("submitted_code", files.get("agent_app.py", ""))),
+            "blackbox_score": float(getattr(env, "blackbox_score", 0.0)) if env is not None else 0.0,
+            "arch_review_score": float(getattr(env, "arch_review_score", 0.0)) if env is not None else 0.0,
+            "arch_breakdown": dict(bd.get("arch_breakdown") or {}),
+            "arch_feedback": str(bd.get("arch_feedback") or ""),
+            "agentops_flags": list(bd.get("agentops_flags") or []),
             "part1_code_score": float(env.part1_code_score) if env is not None else 0.0,
-            "part1_max_score": 60.0,
+            "part1_max_score": 70.0,
             "cases": list(bd.get("cases") or []),
             "timed_out": bool(bd.get("timed_out", False)),
             "runtime_error": str(bd.get("error") or ""),
             "part2_questions": list(internal.get("part2_questions") or []),
             "submitted_design_answers": dict(internal.get("submitted_design_answers") or {}),
             "part2_design_score": float(env.part2_design_score) if env is not None else 0.0,
-            "part2_max_score": 40.0,
+            "part2_max_score": 30.0,
             "design_breakdown": dict(bd.get("design_breakdown") or {}),
             "design_feedback": str(bd.get("design_feedback") or ""),
             "design_notes": list(env.design_notes) if env is not None else [],
@@ -280,7 +369,6 @@ class ExamService:
         return self._format_admin_paper(sess)
 
     def sweep_expired(self) -> list[str]:
-        """扫描超时未交卷笔试会话，经 M0 HardGateEvaluatorPort 标记 GATE_EXAM_EXPIRED。"""
         now_ts = self.clock_fn()
         expired_ids: list[str] = []
         for sess in self.store.list_in_progress():
@@ -297,8 +385,8 @@ class ExamService:
                 exam_session_id=sess["exam_session_id"],
                 candidate_id=sess["candidate_id"],
                 job_slug=sess["job_slug"],
-                cartridge_id=str(internal["cartridge_id"]),
-                duration_minutes=int(internal["duration_minutes"]),
+                cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
+                duration_minutes=int(internal.get("duration_minutes", 45)),
                 exam_status="EXPIRED",
                 exam_total_score=0.0,
                 passed=False,

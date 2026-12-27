@@ -236,8 +236,8 @@ class BlueprintSnapshot(_FrozenEnvelope):
         }
     )
     outbound_mode: Literal["APPROVAL_GATE", "FULL_AUTO"] = "APPROVAL_GATE"
-    exam_cartridge_id: str = "ai-agent-lightweight-v1"
-    exam_duration_minutes: int = 18
+    exam_cartridge_id: str = "ai-agent-project-challenge-v2"
+    exam_duration_minutes: int = 45
     interview_playbook_id: str = "ai-agent-holistic-freeflow-v2"
     interview_focus_policy: InterviewFocusPolicy = Field(default_factory=InterviewFocusPolicy)
     version: int = 1
@@ -340,17 +340,19 @@ class InvitationTokenEnvelope(_FrozenEnvelope):
 
 
 class ExamAssessmentEnvelope(_FrozenEnvelope):
-    """M6 -> M5/M7/M8/M10：18 分钟轻量实战笔试结果（无 90s Diff 追问）。"""
+    """M6 -> M5/M7/M8/M10：45 分钟开放工具迷你 Agent 项目实战与场景问答结果（无 90s Diff 追问）。"""
 
     exam_session_id: str
     candidate_id: str
     job_slug: str
-    cartridge_id: str = "ai-agent-lightweight-v1"
-    duration_minutes: int = 18
+    cartridge_id: str = "ai-agent-project-challenge-v2"
+    duration_minutes: int = 45
     exam_status: Literal["IN_PROGRESS", "GRADED", "EXPIRED"] = "GRADED"
-    part1_code_score: float = 0.0
+    part1_code_score: float = 0.0  # 迷你 Agent 项目总分（70 分 = 黑盒 45 + 架构审阅 25）
+    blackbox_score: float = 0.0
+    arch_review_score: float = 0.0
     part1_test_breakdown: dict[str, Any] = Field(default_factory=dict)
-    part2_design_score: float = 0.0
+    part2_design_score: float = 0.0  # 实战场景问答（30 分）
     design_notes: list[str] = Field(default_factory=list)
     exam_total_score: float = 0.0
     passed: bool = False

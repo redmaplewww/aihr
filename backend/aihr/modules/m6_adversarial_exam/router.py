@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from .cartridges import list_cartridges
@@ -12,20 +12,22 @@ from .service import ExamService
 
 
 class SmokeRunRequest(BaseModel):
-    code: str
+    code: str = ""
+    project_files: dict[str, str] | None = None
     blur_count: int = 0
     max_paste_chars: int = 0
 
 
 class SubmitExamRequest(BaseModel):
-    code: str
+    code: str = ""
+    project_files: dict[str, str] | None = None
     design_answers: dict[str, str] = Field(default_factory=dict)
     blur_count: int = 0
     max_paste_chars: int = 0
 
 
 def build_m6_router(service: ExamService) -> APIRouter:
-    router = APIRouter(prefix="/api/m6", tags=["M6-18分钟轻量实战笔试"])
+    router = APIRouter(prefix="/api/m6", tags=["M6-45分钟迷你Agent项目实战笔试"])
 
     @router.get("/cartridges")
     def get_cartridges():
@@ -35,11 +37,29 @@ def build_m6_router(service: ExamService) -> APIRouter:
     def start_session(token: str):
         return service.start_session(token)
 
+    @router.get("/sessions/{token}/starter-kit.zip")
+    def download_starter_kit(token: str):
+        blob = service.get_starter_zip(token)
+        return Response(
+            content=blob,
+            media_type="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="mini-agent-starter-kit.zip"'},
+        )
+
+    @router.post("/sessions/{token}/upload-zip")
+    async def upload_project_zip(token: str, file: UploadFile = File(...)):
+        raw = await file.read()
+        try:
+            return service.upload_project_zip(token, raw)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @router.post("/sessions/{token}/run-smoke")
     def run_smoke(token: str, req: SmokeRunRequest):
         return service.run_smoke(
             token,
-            req.code,
+            project_files=req.project_files,
+            code=req.code,
             blur_count=req.blur_count,
             max_paste_chars=req.max_paste_chars,
         )
@@ -48,6 +68,7 @@ def build_m6_router(service: ExamService) -> APIRouter:
     def submit_exam(token: str, req: SubmitExamRequest):
         env = service.submit_exam(
             token,
+            project_files=req.project_files,
             code=req.code,
             design_answers=req.design_answers,
             blur_count=req.blur_count,

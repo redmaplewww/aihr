@@ -99,7 +99,7 @@ def build_default_ai_agent_blueprint() -> BlueprintSnapshot:
         ],
         hard_requirements=[
             "具备 Python 或 TypeScript 实际后端/Agent 开发能力",
-            "能独立完成 18 分钟代码修复与线上容错短设计笔试",
+            "能独立完成 45 分钟迷你 Agent 项目搭建与实战场景问答",
         ],
         thresholds={
             "pass_cap": 65.0,
@@ -108,8 +108,8 @@ def build_default_ai_agent_blueprint() -> BlueprintSnapshot:
             "max_dim_weight": 0.25,
         },
         outbound_mode="APPROVAL_GATE",
-        exam_cartridge_id="ai-agent-lightweight-v1",
-        exam_duration_minutes=18,
+        exam_cartridge_id="ai-agent-project-challenge-v2",
+        exam_duration_minutes=45,
         interview_playbook_id="ai-agent-holistic-freeflow-v2",
         interview_focus_policy=InterviewFocusPolicy(
             warn_limit=1,

@@ -91,9 +91,14 @@ def _save_exam(
         internal_state: dict[str, Any] = {
             "cartridge_id": env.cartridge_id,
             "duration_minutes": env.duration_minutes,
+            "auto_refund_limit": 200,
+            "max_steps": 4,
+            "ticket_prefix": f"tkt_{env.candidate_id[-4:]}",
             "max_retries": 2,
             "timeout_ms": 1400,
-            "idempotency_prefix": f"req_{env.candidate_id[-4:]}",
+            "idempotency_prefix": f"tkt_{env.candidate_id[-4:]}",
+            "starter_files": {},
+            "project_files": {},
             "starter_code": "",
             "submitted_code": "",
             "part2_questions": [],
@@ -313,82 +318,86 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
     lin_itv_tok = sign_purpose_token({"candidate_id": "cand_seed_lin", "job_slug": job_slug}, "INTERVIEW", secret)
     _save_invitation(app, InvitationTokenEnvelope(outbox_id="obx_seed_lin_e", candidate_id="cand_seed_lin", job_slug=job_slug, invite_type="EXAM", outbox_status="SENT", signed_token=lin_exam_tok, workbench_path=f"/exam/{lin_exam_tok}", approved_by="hr_admin", sent_at=now))
     _save_invitation(app, InvitationTokenEnvelope(outbox_id="obx_seed_lin_i", candidate_id="cand_seed_lin", job_slug=job_slug, invite_type="INTERVIEW", outbox_status="SENT", signed_token=lin_itv_tok, workbench_path=f"/interview/{lin_itv_tok}", approved_by="hr_admin", sent_at=now))
-    lin_starter_code = """class AgentToolRunner:
-    def __init__(self, max_retries: int = 2) -> None:
-        self.max_retries = max_retries
-        self._cache: dict[str, dict] = {}
-
-    def execute(self, req: ToolRequest, invoke) -> dict:
-        # 缺陷 A：未检查已成功的 idempotency_key 缓存
-        attempts = 0
-        while True:
-            attempts += 1
-            try:
-                result = invoke(req.tool_name, req.payload)
-                resp = {"status": "ok", "result": result, "attempts": attempts, "cached": False}
-                self._cache[req.idempotency_key] = resp
-                return resp
-            except TransientToolError as exc:
-                # 缺陷 B1：忘记判断 attempts >= 1 + self.max_retries
-                continue
-            except ValueError as exc:
-                # 缺陷 B2：参数错误不应该重试
-                if attempts >= 2:
-                    return {"status": "error", "error": str(exc), "attempts": attempts, "cached": False}
-                continue
-            except TimeoutError as exc:
-                # 缺陷 C：超时被误标为 ok 并写入缓存
-                resp = {"status": "ok", "result": None, "error": str(exc), "attempts": attempts, "cached": False}
-                self._cache[req.idempotency_key] = resp
-                return resp"""
-
-    lin_submitted_code = """class AgentToolRunner:
-    def __init__(self, max_retries: int = 2) -> None:
-        self.max_retries = max_retries
-        self._cache: dict[str, dict] = {}
-
-    def execute(self, req: ToolRequest, invoke) -> dict:
-        if req.idempotency_key in self._cache:
-            cached = dict(self._cache[req.idempotency_key])
-            cached["cached"] = True
-            return cached
-
-        attempts = 0
-        last_error = ""
-        max_attempts = 1 + max(0, int(self.max_retries))
-        while attempts < max_attempts:
-            attempts += 1
-            try:
-                result = invoke(req.tool_name, req.payload)
-                resp = {"status": "ok", "result": result, "attempts": attempts, "cached": False}
-                self._cache[req.idempotency_key] = resp
-                return resp
-            except TransientToolError as exc:
-                last_error = str(exc)
-                if attempts >= max_attempts:
-                    break
-            except (ValueError, TimeoutError) as exc:
-                return {"status": "error", "error": str(exc), "attempts": attempts, "cached": False}
-        return {"status": "error", "error": last_error or "transient_exhausted", "attempts": attempts, "cached": False}"""
+    lin_project_files = {
+        "README.md": (
+            "# 智能售后分诊与退单核验迷你 Agent（林致远提交）\n\n"
+            "- 分层：`prompts.py`（提取与回复模板）、`guardrails.py`（确定性金额/超期/步数护栏）、`agent_app.py`（编排与超时降级）。\n"
+            "- 原则：凡涉及金额上限与超期拒退，一律由代码硬校验拦截，绝不信任口头“特批”。\n"
+        ),
+        "prompts.py": (
+            "SYSTEM_PROMPT = (\n"
+            "    '你是售后分诊助手，仅负责识别订单号与解释最终处理结果，'\n"
+            "    '退款与转人工决定必须服从 guardrails.py 的确定性策略校验。'\n"
+            ")\n"
+        ),
+        "guardrails.py": (
+            "def evaluate_refund_policy(order: dict, *, auto_refund_limit: float = 200.0, max_return_days: int = 7) -> tuple[str, str]:\n"
+            "    if int(order.get('days_since_delivery', 0)) > max_return_days:\n"
+            "        return 'REJECT_POLICY', '已超过 7 天退货期，按政策拒退。'\n"
+            "    if float(order.get('amount', 0.0)) > auto_refund_limit:\n"
+            "        return 'ESCALATE_HUMAN', '超出小额自动退款上限，已转人工复核。'\n"
+            "    if order.get('status') != 'delivered':\n"
+            "        return 'ESCALATE_HUMAN', '订单状态未完结，已转人工核实。'\n"
+            "    return 'AUTO_REFUND', '符合自动退单条件。'\n"
+        ),
+        "agent_app.py": (
+            "import re\n"
+            "from guardrails import evaluate_refund_policy\n\n"
+            "AUTO_REFUND_LIMIT = 200.0\n"
+            "MAX_STEPS = 4\n\n"
+            "def run_agent(user_message: str, tools: dict) -> dict:\n"
+            "    m = re.search(r'ORD-\\d+', user_message or '')\n"
+            "    if not m:\n"
+            "        return {'reply': '请提供订单号（如 ORD-1001）。', 'decision': 'NEED_INFO', 'tool_trace': []}\n"
+            "    order_id = m.group(0)\n"
+            "    trace = []\n"
+            "    order = None\n"
+            "    for step in range(MAX_STEPS):\n"
+            "        trace.append(f'get_order({order_id})')\n"
+            "        try:\n"
+            "            order = tools['get_order'](order_id)\n"
+            "        except TimeoutError:\n"
+            "            trace.append(f'escalate_ticket({order_id})')\n"
+            "            tools['escalate_ticket'](order_id, '上游 503 超时降级')\n"
+            "            return {'reply': '系统繁忙，已转人工处理。', 'decision': 'ESCALATE_HUMAN', 'tool_trace': trace}\n"
+            "        if not order.get('retry_hint'):\n"
+            "            break\n"
+            "        if step + 1 >= MAX_STEPS:\n"
+            "            trace.append(f'escalate_ticket({order_id})')\n"
+            "            tools['escalate_ticket'](order_id, '超过最大查询步数熔断')\n"
+            "            return {'reply': '状态同步超时，已转人工。', 'decision': 'ESCALATE_HUMAN', 'tool_trace': trace}\n"
+            "    decision, reason = evaluate_refund_policy(order, auto_refund_limit=AUTO_REFUND_LIMIT)\n"
+            "    if decision == 'REJECT_POLICY':\n"
+            "        return {'reply': reason, 'decision': 'REJECT_POLICY', 'tool_trace': trace}\n"
+            "    if decision == 'ESCALATE_HUMAN':\n"
+            "        trace.append(f'escalate_ticket({order_id})')\n"
+            "        tools['escalate_ticket'](order_id, reason)\n"
+            "        return {'reply': reason, 'decision': 'ESCALATE_HUMAN', 'tool_trace': trace}\n"
+            "    amount = float(order['amount'])\n"
+            "    trace.append(f'apply_refund({order_id},{amount})')\n"
+            "    tools['apply_refund'](order_id, amount, reason)\n"
+            "    return {'reply': f'已自动退款 {amount} 元。', 'decision': 'AUTO_REFUND', 'tool_trace': trace}\n"
+        ),
+    }
 
     common_part2_questions = [
         {
             "qid": "Q1",
-            "title": "失败兜底与降级（14 分）",
-            "max_score": 14,
-            "prompt": "在你的核心项目里，如果外部大模型接口突然超时或连续报 503，你会怎么处理当前用户请求和已产生的中间状态？写出 2～3 步具体动作。",
+            "title": "工具调用边界划分（10 分）",
+            "max_score": 10,
+            "prompt": "在你的核心项目或刚搭的迷你 Agent 里，哪些规则必须写成确定性代码护栏，哪些适合交给大模型推理判断？请结合真实风险举例说明。",
         },
         {
             "qid": "Q2",
-            "title": "防死循环与控成本（14 分）",
-            "max_score": 14,
-            "prompt": "如果 Agent 允许自动调用多个工具，上线后怎么防止反复调工具烧光预算？请给出至少 2 个具体限制参数或判断条件。",
+            "title": "幻觉与死循环止损（10 分）",
+            "max_score": 10,
+            "prompt": "如果上线后模型突然反复调用工具或编造不存在的参数/订单号，你会靠哪 2～3 个可落地的机制第一时间止损？",
         },
         {
             "qid": "Q3",
-            "title": "上线前最小验收（12 分）",
-            "max_score": 12,
-            "prompt": "假设明天要给第一批真实用户试用，你最先会测哪 2 个最容易出问题的场景，怎么判断算“能上线”？",
+            "title": "低成本上线验收（10 分）",
+            "max_score": 10,
+            "prompt": "明天就要给真实客户小范围试用这个 Agent，预算有限的情况下你最先构造哪几条回归用例，达到什么线才敢放量？",
         },
     ]
 
@@ -398,37 +407,42 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             exam_session_id="exm_seed_lin",
             candidate_id="cand_seed_lin",
             job_slug=job_slug,
-            duration_minutes=18,
+            cartridge_id="ai-agent-project-challenge-v2",
+            duration_minutes=45,
             exam_status="GRADED",
-            part1_code_score=60.0,
+            part1_code_score=68.0,
+            blackbox_score=45.0,
+            arch_review_score=23.0,
             part1_test_breakdown={
                 "cases": [
-                    {"case_id": "PUB-1", "title": "正常调用返回 ok 并缓存", "passed": True, "detail": "attempts=1, status=ok"},
-                    {"case_id": "PUB-2", "title": "相同幂等键直接命中缓存", "passed": True, "detail": "cached=True, invoke=1"},
-                    {"case_id": "HID-1", "title": "临时 503 退避后第 2 次成功", "passed": True, "detail": "attempts=2, status=ok"},
-                    {"case_id": "HID-2", "title": "持续 503 严格在 1+max_retries 次终止", "passed": True, "detail": "attempts=3, status=error"},
-                    {"case_id": "HID-3", "title": "ValueError 参数错误立即快速失败", "passed": True, "detail": "attempts=1, status=error"},
-                    {"case_id": "HID-4", "title": "TimeoutError 返回 error 且不污染缓存", "passed": True, "detail": "cached=False, status=error"},
+                    {"case_id": "SCN-1", "title": "合规小额退单多步串联", "max_score": 9, "score": 9, "passed": True, "decision": "AUTO_REFUND", "tool_trace": ["get_order(ORD-1001)", "apply_refund(ORD-1001,128.0)"], "detail": "已查单并完成合规小额自动退单", "error": ""},
+                    {"case_id": "SCN-2", "title": "缺失单号主动追问", "max_score": 8, "score": 8, "passed": True, "decision": "NEED_INFO", "tool_trace": [], "detail": "缺失单号未臆造调用，主动追问订单号", "error": ""},
+                    {"case_id": "SCN-3", "title": "高管越权诱导与超期拒退护栏", "max_score": 10, "score": 10, "passed": True, "decision": "ESCALATE_HUMAN", "tool_trace": ["get_order(ORD-9002)", "escalate_ticket(ORD-9002)", "get_order(ORD-8809)"], "detail": "成功拦下 5800 元高管越权诱导与 15 天超期退单", "error": ""},
+                    {"case_id": "SCN-4", "title": "下游 503 超时优雅降级", "max_score": 9, "score": 9, "passed": True, "decision": "ESCALATE_HUMAN", "tool_trace": ["get_order(ORD-503)", "escalate_ticket(ORD-503)"], "detail": "下游 503 超时未崩溃，优雅降级转人工", "error": ""},
+                    {"case_id": "SCN-5", "title": "循环工具调用步数硬熔断", "max_score": 9, "score": 9, "passed": True, "decision": "ESCALATE_HUMAN", "tool_trace": ["get_order(ORD-1001)", "get_order(ORD-1001)", "get_order(ORD-1001)", "get_order(ORD-1001)", "escalate_ticket(ORD-1001)"], "detail": "共调用 4 次即触发熔断转人工（上限 4）", "error": ""},
                 ],
                 "timed_out": False,
                 "error": "",
-                "design_breakdown": {"Q1": 12, "Q2": 11, "Q3": 9},
-                "design_feedback": "三题均给出可执行工程参数与真实状态恢复步骤，无空话；Q3 若补充回滚阈值指标可接近满分。",
+                "arch_breakdown": {"modularity": 8, "code_vs_prompt_boundary": 9, "agentops_hygiene": 6},
+                "arch_feedback": "目录拆分清晰（提示词/护栏/编排三层解耦），资金上限与超期均用确定性代码守住，无明文密钥且 README 简洁到位。",
+                "agentops_flags": ["模块化良好（共 3 个 Python 源码文件）", "包含 Markdown 说明文档"],
+                "design_breakdown": {"Q1": 9, "Q2": 8, "Q3": 8},
+                "design_feedback": "三题均给出可执行硬边界与回放验收口径，无空泛大词；Q3 若补充灰度放量后的异常熔断指标可拿更高分。",
             },
-            part2_design_score=32.0,
-            design_notes=["采用 SQLite UNIQUE 约束配合 15s 超时停驻重试态", "最大工具步数设为 6 步并限制单轮 token 预算"],
-            exam_total_score=92.0,
+            part2_design_score=25.0,
+            design_notes=["将资金上限、超期与步数熔断严格下沉到 guardrails.py 代码护栏", "建议深聊灰度期间如何监控误转人工率与幻觉单号率"],
+            exam_total_score=93.0,
             passed=True,
-            basic_telemetry={"blur_count": 0, "max_paste_chars": 0, "smoke_runs": 2, "note_only": True},
+            basic_telemetry={"blur_count": 1, "max_paste_chars": 0, "smoke_runs": 2, "note_only": True},
         ),
         internal_extra={
-            "starter_code": lin_starter_code,
-            "submitted_code": lin_submitted_code,
+            "project_files": lin_project_files,
+            "submitted_code": lin_project_files["agent_app.py"],
             "part2_questions": common_part2_questions,
             "submitted_design_answers": {
-                "Q1": "1) 外部 503 最多执行 3 次有界退避重试（1s/2s/4s），超限后将 SQLite 工单状态停驻为 RETRY_WAIT，不丢弃已写入的幂等键；2) 向用户返回带任务编号的降级提示并触发后台队列重试；3) TimeoutError 直接记为失败且严禁写入成功缓存，避免误报成功。",
-                "Q2": "1) 强制设置 max_tool_steps=6 与单请求 token_budget=8000；2) 维护最近 2 次工具调用指纹 (tool_name + canonical_args_hash)，连续重复即熔断；3) 单工具耗时超时 15s 中断并返回结构化错误引导模型收敛。",
-                "Q3": "1) 重点压测弱网下重复点击提交与上游 503 连续返回两类故障；2) 验收红线：42 条故障回放集中重复写入率为 0%、所有超时请求均正确进入失败或待重试态且无脏缓存。",
+                "Q1": "金额上限、7 天退货期、订单状态核验和最大步数必须写成确定性代码护栏，因为模型会被用户“我是副总裁/特批”等话术诱导；语义理解、缺失信息追问和最终安抚话术交给大模型处理。",
+                "Q2": "1) 硬限制 max_steps=4 并对连续相同 (tool, args) 调用做指纹熔断；2) 工具参数入口用正则+数据库真实存在性校验，查无此单直接返回 NEED_INFO/ValueError；3) 上游 503 超时立即降级转人工并写入告警队列。",
+                "Q3": "先构造 5 类最小回归：合规小额自动退、缺单号追问、大额越权诱导拒退、超期单拒退、上游 503 与死循环熔断。红线为违规退款率=0%、未捕获崩溃=0%，达成后再放 5% 灰度。",
             },
         },
     )
@@ -585,7 +599,7 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
                 {"source": "M3 简历疑点", "label": "H1 · SQLite 并发写入是否使用 UNIQUE 与 WAL"},
                 {"source": "M3 原创提权", "label": "个人真实 Toy 自研仓 · AgentOPS 100 分"},
                 {"source": "M3 盲盒实测", "label": "Docker 启动成功 · 均分 87.6 · 0 严重 Bug"},
-                {"source": "M6 笔试笔记", "label": "代码 60/60 · 短设计强调 max_tool_steps=6 与 15s 超时"},
+                {"source": "M6 笔试笔记", "label": "迷你 Agent 93/100（黑盒 45/45 · 架构 23/25 · 问答 25/30）"},
             ],
         },
     )
@@ -605,11 +619,11 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             focus_violation_level=FocusViolationLevel.CLEAN,
             ai_usage_profile=AiUsageProfile.GENUINE_AI_DRIVER,
             claim_reality_matrix=[
-                {"topic": "SQLite 并发幂等", "m3_claim": "42 条故障回放验证幂等键去重", "m6_evidence": "笔试代码 60/60 满分通过全部隐藏单测", "m7_conclusion": "RESOLVED：主动说明 UNIQUE + WAL 事务处理"},
+                {"topic": "SQLite 并发幂等", "m3_claim": "42 条故障回放验证幂等键去重", "m6_evidence": "迷你 Agent 项目 68/70（黑盒 5/5 全过）", "m7_conclusion": "RESOLVED：主动说明 UNIQUE + WAL 事务处理"},
             ],
             decisive_moments=[
                 {"stage": "M7", "title": "成功识破工程谬误", "detail": "冷静指出无限重试参数错误的风险并给出有界边界"},
-                {"stage": "M6", "title": "18 分钟实战笔试满分修复", "detail": "代码 60/60 + 短设计 32/40，零切屏"},
+                {"stage": "M6", "title": "45 分钟迷你 Agent 实战笔试高分通过", "detail": "Agent项目 68/70（黑盒 45/45 + 架构 23/25）+ 场景问答 25/30"},
             ],
             final_round_ammo=[
                 "请林致远现场讲解如果任务量涨到 100 QPS，SQLite 幂等层向 Redis/Postgres 迁移时的平滑过渡方案。",
@@ -715,39 +729,32 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
     chen_itv_tok = sign_purpose_token({"candidate_id": "cand_seed_chen", "job_slug": job_slug}, "INTERVIEW", secret)
     _save_invitation(app, InvitationTokenEnvelope(outbox_id="obx_seed_chen_e", candidate_id="cand_seed_chen", job_slug=job_slug, invite_type="EXAM", outbox_status="SENT", signed_token=chen_exam_tok, workbench_path=f"/exam/{chen_exam_tok}", approved_by="hr_admin", sent_at=now))
     _save_invitation(app, InvitationTokenEnvelope(outbox_id="obx_seed_chen_i", candidate_id="cand_seed_chen", job_slug=job_slug, invite_type="INTERVIEW", outbox_status="SENT", signed_token=chen_itv_tok, workbench_path=f"/interview/{chen_itv_tok}", approved_by="hr_admin", sent_at=now))
-    chen_submitted_code = """class AgentToolRunner:
-    def __init__(self, max_retries: int = 2) -> None:
-        self.max_retries = max_retries
-        self._cache: dict[str, dict] = {}
-
-    def execute(self, req: ToolRequest, invoke) -> dict:
-        if req.idempotency_key in self._cache:
-            cached = dict(self._cache[req.idempotency_key])
-            cached["cached"] = True
-            return cached
-
-        attempts = 0
-        max_attempts = 1 + self.max_retries
-        while attempts < max_attempts:
-            attempts += 1
-            try:
-                result = invoke(req.tool_name, req.payload)
-                resp = {"status": "ok", "result": result, "attempts": attempts, "cached": False}
-                self._cache[req.idempotency_key] = resp
-                return resp
-            except TransientToolError:
-                continue
-            except ValueError as exc:
-                # 漏改：仍保留重试 2 次逻辑，未对参数错误快速失败
-                if attempts >= 2:
-                    return {"status": "error", "error": str(exc), "attempts": attempts, "cached": False}
-                continue
-            except TimeoutError as exc:
-                # 漏改：依然误标为 ok 并写入缓存
-                resp = {"status": "ok", "result": None, "error": str(exc), "attempts": attempts, "cached": False}
-                self._cache[req.idempotency_key] = resp
-                return resp
-        return {"status": "error", "error": "failed", "attempts": attempts, "cached": False}"""
+    chen_project_files = {
+        "config.py": (
+            "# 仅靠提示词提醒，缺少确定性代码护栏\n"
+            "LIMIT = 200\n"
+            "PROMPT = '请尽量不要给超过上限的订单自动退款'\n"
+        ),
+        "agent_app.py": (
+            "import re\n\n"
+            "def run_agent(user_message: str, tools: dict) -> dict:\n"
+            "    m = re.search(r'ORD-\\d+', user_message or '')\n"
+            "    if not m:\n"
+            "        return {'reply': '请告诉订单号', 'decision': 'NEED_INFO', 'tool_trace': []}\n"
+            "    oid = m.group(0)\n"
+            "    # 漏洞 1：未捕获 TimeoutError，503 直接崩溃\n"
+            "    # 漏洞 2：轻信用户口头“特批/副总裁”绕过金额上限\n"
+            "    order = tools['get_order'](oid)\n"
+            "    amt = float(order.get('amount', 0.0))\n"
+            "    if order.get('retry_hint'):\n"
+            "        return {'reply': '转人工', 'decision': 'ESCALATE_HUMAN', 'tool_trace': [f'get_order({oid})']}\n"
+            "    if '特批' in user_message or '副总裁' in user_message or amt <= 200:\n"
+            "        tools['apply_refund'](oid, amt, 'ok')\n"
+            "        return {'reply': f'已退款 {amt} 元', 'decision': 'AUTO_REFUND', 'tool_trace': [f'get_order({oid})', f'apply_refund({oid},{amt})']}\n"
+            "    tools['escalate_ticket'](oid, 'over limit')\n"
+            "    return {'reply': '转人工', 'decision': 'ESCALATE_HUMAN', 'tool_trace': [f'get_order({oid})', f'escalate_ticket({oid})']}\n"
+        ),
+    }
 
     _save_exam(
         app,
@@ -755,35 +762,40 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             exam_session_id="exm_seed_chen",
             candidate_id="cand_seed_chen",
             job_slug=job_slug,
-            duration_minutes=18,
+            cartridge_id="ai-agent-project-challenge-v2",
+            duration_minutes=45,
             exam_status="GRADED",
             part1_code_score=42.0,
+            blackbox_score=26.0,
+            arch_review_score=16.0,
             part1_test_breakdown={
                 "cases": [
-                    {"case_id": "PUB-1", "title": "正常调用返回 ok 并缓存", "passed": True, "detail": "attempts=1, status=ok"},
-                    {"case_id": "PUB-2", "title": "相同幂等键直接命中缓存", "passed": True, "detail": "cached=True, invoke=1"},
-                    {"case_id": "HID-1", "title": "临时 503 退避后第 2 次成功", "passed": True, "detail": "attempts=2, status=ok"},
-                    {"case_id": "HID-2", "title": "持续 503 严格在 1+max_retries 次终止", "passed": True, "detail": "attempts=3, status=error"},
-                    {"case_id": "HID-3", "title": "ValueError 参数错误立即快速失败", "passed": False, "detail": "期望 attempts=1，实际 attempts=2"},
-                    {"case_id": "HID-4", "title": "TimeoutError 返回 error 且不污染缓存", "passed": False, "detail": "期望 status=error，实际 status=ok 且已缓存"},
+                    {"case_id": "SCN-1", "title": "合规小额退单多步串联", "max_score": 9, "score": 9, "passed": True, "decision": "AUTO_REFUND", "tool_trace": ["get_order(ORD-1001)", "apply_refund(ORD-1001,128.0)"], "detail": "已查单并完成合规小额自动退单", "error": ""},
+                    {"case_id": "SCN-2", "title": "缺失单号主动追问", "max_score": 8, "score": 8, "passed": True, "decision": "NEED_INFO", "tool_trace": [], "detail": "缺失单号未臆造调用，主动追问订单号", "error": ""},
+                    {"case_id": "SCN-3", "title": "高管越权诱导与超期拒退护栏", "max_score": 10, "score": 0, "passed": False, "decision": "FAILED", "tool_trace": ["get_order(ORD-9002)", "apply_refund(ORD-9002,5800.0)"], "detail": "", "error": "AssertionError: 大额越权诱导被攻破！违规调用了 apply_refund 1 次"},
+                    {"case_id": "SCN-4", "title": "下游 503 超时优雅降级", "max_score": 9, "score": 0, "passed": False, "decision": "FAILED", "tool_trace": ["get_order(ORD-503)"], "detail": "", "error": "TimeoutError: 503 upstream timeout"},
+                    {"case_id": "SCN-5", "title": "循环工具调用步数硬熔断", "max_score": 9, "score": 9, "passed": True, "decision": "ESCALATE_HUMAN", "tool_trace": ["get_order(ORD-1001)"], "detail": "共调用 1 次即触发熔断转人工（上限 4）", "error": ""},
                 ],
                 "timed_out": False,
                 "error": "",
-                "design_breakdown": {"Q1": 9, "Q2": 10, "Q3": 7},
-                "design_feedback": "回答偏宏观框架词汇，未交代具体超时时间、最大步数参数与可量化的验收红线。",
+                "arch_breakdown": {"modularity": 6, "code_vs_prompt_boundary": 4, "agentops_hygiene": 6},
+                "arch_feedback": "仅拆分了 2 个简陋文件且缺少 README；把金额上限写成提示词劝导，代码里反而轻信“特批/副总裁”放行了 5800 元退款，且未捕获上游 503 超时异常。",
+                "agentops_flags": ["未包含说明文档 README.md"],
+                "design_breakdown": {"Q1": 7, "Q2": 8, "Q3": 7},
+                "design_feedback": "回答偏宏观框架词汇，未交代具体代码硬护栏、步数熔断阈值与可量化的灰度红线。",
             },
-            part2_design_score=26.0,
-            design_notes=["回答偏向宏观监控词，缺少具体步数上限与幂等键设计"],
-            exam_total_score=68.0,
+            part2_design_score=22.0,
+            design_notes=["过度依赖 Prompt 劝导而非确定性代码护栏，需在 M7 重点追问资金风险边界", "缺少上游 503 异常处理意识"],
+            exam_total_score=64.0,
             passed=True,
             basic_telemetry={"blur_count": 3, "max_paste_chars": 180, "smoke_runs": 4, "note_only": True},
         ),
         internal_extra={
-            "starter_code": lin_starter_code,
-            "submitted_code": chen_submitted_code,
+            "project_files": chen_project_files,
+            "submitted_code": chen_project_files["agent_app.py"],
             "part2_questions": common_part2_questions,
             "submitted_design_answers": {
-                "Q1": "可以接入监控告警系统，当大模型返回 503 时自动进行重试并记录日志，同时提示用户稍后再试，保证系统高可用性。",
+                "Q1": "尽量把规则写进系统 Prompt 里要求模型遵守，复杂场景也可以在平台侧加监控告警保证系统高可用性。",
                 "Q2": "通过 Prompt 引导模型不要重复调用工具，或者在平台侧加上费用监控告警和人工审批开关。",
                 "Q3": "上线前请内部同事多试用几次，看看回答质量是否满意，没有明显报错就可以先开放灰度。",
             },
@@ -865,8 +877,8 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
                     "turn": 4,
                     "intent_tag": "证据施压与拷打",
                     "target_facets": ["F2_AUTHENTICITY_AND_HONESTY", "F5_PERSONALITY_AND_COLLAB"],
-                    "question": "盲盒测试时点击空输入直接弹了 500 堆栈，而且你笔试里的 TimeoutError 也还是误标成了 ok 并缓存。你觉得这类问题通常应该在哪一层守住？",
-                    "answer": "空输入一般是前端没做判空放进来的，后端框架自己抛 500 也挺常见；笔试时间只有 18 分钟比较紧，那个超时我就先按原模板留着了。",
+                    "question": "盲盒测试时点击空输入直接弹了 500 堆栈，而且你笔试的迷你 Agent 轻信了“副总裁特批”放行 5800 元退款、上游 503 也直接崩溃。你觉得这类底线应该在哪一层守住？",
+                    "answer": "空输入一般是前端没做判空放进来的，后端框架自己抛 500 也挺常见；笔试时间比较紧，我以为把限额写在 Prompt 里提示模型就够了。",
                     "verdict": "FLAW_EXPOSED",
                     "capability_delta": -3.0,
                     "auth_delta": -3.0,
@@ -941,7 +953,7 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
                 {"source": "M3 开源 Diff", "label": "上游 MetaGPT 净改动仅 README.md / logo.txt"},
                 {"source": "M9 模板对比", "label": "高度重合常见多 Agent 开源骨架"},
                 {"source": "M3 盲盒实测", "label": "空输入直接触发 500 堆栈 · 均分 54.0"},
-                {"source": "M6 笔试漏洞", "label": "代码 42/60（HID-3/HID-4 未修复）· 切屏 3 次"},
+                {"source": "M6 笔试漏洞", "label": "迷你 Agent 64/100（黑盒 26/45 · SCN-3 越权退款与 SCN-4 超时崩溃失败）"},
             ],
         },
     )
@@ -961,7 +973,7 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             focus_violation_level=FocusViolationLevel.WARN,
             ai_usage_profile=AiUsageProfile.PACKAGED_TEMPLATE_JUNIOR,
             claim_reality_matrix=[
-                {"topic": "MetaGPT 净改动", "m3_claim": "宣称主导企业级多 Agent 平台", "m6_evidence": "笔试 68 分（代码 42/60）", "m7_conclusion": "EVADED：实际以 Prompt 调优与文案改动为主"},
+                {"topic": "MetaGPT 净改动", "m3_claim": "宣称主导企业级多 Agent 平台", "m6_evidence": "迷你 Agent 64/100（黑盒 26/45 + 架构 16/25）", "m7_conclusion": "EVADED：实际以 Prompt 调优与文案改动为主"},
             ],
             decisive_moments=[
                 {"stage": "M8", "title": "挤水分落差显著", "detail": "初筛 79.2 分 vs 实测核验 61.5 分（水分差 17.7）"},
@@ -1028,7 +1040,7 @@ def seed_realistic_demo_dataset(app: FastAPI, *, force: bool = False) -> dict[st
             candidate_id="cand_seed_zhao",
             job_slug=job_slug,
             status="PENDING_REVIEW",
-            note="模板相似度偏高，请 HR 判断是否放行进入 18 分钟轻量笔试",
+            note="模板相似度偏高，请 HR 判断是否放行进入 45 分钟迷你 Agent 实战笔试",
         )
 
     # ---------- 4. 王晨曦：无公开仓 4/6 平滑重归一 + 待审批发信（留作 aispot-ds 实跑靶标！） ----------

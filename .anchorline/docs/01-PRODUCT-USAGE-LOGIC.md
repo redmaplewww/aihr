@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: e716a30936d63d40f2198793ede52da8cfde06ad3b2c0edaef726dc0c2d3d011 -->
-<!-- anchorline-doc-sha256: 2c97814cd533fcebcd0ed013f9aa2064559be19cf130e5a7cf4f6ccc6119e390 -->
+<!-- anchorline-source-sha256: b4285dea6f160685c3d15630badf8106357bbc83afb87b8cac59700c5a424b6f -->
+<!-- anchorline-doc-sha256: 5ffcc42c93086c8792b06d123da7fd53dfd7fd0be1c9d5180ee85ac679ed894e -->
 # 01 · 产品维度规范与使用逻辑图解说明 (`PRD-*`)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.6) ｜ **Revision**：`r37` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r44` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 本文档对应架构流程图 [`../diagrams/project-flowchart.svg`](../diagrams/project-flowchart.svg) 顶层 **L1 产品维度泳道**。任何代码或功能修改若在未获 `AMD-*` 批准的情况下改变了下述已锁定节点的 `usage_logic`（用户操作序列、系统反馈契约或公共入口），均将被审计器判定为 **`UNAPPROVED_USAGE_DRIFT`**。
@@ -76,13 +76,13 @@
 - [ ] 个人真实 Toy 提权、开源 fork 必执行上游真实 git diff 降权、AgentOPS 轻量分级不滥扣企业项
 - [ ] M4 六维融合单维有效权重 <= 25%，无仓平滑重归一绝不计 0 分
 
-## `PRD-004` 18 分钟轻量友好实战笔试与及格回流发面试信（v1 · 进行中 · 🔒 已锁定基线）
+## `PRD-004` 45 分钟开放工具迷你 Agent 项目实战与场景问答笔试（v2 · 进行中 · 🔒 已锁定基线）
 
-- **白话一句话职责 (`plain_summary`)**：18 分钟友好实战笔试（代码修复+简历短设计），无 90s 弹窗，及格回流发面试信。
-- **通俗详解 (`plain_detail`)**：候选人凭 M5 已激活链接进入 18 分钟友好实战笔试：10 分钟修复 agent_tool_runner.py 3 处真实工程缺陷 + 8 分钟结合本人项目的 3 个工程短问；交卷即完赛评分，过线自动回流 M5 发面试信。
-- **设计初衷 (`design_rationale`)**：笔试重在友好高效检验工程基本功，把重度攻防留给 M7 面试。
+- **白话一句话职责 (`plain_summary`)**：45 分钟开放工具实战（允许本地 IDE/AI）：搭建迷你 Agent 项目（70分）+ 结合简历场景问答（30分），沙箱强制 UTF-8 零乱码，过线回流发面试信。
+- **通俗详解 (`plain_detail`)**：候选人凭 M5 已激活链接进入 45 分钟开放工具笔试：下载迷你 Agent 脚手架包并在本地自由使用 AI 工具搭好上传 .zip（或在线多文件编辑），完成 5 个黑盒业务/攻防场景实测（45分）+ LLM 项目结构与 AgentOPS 审阅（25分）+ 3 道结合简历场景问答（30分）；交卷即完赛评分，切屏不计违规，零 90s 弹窗。
+- **设计初衷 (`design_rationale`)**：废除旧版 18 分钟单文件补全代码题与 Windows 乱码隐患，贴合 AI 时代真实开发方式：看候选人能不能做出边界稳固的迷你 Agent 项目并讲清工程判断。
 - **目标角色与场景**：应聘候选人 / HR — 用 18 分钟低压力实战客观检验真实工程基本功。
-- **交互入口面**：18 分钟轻量笔试台 (/exam/:token) 与验收沙盘 (/studio/m6)
+- **交互入口面**：45 分钟开放工具笔试台 (/exam/:token) 与项目阅卷台 (/studio/m6)
 - **受保护公共入口标识**：`GET /exam/{token}`, `POST /api/m6/sessions/{token}/submit`
 - **明确非目标**：不设强硬暗桩羞辱与弹窗追问
 
@@ -90,14 +90,15 @@
 
 | 步序 | 用户触发动作 (User Action) | 系统必有反馈 (System Response) | 出口状态 (Exit State) |
 | --- | --- | --- | --- |
-| Step 1 | 候选人打开已激活的 /exam/:token | 装填轻量参数化的 ai-agent-lightweight-v1 试卷 | 通过令牌握手加载 18 分钟题包 |
-| Step 2 | 完成两题并点击提交答卷 | 净空沙箱透明单测+LLM短设计量表评分（无 90s 弹窗），及格自动回流 M5 | 直接完卷评分并回流 M5 发面试信 |
+| Step 1 | 候选人打开已激活的 /exam/:token 并下载脚手架 starter-kit.zip（或在线编辑） | 装填按人参数化的 ai-agent-project-challenge-v2 迷你 Agent 任务书与 3 道结合简历的场景问答 | 45 分钟开放工具实战就绪 |
+| Step 2 | 上传 .zip 迷你 Agent 项目包并填写 3 道场景问答后提交 | UTF-8 净空沙箱实跑 5 个黑盒业务/攻防场景（45分）+ LLM 审阅项目结构与 AgentOPS（25分）+ 问答评分（30分），过线回流 M5 发面试信 | 直接完卷输出完整项目批改卷并回流 M5/M7 |
 
 ### 验收标准 (Acceptance Criteria)
 
-- [ ] 总时长 18 分钟，彻底取消 90s 交卷弹窗 Diff 追问
-- [ ] 第 1 题 60 分透明单测沙箱运行，第 2 题 40 分结合简历短设计并提取 design_notes[]
-- [ ] 过线自动发出 exam.graded 回流 M5 生成面试待发函
+- [ ] 总时长 45 分钟，允许使用本地 IDE/AI 工具，切屏不计违规，彻底取消 90s 交卷弹窗
+- [ ] 支持下载 starter-kit.zip 与安全上传 .zip 迷你 Agent 项目包（拦截 zip-slip），也支持网页多文件编辑
+- [ ] UTF-8 净空沙箱强制 -X utf8 运行 5 个黑盒业务/攻防场景（45分，零乱码），LLM 审阅项目结构/AgentOPS（25分）与 3 题场景问答（30分）
+- [ ] 过线自动发出 exam.graded 回流 M5 生成面试待发函并移交 design_notes[] 给 M7
 
 ## `PRD-005` 免摄像头五维全息人物侧写与自由追击 AI 面试（v3 · 进行中 · 🔒 已锁定基线）
 
