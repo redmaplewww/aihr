@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -17,7 +18,8 @@ from aihr.app import create_app  # noqa: E402
 from aihr.config import AIHRSettings  # noqa: E402
 
 settings = AIHRSettings()
-app = create_app(settings, auto_seed_demo_data=True)
+auto_seed = os.environ.get("AIHR_AUTO_SEED_DEMO", "1").strip() not in ("0", "false", "False")
+app = create_app(settings, auto_seed_demo_data=auto_seed)
 
 if __name__ == "__main__":
     uvicorn.run(app, host=settings.host, port=settings.port, log_level="info")

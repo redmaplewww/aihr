@@ -3,11 +3,15 @@
 
 from __future__ import annotations
 
+import os
+
 from aihr.kernel.envelopes import BlueprintSnapshot, InterviewFocusPolicy, RubricDimension
 
 
 def build_default_ai_agent_blueprint() -> BlueprintSnapshot:
     """构造可随时被替换或升级版本的 ai-agent-engineer 默认 v1 岗位标准。"""
+    env_outbound = os.environ.get("AIHR_OUTBOUND_MODE", "").strip().upper()
+    outbound_mode = env_outbound if env_outbound in ("FULL_AUTO", "APPROVAL_GATE") else "APPROVAL_GATE"
     return BlueprintSnapshot(
         slug="ai-agent-engineer",
         title="AI Agent 研发工程师",
@@ -107,7 +111,7 @@ def build_default_ai_agent_blueprint() -> BlueprintSnapshot:
             "exam_pass": 60.0,
             "max_dim_weight": 0.25,
         },
-        outbound_mode="APPROVAL_GATE",
+        outbound_mode=outbound_mode,
         exam_cartridge_id="ai-agent-project-challenge-v2",
         exam_duration_minutes=45,
         interview_playbook_id="ai-agent-holistic-freeflow-v2",

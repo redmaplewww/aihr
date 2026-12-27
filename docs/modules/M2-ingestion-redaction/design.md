@@ -40,7 +40,7 @@
 - 扫描 PDF `fontsize < 2.0`、近白底色 `(R>245,G>245,B>245)`、页外坐标文字及 DOCX/HTML `hidden / display:none / opacity:0 / 1px` 节点，结合 `M0` `detect_prompt_injection_text` 输出带页码与原文片段的 `TamperingSignal`。
 
 ### M2-DES-04：双态分流脱敏、回邮逐字核验与交接发布
-- 回邮必须在【表单 `contact_email`】或【简历可见正文】逐字出现且语法域名合法方置 `email_verified=True`；封存信封入 `M0 EnvelopeDepot` 并对 `OK` 档案发射 `resume.parsed`。
+- 回邮必须在【表单 `contact_email`】或【简历可见正文】逐字出现且语法域名合法方置 `email_verified=True`；封存信封入 `M0 EnvelopeDepot` 并对 `OK` 档案发射 `resume.parsed`（公开端 `/apply/:slug` 通过 `BackgroundTasks` 异步发射以秒级返回回执，并签发 `PORTAL` 域令牌供无后台权限的脱敏进度查询）。
 
 ```mermaid
 flowchart LR

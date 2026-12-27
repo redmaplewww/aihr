@@ -1,5 +1,6 @@
 // TRACE: M6-FN-01..04 / M6-IMPL-01..04 -> docs/modules/M6-adversarial-exam/functional.md
 import { useEffect, useRef, useState } from "react";
+import { withBase } from "../../kernel/basePath";
 
 interface SmokeCase {
   case_id: string;
@@ -36,6 +37,7 @@ interface GradedResp {
   part2_design_score: number;
   passed: boolean;
   exam_status: string;
+  next_interview_path?: string | null;
 }
 
 export function ExamPage({ token }: { token: string }) {
@@ -222,7 +224,22 @@ export function ExamPage({ token }: { token: string }) {
             （迷你 Agent 项目 {graded.part1_code_score}/70：黑盒场景 {graded.blackbox_score ?? 0}/45 + 架构与工程卫生 {graded.arch_review_score ?? 0}/25；
             实战场景问答 {graded.part2_design_score}/30）。
           </p>
-          <p className="muted">感谢完成！我们已保存你的项目源码与问答记录，后续将通过邮件同步安排。</p>
+          {graded.passed && graded.next_interview_path ? (
+            <div style={{ marginTop: 12 }}>
+              <p className="muted" style={{ margin: "0 0 8px" }}>
+                恭喜通过实战笔试！你可以立即进入下一步免摄像头 AI 技术深聊（约 6～9 轮自由交流，全程无需开启摄像头）。
+              </p>
+              <a
+                className="btn-primary"
+                href={withBase(graded.next_interview_path)}
+                style={{ textDecoration: "none", display: "inline-block", marginTop: 8 }}
+              >
+                进入免摄像头 AI 技术深聊
+              </a>
+            </div>
+          ) : (
+            <p className="muted">感谢完成！我们已保存你的项目源码与问答记录，后续将通过邮件或原投递进度页同步安排。</p>
+          )}
         </section>
       ) : (
         session && (
@@ -233,7 +250,7 @@ export function ExamPage({ token }: { token: string }) {
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                   <a
                     className="btn-secondary"
-                    href={`/api/m6/sessions/${encodeURIComponent(token)}/starter-kit.zip`}
+                    href={withBase(`/api/m6/sessions/${encodeURIComponent(token)}/starter-kit.zip`)}
                     download="mini-agent-starter-kit.zip"
                     style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
                   >

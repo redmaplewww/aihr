@@ -189,6 +189,7 @@ def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path
     assert body["part2_design_score"] == 30.0
     assert body["exam_total_score"] == 100.0
     assert body["passed"] is True
+    assert "next_interview_path" in body
     assert body["basic_telemetry"]["note_only"] is True
     assert any(e.event_type.value == "exam.graded" for e in app.state.handoff_bus.list_events("c_alpha"))
 

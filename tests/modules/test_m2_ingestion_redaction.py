@@ -113,3 +113,58 @@ def test_m2_tc_04_dual_view_redaction_email_verify_and_demos(tmp_path: Path) -> 
 
     for sid in ("M2-DEMO-01", "M2-DEMO-02", "M2-DEMO-03", "M2-DEMO-04"):
         assert client.post(f"/api/m2/demos/{sid}").status_code == 200
+
+
+def test_m2_public_apply_portal_and_lookup_guard(tmp_path: Path) -> None:
+    client, _ = _make_client(tmp_path)
+    resume_bytes = "姓名：林小雨\n邮箱：linxiaoyu@example.com\n2023.03 - 2025.05 独立开发 Python Agent 工作流网关".encode("utf-8")
+
+    # 1. 首次投递返回 portal_token 与脱敏阶段快照
+    r1 = client.post(
+        "/api/m2/public/jobs/ai-agent-engineer/apply",
+        data={"name": "林小雨", "email": "linxiaoyu@example.com"},
+        files={"file": ("linxiaoyu.md", resume_bytes)},
+    )
+    assert r1.status_code == 200
+    b1 = r1.json()
+    assert b1["portal_token"]
+    assert b1["portal"]["candidate_id"] == b1["candidate_id"]
+    assert b1["portal"]["stage"] in {"SCREENING_IN_PROGRESS", "PENDING_REVIEW", "EXAM_READY", "NOT_SELECTED"}
+
+    # 2. 用 portal_token 读进度；跨用途传给 EXAM 必拒（403）
+    rp = client.get(f"/api/m2/public/portal/{b1['portal_token']}")
+    assert rp.status_code == 200
+    assert rp.json()["candidate_id"] == b1["candidate_id"]
+    assert client.post(f"/api/m6/sessions/{b1['portal_token']}/start").status_code == 403
+
+    # 3. 重复投递：邮箱不匹配时不吐出 portal_token；匹配时才返回
+    r_dup_bad = client.post(
+        "/api/m2/public/jobs/ai-agent-engineer/apply",
+        data={"name": "冒名者", "email": "wrong@example.com"},
+        files={"file": ("linxiaoyu.md", resume_bytes)},
+    )
+    assert r_dup_bad.status_code == 200
+    assert r_dup_bad.json()["deduplicated"] is True
+    assert r_dup_bad.json()["portal_token"] is None
+
+    r_dup_ok = client.post(
+        "/api/m2/public/jobs/ai-agent-engineer/apply",
+        data={"name": "林小雨", "email": "linxiaoyu@example.com"},
+        files={"file": ("linxiaoyu.md", resume_bytes)},
+    )
+    assert r_dup_ok.status_code == 200
+    assert r_dup_ok.json()["portal_token"]
+
+    # 4. lookup 接口：错邮箱 404 防枚举，正确邮箱找回进度
+    r_lk_bad = client.post(
+        "/api/m2/public/jobs/ai-agent-engineer/lookup",
+        json={"candidate_id": b1["candidate_id"], "email": "wrong@example.com"},
+    )
+    assert r_lk_bad.status_code == 404
+
+    r_lk_ok = client.post(
+        "/api/m2/public/jobs/ai-agent-engineer/lookup",
+        json={"candidate_id": b1["candidate_id"], "email": "LINXIAOYU@example.com"},
+    )
+    assert r_lk_ok.status_code == 200
+    assert r_lk_ok.json()["portal"]["candidate_id"] == b1["candidate_id"]

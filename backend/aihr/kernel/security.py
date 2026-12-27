@@ -11,7 +11,7 @@ import re
 import time
 from typing import Any, Literal
 
-TokenPurpose = Literal["EXAM", "INTERVIEW"]
+TokenPurpose = Literal["EXAM", "INTERVIEW", "PORTAL"]
 
 
 class TokenSecurityError(Exception):
@@ -35,7 +35,7 @@ def sign_purpose_token(
     *,
     now_ts: int | None = None,
 ) -> str:
-    if purpose not in ("EXAM", "INTERVIEW"):
+    if purpose not in ("EXAM", "INTERVIEW", "PORTAL"):
         raise TokenSecurityError(f"不支持的令牌用途域：{purpose}")
     if not secret:
         raise TokenSecurityError("签名密钥不能为空")

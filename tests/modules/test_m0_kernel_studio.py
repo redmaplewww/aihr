@@ -108,6 +108,14 @@ def test_m0_tc_03_hmac_purpose_isolation_and_error_classification(client: TestCl
     with pytest.raises(TokenSecurityError):
         verify_purpose_token(tok, "INTERVIEW", secret, now_ts=1100)
     with pytest.raises(TokenSecurityError):
+        verify_purpose_token(tok, "PORTAL", secret, now_ts=1100)
+    portal_tok = sign_purpose_token({"candidate_id": "c1"}, "PORTAL", secret, ttl_seconds=300, now_ts=1000)
+    assert verify_purpose_token(portal_tok, "PORTAL", secret, now_ts=1100)["candidate_id"] == "c1"
+    with pytest.raises(TokenSecurityError):
+        verify_purpose_token(portal_tok, "EXAM", secret, now_ts=1100)
+    with pytest.raises(TokenSecurityError):
+        verify_purpose_token(portal_tok, "INTERVIEW", secret, now_ts=1100)
+    with pytest.raises(TokenSecurityError):
         verify_purpose_token(tok, "EXAM", secret, now_ts=2000)
 
     req = httpx.Request("POST", "https://example.invalid/v1/chat/completions")

@@ -35,7 +35,8 @@
 
 ### REST 路由契约（前缀 `/api/m2` + 公开投递端）
 - `GET /api/m2/public/jobs/{job_slug}`（从 `EnvelopeDepot` 读取公开岗位简介供 `/apply/:jobSlug` 渲染）
-- `POST /api/m2/public/jobs/{job_slug}/apply`、`POST /api/m2/import`
+- `POST /api/m2/public/jobs/{job_slug}/apply`（异步 `BackgroundTasks` 触发 `resume.parsed` 并签发 `PORTAL` 令牌；重复投递仅在邮箱匹配时签发）、`POST /api/m2/import`
+- `GET /api/m2/public/portal/{portal_token}`（校验 `PORTAL` 域令牌并返回脱敏进度快照）、`POST /api/m2/public/jobs/{job_slug}/lookup`（凭编号+邮箱防枚举找回进度）
 - `GET /api/m2/envelopes`、`GET /api/m2/envelopes/{candidate_id}`
 - `GET /api/m2/demos`、`POST /api/m2/demos/{scenario_id}`（真实跑 `M2-DEMO-01`、`M2-DEMO-02`、`M2-DEMO-03`、`M2-DEMO-04` 并返回四段式 `DemoRunResult`）
 

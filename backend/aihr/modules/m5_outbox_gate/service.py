@@ -86,7 +86,7 @@ class OutboxGateService:
             return self._publish_invitation(env, emit_event=emit_event)
 
         if blueprint.outbound_mode == "FULL_AUTO":
-            subject = "AIHR 18 分钟轻量实战笔试邀请" if invite_type == "EXAM" else "AIHR 免摄像头 AI 技术深聊邀请"
+            subject = "AIHR 45 分钟迷你 Agent 实战笔试邀请" if invite_type == "EXAM" else "AIHR 免摄像头 AI 技术深聊邀请"
             self.transport.send(to_email=vault.raw_email, subject=subject, body=f"请打开专属链接进入：{workbench_path}")
             env = InvitationTokenEnvelope(
                 outbox_id=outbox_id,
@@ -184,7 +184,7 @@ class OutboxGateService:
             return env
 
         parsed = self.depot.require_parsed_resume(env.candidate_id, require_ok=False)
-        subject = "AIHR 18 分钟轻量实战笔试邀请" if env.invite_type == "EXAM" else "AIHR 免摄像头 AI 技术深聊邀请"
+        subject = "AIHR 45 分钟迷你 Agent 实战笔试邀请" if env.invite_type == "EXAM" else "AIHR 免摄像头 AI 技术深聊邀请"
         self.transport.send(
             to_email=parsed.identity_vault.raw_email,
             subject=subject,

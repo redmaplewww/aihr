@@ -256,6 +256,78 @@ class EnvelopeDepot:
     def get_executive_dossier(self, candidate_id: str) -> ExecutiveDossierEnvelope | None:
         return self.get_latest_envelope("ExecutiveDossierEnvelope", candidate_id, ExecutiveDossierEnvelope)
 
+    def get_candidate_portal_status(self, candidate_id: str) -> dict[str, Any]:
+        # TRACE: M0-FN-04 / M2-FN-01 -> 面向求职者的脱敏进度快照（严禁透出内部打分与红方战术词）
+        parsed = self.get_latest_envelope("ParsedResumeEnvelope", candidate_id, ParsedResumeEnvelope)
+        if parsed is None:
+            raise KeyError(candidate_id)
+
+        route_env = self.get_scoring_route(candidate_id)
+        exam_inv = self.get_latest_envelope("InvitationTokenEnvelope", f"{candidate_id}:EXAM", InvitationTokenEnvelope)
+        itv_inv = self.get_latest_envelope("InvitationTokenEnvelope", f"{candidate_id}:INTERVIEW", InvitationTokenEnvelope)
+        exam_env = self.get_exam_assessment(candidate_id)
+        interview_env = self.get_interview_assessment(candidate_id)
+
+        if parsed.parse_status != "OK":
+            stage = "QUARANTINED"
+            stage_title = "简历文件待重新上传"
+            stage_message = "简历未能正常解析（可能已加密或损坏），请导出标准文字版 PDF 或 Markdown 后重新投递。"
+        elif interview_env is not None and interview_env.interview_status == "COMPLETED":
+            stage = "INTERVIEW_COMPLETED"
+            stage_title = "已完成全部在线测评"
+            stage_message = "感谢完成技术深聊，招聘团队将综合评估后与你联系。"
+        elif itv_inv is not None and itv_inv.outbox_status == "SENT":
+            stage = "INTERVIEW_READY"
+            stage_title = "笔试已通过 · 请进入 AI 技术面试"
+            stage_message = "你已通过实战笔试，请点击下方按钮进入免摄像头全屏技术深聊（约 6～9 轮）。"
+        elif exam_env is not None and exam_env.exam_status in ("GRADED", "EXPIRED"):
+            if exam_env.passed:
+                stage = "PENDING_INTERVIEW_APPROVAL"
+                stage_title = "笔试已通过 · 待发面试通知"
+                stage_message = "笔试已完成并达标，面试链接激活后刷新本页即可进入。"
+            else:
+                stage = "EXAM_FINISHED"
+                stage_title = "实战笔试已结束"
+                stage_message = "笔试答卷已归档，感谢你的时间与参与。"
+        elif exam_inv is not None and exam_inv.outbox_status == "SENT":
+            stage = "EXAM_READY"
+            stage_title = "初筛已通过 · 请进入 45 分钟实战笔试"
+            stage_message = "本次笔试允许使用本地 IDE 与 AI 编程工具，包含迷你 Agent 项目搭建与 3 道实战场景问答。"
+        elif exam_inv is not None and exam_inv.outbox_status == "BLOCKED_INVALID_EMAIL":
+            stage = "EMAIL_UNVERIFIED"
+            stage_title = "邮箱待人工核对"
+            stage_message = "填写的联系邮箱未在简历正文中检出，已转人工核对；也可确认简历正文包含该邮箱后重新投递。"
+        elif route_env is not None and route_env.route_decision.value in ("HARD_REJECTED", "ARCHIVED_LOW_FIT"):
+            stage = "NOT_SELECTED"
+            stage_title = "简历已完成评估"
+            stage_message = "当前岗位阶段要求暂未完全匹配，简历已存入人才库，感谢投递。"
+        elif route_env is None:
+            stage = "SCREENING_IN_PROGRESS"
+            stage_title = "简历初筛评估进行中"
+            stage_message = "简历已接收并完成隐私脱敏，AI 正在进行初筛核验（约 1 分钟），本页将自动刷新显示笔试入口。"
+        else:
+            stage = "PENDING_REVIEW"
+            stage_title = "简历初筛复核中"
+            stage_message = "简历已接收并完成脱敏，正在审核中，请保存本页或凭投递编号与邮箱稍后查询笔试入口。"
+
+        exam_completed = bool(exam_env is not None and exam_env.exam_status == "GRADED")
+        exam_passed = bool(exam_env.passed) if exam_completed and exam_env is not None else None
+        interview_completed = bool(interview_env is not None and interview_env.interview_status == "COMPLETED")
+
+        return {
+            "candidate_id": candidate_id,
+            "job_slug": parsed.job_slug,
+            "parse_status": parsed.parse_status,
+            "stage": stage,
+            "stage_title": stage_title,
+            "stage_message": stage_message,
+            "exam_path": f"/exam/{exam_inv.signed_token}" if (exam_inv is not None and exam_inv.outbox_status == "SENT") else None,
+            "interview_path": f"/interview/{itv_inv.signed_token}" if (itv_inv is not None and itv_inv.outbox_status == "SENT") else None,
+            "exam_completed": exam_completed,
+            "exam_passed": exam_passed,
+            "interview_completed": interview_completed,
+        }
+
     def register_hard_gate_evaluator(self, fn: HardGateEvaluatorPort) -> None:
         self._hard_gate_port = fn
 

@@ -74,14 +74,26 @@ def build_m6_router(service: ExamService) -> APIRouter:
             blur_count=req.blur_count,
             max_paste_chars=req.max_paste_chars,
         )
-        return env.model_dump(mode="json")
+        next_itv: str | None = None
+        try:
+            portal = service.depot.get_candidate_portal_status(env.candidate_id)
+            next_itv = portal.get("interview_path")
+        except KeyError:
+            next_itv = None
+        return {**env.model_dump(mode="json"), "next_interview_path": next_itv}
 
     @router.get("/sessions/{token}/result")
     def get_result(token: str):
         env = service.get_result(token)
         if env is None:
             raise HTTPException(status_code=404, detail="尚未交卷或会话不存在")
-        return env.model_dump(mode="json")
+        next_itv: str | None = None
+        try:
+            portal = service.depot.get_candidate_portal_status(env.candidate_id)
+            next_itv = portal.get("interview_path")
+        except KeyError:
+            next_itv = None
+        return {**env.model_dump(mode="json"), "next_interview_path": next_itv}
 
     @router.post("/sweep-expired")
     def sweep_expired():

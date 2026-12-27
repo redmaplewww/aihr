@@ -3,11 +3,22 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+import hmac
+
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel
+
+from aihr.kernel.envelopes import HandoffEventType
+from aihr.kernel.security import sign_purpose_token, verify_purpose_token
 
 from .adapters import UnsafeArchiveError
 from .demo_cases import M2_DEMO_CATALOG, run_m2_demo
 from .service import IngestionService
+
+
+class PortalLookupRequest(BaseModel):
+    candidate_id: str
+    email: str
 
 
 def build_m2_router(service: IngestionService) -> APIRouter:
@@ -29,6 +40,7 @@ def build_m2_router(service: IngestionService) -> APIRouter:
     @router.post("/public/jobs/{job_slug}/apply")
     async def apply_public_job(
         job_slug: str,
+        background_tasks: BackgroundTasks,
         file: UploadFile = File(...),
         name: str = Form(""),
         email: str = Form(""),
@@ -42,15 +54,80 @@ def build_m2_router(service: IngestionService) -> APIRouter:
                 channel="public_apply",
                 submitted_email=email or None,
                 submitted_name=name or None,
+                emit_event=False,
             )
         except UnsafeArchiveError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         item = res["items"][0] if res["items"] else {}
+        cid = str(item.get("candidate_id") or "")
+        is_dup = bool(item.get("deduplicated", False))
+        if not is_dup and item.get("parse_status") == "OK" and cid:
+            background_tasks.add_task(
+                service.handoff_bus.emit,
+                HandoffEventType.RESUME_PARSED,
+                "M2",
+                cid,
+                f"公开投递简历「{file.filename or 'resume'}」脱敏通过，后台移交 M3 与 M9",
+            )
+        portal_token: str | None = None
+        portal: dict | None = None
+        if cid:
+            allow_portal = not is_dup
+            if is_dup and email.strip():
+                parsed_existing = service.store.get(cid)
+                stored_email = (parsed_existing.identity_vault.raw_email if parsed_existing else "").strip().lower()
+                if stored_email and hmac.compare_digest(email.strip().lower(), stored_email):
+                    allow_portal = True
+            if allow_portal:
+                portal_token = sign_purpose_token(
+                    {"candidate_id": cid, "job_slug": job_slug},
+                    "PORTAL",
+                    service.depot.token_secret,
+                )
+                try:
+                    portal = service.depot.get_candidate_portal_status(cid)
+                except KeyError:
+                    portal = None
         return {
-            "candidate_id": item.get("candidate_id"),
+            "candidate_id": cid or None,
             "parse_status": item.get("parse_status"),
-            "deduplicated": item.get("deduplicated", False),
+            "deduplicated": is_dup,
             "message": "投递已接收并完成隐私脱敏" if item.get("parse_status") == "OK" else "文件异常，已进入待重试队列",
+            "portal_token": portal_token,
+            "portal": portal,
+        }
+
+    @router.get("/public/portal/{portal_token}")
+    def get_public_portal(portal_token: str):
+        claims = verify_purpose_token(portal_token, "PORTAL", service.depot.token_secret)
+        cid = str(claims.get("candidate_id") or "")
+        try:
+            return service.depot.get_candidate_portal_status(cid)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="未找到对应的投递记录") from exc
+
+    @router.post("/public/jobs/{job_slug}/lookup")
+    def lookup_public_portal(job_slug: str, req: PortalLookupRequest):
+        cid = req.candidate_id.strip()
+        email_in = req.email.strip().lower()
+        parsed = service.store.get(cid) if cid else None
+        stored_email = (parsed.identity_vault.raw_email if parsed else "").strip().lower()
+        if (
+            parsed is None
+            or parsed.job_slug != job_slug
+            or not email_in
+            or not stored_email
+            or not hmac.compare_digest(email_in, stored_email)
+        ):
+            raise HTTPException(status_code=404, detail="未找到匹配的投递记录，请核对投递编号与投递邮箱")
+        tok = sign_purpose_token(
+            {"candidate_id": parsed.candidate_id, "job_slug": parsed.job_slug},
+            "PORTAL",
+            service.depot.token_secret,
+        )
+        return {
+            "portal_token": tok,
+            "portal": service.depot.get_candidate_portal_status(parsed.candidate_id),
         }
 
     @router.post("/import")

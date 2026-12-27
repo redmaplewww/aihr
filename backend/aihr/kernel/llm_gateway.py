@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Any
 
@@ -72,14 +73,18 @@ class OpenAICompatibleGateway:
         api_key: str,
         base_url: str = "https://api.openai.com/v1",
         model: str = "",
-        timeout_seconds: float = 60.0,
+        timeout_seconds: float | None = None,
         trust_env: bool = False,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.api_key = api_key.strip()
         self.base_url = base_url.rstrip("/")
         self.model = model.strip()
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = (
+            float(timeout_seconds)
+            if timeout_seconds is not None
+            else float(os.environ.get("AIHR_LLM_TIMEOUT_SECONDS", "120.0"))
+        )
         self.trust_env = trust_env
         self._transport = transport
 
@@ -110,20 +115,50 @@ class OpenAICompatibleGateway:
                 {"role": "user", "content": user_payload},
             ],
         }
+        timeout = httpx.Timeout(connect=15.0, read=self.timeout_seconds, write=30.0, pool=15.0)
         try:
             with httpx.Client(
-                timeout=self.timeout_seconds,
+                timeout=timeout,
                 transport=self._transport,
                 trust_env=self.trust_env,
             ) as client:
-                resp = client.post(url, headers=headers, json=body)
-                resp.raise_for_status()
-                data = resp.json()
+                if self._transport is not None:
+                    resp = client.post(url, headers=headers, json=body)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    content = data["choices"][0]["message"]["content"]
+                else:
+                    stream_body = {**body, "stream": True}
+                    with client.stream("POST", url, headers=headers, json=stream_body) as resp:
+                        if resp.status_code >= 400:
+                            resp.read()
+                            resp.raise_for_status()
+                        ctype = (resp.headers.get("content-type") or "").lower()
+                        if "text/event-stream" not in ctype:
+                            raw_bytes = resp.read()
+                            data = json.loads(raw_bytes.decode("utf-8"))
+                            content = data["choices"][0]["message"]["content"]
+                        else:
+                            content_parts: list[str] = []
+                            for raw_line in resp.iter_lines():
+                                line = raw_line.strip()
+                                if not line or not line.startswith("data:"):
+                                    continue
+                                payload_str = line[5:].strip()
+                                if payload_str == "[DONE]":
+                                    break
+                                chunk = json.loads(payload_str)
+                                choices = chunk.get("choices") or []
+                                if choices:
+                                    delta = choices[0].get("delta") or {}
+                                    piece = delta.get("content")
+                                    if piece:
+                                        content_parts.append(str(piece))
+                            content = "".join(content_parts)
         except Exception as exc:
             raise classify_httpx_error(exc) from exc
 
         try:
-            content = data["choices"][0]["message"]["content"]
             return _parse_json_object(content)
         except Exception as exc:
             raise LLMContractError(f"模型未返回合法 JSON 对象：{exc}") from exc

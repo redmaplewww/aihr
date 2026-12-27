@@ -3,7 +3,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { installBasePathFetchInterceptor } from "./kernel/basePath";
 import "./kernel/styles.css";
+
+installBasePathFetchInterceptor();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

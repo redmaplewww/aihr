@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: b4285dea6f160685c3d15630badf8106357bbc83afb87b8cac59700c5a424b6f -->
-<!-- anchorline-doc-sha256: f1eb55128844d94ecb3ce2464cf28eff622b69bbc8b00ca01d0ab4e48adaf147 -->
+<!-- anchorline-source-sha256: 6d5d005b6b239b38f2bd0092caff7c70e5e8ef0040d54ecd44d59bcf00ccaf28 -->
+<!-- anchorline-doc-sha256: 2d8519671d578792cc6a11fca0e6551da233290fcea59de4cfe3b209f8fbee5d -->
 # 00 · 最高基线宪章与开发路线 (Supreme Baseline)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r44` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r47` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 北极星定位与开发主线
@@ -16,9 +16,9 @@
 
 ## 2. 当前修改焦点与下一步航向
 
-- **当前认领节点**：`PRD-004, PRD-005, PRD-006, FN-000, FN-001, FN-006, FN-007, FN-008, CD-000, CD-001, CD-006, CD-007, CD-008`
-- **当前修改内容说明**：修复 M6 Windows 子进程 UTF-8 乱码，并将 M6 升级为 45 分钟开放工具实战笔试：限时搭建迷你 Agent 项目（70分：5场景黑盒实测45分 + LLM项目结构与AgentOPS审阅25分，支持下载脚手架与上传 .zip 包）+ 实战场景问答（30分）
-- **允许触碰的代码范围**：`AGENTS.md, docs/00-BASELINE-CHARTER.md, docs/01-TRACEABILITY-INDEX.md, docs/modules/M6-adversarial-exam/**, backend/aihr/kernel/envelopes.py, backend/aihr/modules/m0_studio/**, backend/aihr/modules/m1_blueprint_gates/**, backend/aihr/modules/m6_adversarial_exam/**, backend/aihr/modules/m8_executive_dossier/**, frontend/src/modules/m6_adversarial_exam/**, tests/modules/**`
+- **当前认领节点**：`PRD-001, PRD-002, PRD-004, PRD-005, FN-000, FN-001, FN-002, FN-005, FN-006, FN-007, CD-000, CD-001, CD-002, CD-005, CD-006, CD-007`
+- **当前修改内容说明**：打通求职者公开投递-笔试-面试自助门户与 /aihr 子路径挂载，并部署至 129 服务器 HTTPS 443
+- **允许触碰的代码范围**：`.gitignore, .mcp.json, AGENTS.md, README.md, backend/aihr/__init__.py, backend/aihr/app.py, backend/aihr/config.py, backend/aihr/kernel/**, backend/aihr/modules/__init__.py, backend/aihr/modules/m0_studio/**, backend/aihr/modules/m10_evolution_observer/**, backend/aihr/modules/m1_blueprint_gates/**, backend/aihr/modules/m2_ingestion_redaction/**, backend/aihr/modules/m3_static_forensics/**, backend/aihr/modules/m4_scoring_router/**, backend/aihr/modules/m5_outbox_gate/**, backend/aihr/modules/m6_adversarial_exam/**, backend/aihr/modules/m7_redblue_interview/**, backend/aihr/modules/m8_executive_dossier/**, backend/aihr/modules/m9_knowledge_hub/**, docs/0*.md, docs/modules/M0-kernel-studio/**, docs/modules/M1-blueprint-gates/**, docs/modules/M10-evolution-observer/**, docs/modules/M2-ingestion-redaction/**, docs/modules/M3-static-forensics/**, docs/modules/M4-scoring-router/**, docs/modules/M5-outbox-gate/**, docs/modules/M6-adversarial-exam/**, docs/modules/M7-redblue-interview/**, docs/modules/M8-executive-dossier/**, docs/modules/M9-knowledge-hub/**, frontend/index.html, frontend/package.json, frontend/src/App.tsx, frontend/src/kernel/**, frontend/src/main.tsx, frontend/src/modules/m10_evolution_observer/**, frontend/src/modules/m1_blueprint_gates/**, frontend/src/modules/m2_ingestion_redaction/**, frontend/src/modules/m3_static_forensics/**, frontend/src/modules/m4_scoring_router/**, frontend/src/modules/m5_outbox_gate/**, frontend/src/modules/m6_adversarial_exam/**, frontend/src/modules/m7_redblue_interview/**, frontend/src/modules/m8_executive_dossier/**, frontend/src/modules/m9_knowledge_hub/**, frontend/tsconfig.json, frontend/vite.config.mjs, pyproject.toml, run_server.py, scripts/setup_anchorline.py, tests/conftest.py, tests/modules/test_m0_kernel_studio.py, tests/modules/test_m10_evolution_observer.py, tests/modules/test_m1_blueprint_gates.py, tests/modules/test_m2_ingestion_redaction.py, tests/modules/test_m3_static_forensics.py, tests/modules/test_m4_scoring_router.py, tests/modules/test_m5_outbox_gate.py, tests/modules/test_m6_adversarial_exam.py, tests/modules/test_m7_redblue_interview.py, tests/modules/test_m8_executive_dossier.py, tests/modules/test_m9_knowledge_hub.py`
 - **受牵连耦合面**：产品 `PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007` ｜ 功能 `FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010` ｜ 工作流 `WF-001, WF-002, WF-003, WF-004` ｜ 提示词 `PRM-001, PRM-002, PRM-003, PRM-004`
 - **下一步推进方向**：
   1. 新增 M6/M7/M8 管理端阅卷、聊天记录与元能力后端接口并升级种子数据

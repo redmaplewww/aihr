@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: b4285dea6f160685c3d15630badf8106357bbc83afb87b8cac59700c5a424b6f -->
-<!-- anchorline-doc-sha256: cf3f5931a477439efdbcb61281621b991c743bc9d90aab0433da4c8cf7869a33 -->
+<!-- anchorline-source-sha256: 6d5d005b6b239b38f2bd0092caff7c70e5e8ef0040d54ecd44d59bcf00ccaf28 -->
+<!-- anchorline-doc-sha256: ff8ee75c36345171c8d9a4a2a667ab969792a16bc7d8636b3721254770dce7ba -->
 # 04 · 代码·功能·产品三维耦合矩阵与受控变更日志
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r44` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r47` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 全链路三维耦合追踪表 (`Product ↔ Function ↔ Workflow/Prompt ↔ Code`)
@@ -61,3 +61,5 @@ _暂无待审或已裁决的 `PAMD-*` 变更单。_
 | `EVD-016` | `function` | `FN-007, FN-008` | `live aispot-ds multi-round grilling against http://127.0.0.1:8765` | Wang 8 rounds (cap=86.67, auth=100, STRONG_RECOMMEND, BAIT_DEFEATED, 偏内归因) & Zhao 6 rounds autonomous close (cap=77.0, auth=65.0, dev_habits=45.0, GRAY_HUMAN_REVIEW, WARN); 4 completed interviews persisted | **PASS** |
 | `EVD-017` | `code` | `PRD-001, FN-000, FN-001, FN-002, FN-003, FN-004, FN-006, FN-008, CD-000, CD-001, CD-006, CD-008` | `python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && vite build` | 32/32 模块测试通过；tsc 零报错；vite build 37 modules built in 232ms；M6 沙箱强制 UTF-8 根治乱码并升级 45 分钟迷你 Agent 项目实战 | **PASS** |
 | `EVD-018` | `function` | `PRD-004, FN-006, CD-006` | `live aispot-ds zip grading + full SQLite ufffd audit` | 王晨曦(4文件zip) 91/100 (黑盒45/架构22/问答24)；赵子轩(2文件缺陷zip) 37/100 (黑盒26/架构7/问答4)；全库22表0乱码；保留全部4场M7面试 | **PASS** |
+| `EVD-019` | `code` | `PRD-001, PRD-002, PRD-004, PRD-005, FN-000, FN-001, FN-002, FN-005, FN-006, FN-007, CD-000, CD-001, CD-002, CD-005, CD-006, CD-007` | `python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && dual vite build (/ and /aihr/)` | 33/33 模块测试通过；新增 PORTAL 令牌域、防枚举查询、SSE 流式网关、BackgroundTasks 异步初筛与 /aihr/ 子路径自适应 | **PASS** |
+| `EVD-020` | `function` | `PRD-002, PRD-004, PRD-005, FN-002, FN-006, FN-007, CD-002, CD-006, CD-007` | `live HTTPS E2E on https://129.211.3.209/aihr/` | 40ms 秒级投递回执 -> 42.2s 流式初筛 EXAM_READY -> 脚手架下载/.zip上传阅卷 86/100 (黑盒45/架构21/问答20) -> INTERVIEW_READY -> M7 开场；/aihr/studio 与管理接口全 403；测试数据已清空 | **PASS** |

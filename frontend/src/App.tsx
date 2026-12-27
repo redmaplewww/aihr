@@ -2,6 +2,7 @@
 
 import { type ComponentType, useEffect, useState } from "react";
 import { getDemos, getHealth, getRecentEvents, getSubjectHandoffs, getTopology, runM0Demo } from "./kernel/api";
+import { stripBase } from "./kernel/basePath";
 import { NativeDialog } from "./kernel/NativeDialog";
 import { StepPlayer } from "./kernel/StepPlayer";
 import { TopologyBar } from "./kernel/TopologyBar";
@@ -94,7 +95,10 @@ const MODULE_TITLES: Record<string, string> = Object.fromEntries(
 );
 
 function matchStandaloneRoute(): { kind: "apply" | "exam" | "interview"; param: string } | null {
-  const path = window.location.pathname;
+  const path = stripBase(window.location.pathname);
+  if (path === "/apply" || path === "/apply/") {
+    return { kind: "apply", param: "ai-agent-engineer" };
+  }
   const applyM = path.match(/^\/apply\/([^/]+)/);
   if (applyM) return { kind: "apply", param: decodeURIComponent(applyM[1]) };
   const examM = path.match(/^\/exam\/([^/]+)/);
@@ -105,7 +109,7 @@ function matchStandaloneRoute(): { kind: "apply" | "exam" | "interview"; param: 
 }
 
 function initialSelectedModule(): string {
-  const m = window.location.pathname.match(/^\/studio\/(m\d+)/i);
+  const m = stripBase(window.location.pathname).match(/^\/studio\/(m\d+)/i);
   if (m) return m[1].toUpperCase();
   return "M8";
 }
