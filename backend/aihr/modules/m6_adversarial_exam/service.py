@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import time
 import uuid
+from _thread import RLock
+from threading import Lock
 from typing import Any, Callable
 
 from aihr.kernel.db_core import SQLiteKernel
 from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError
-from aihr.kernel.envelopes import ExamAssessmentEnvelope, HandoffEventType, HardGateCheckInput
+from aihr.kernel.envelopes import ExamAssessmentEnvelope, HandoffEventType, HardGateCheckInput, InvitationTokenEnvelope
 from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 
@@ -41,6 +43,13 @@ class ExamService:
         self.sandbox = IsolatedPythonSandbox(timeout_seconds=2.5)
         self.design_grader = ShortDesignGrader(gateway)
         self.store = ExamStore(kernel)
+        self._locks_guard = Lock()
+        self._candidate_locks: dict[str, RLock] = {}
+
+    def _candidate_lock(self, candidate_id: str) -> RLock:
+        # Serialize same-candidate mutations within this service process.
+        with self._locks_guard:
+            return self._candidate_locks.setdefault(candidate_id, RLock())
 
     @staticmethod
     def _normalize_files(
@@ -79,6 +88,10 @@ class ExamService:
 
     def start_session(self, token: str) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "EXAM")
+        with self._candidate_lock(inv.candidate_id):
+            return self._start_session(inv)
+
+    def _start_session(self, inv: InvitationTokenEnvelope) -> dict[str, Any]:
         existing = self.store.find_by_candidate(inv.candidate_id)
         if existing is not None:
             return self._public_start_view(existing)
@@ -141,9 +154,13 @@ class ExamService:
 
     def upload_project_zip(self, token: str, raw_bytes: bytes) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "EXAM")
+        with self._candidate_lock(inv.candidate_id):
+            return self._upload_project_zip(inv, raw_bytes)
+
+    def _upload_project_zip(self, inv: InvitationTokenEnvelope, raw_bytes: bytes) -> dict[str, Any]:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
-            self.start_session(token)
+            self._start_session(inv)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
         if sess["exam_status"] in ("GRADED", "EXPIRED"):
@@ -176,9 +193,20 @@ class ExamService:
         max_paste_chars: int = 0,
     ) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "EXAM")
+        with self._candidate_lock(inv.candidate_id):
+            return self._run_smoke(
+                inv, project_files=project_files, code=code,
+                blur_count=blur_count, max_paste_chars=max_paste_chars,
+            )
+
+    def _run_smoke(
+        self, inv: InvitationTokenEnvelope, *,
+        project_files: dict[str, str] | None, code: str,
+        blur_count: int, max_paste_chars: int,
+    ) -> dict[str, Any]:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
-            self.start_session(token)
+            self._start_session(inv)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
         if sess["exam_status"] in ("GRADED", "EXPIRED"):
@@ -227,14 +255,29 @@ class ExamService:
         emit_event: bool = True,
     ) -> ExamAssessmentEnvelope:
         inv = self.depot.require_active_invitation(token, "EXAM")
+        with self._candidate_lock(inv.candidate_id):
+            return self._submit_exam(
+                inv, project_files=project_files, code=code,
+                design_answers=design_answers, blur_count=blur_count,
+                max_paste_chars=max_paste_chars, emit_event=emit_event,
+            )
+
+    def _submit_exam(
+        self, inv: InvitationTokenEnvelope, *,
+        project_files: dict[str, str] | None, code: str, design_answers: dict[str, str],
+        blur_count: int, max_paste_chars: int, emit_event: bool,
+    ) -> ExamAssessmentEnvelope:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
-            self.start_session(token)
+            self._start_session(inv)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
         # 严格幂等：已交卷或已过期直接返回原封存结果，严禁重跑沙箱或大模型刷分烧 Token
         if sess["exam_status"] in ("GRADED", "EXPIRED") and sess["envelope"] is not None:
             return sess["envelope"]
+        # The server's stored deadline, not client input or the sweep schedule, is authoritative.
+        if self.clock_fn() > float(sess["internal"]["deadline_ts"]):
+            return self._seal_expired(sess)
 
         blueprint = self.depot.require_blueprint(inv.job_slug)
         internal = dict(sess["internal"])
@@ -383,39 +426,49 @@ class ExamService:
             return None
         return self._format_admin_paper(sess)
 
+    def _seal_expired(self, sess: dict[str, Any]) -> ExamAssessmentEnvelope:
+        # Caller holds the candidate lock and has established that the deadline passed.
+        internal = sess["internal"]
+        bp = self.depot.require_blueprint(sess["job_slug"])
+        hits = self.depot.evaluate_hard_gates(
+            bp,
+            HardGateCheckInput(candidate_id=sess["candidate_id"], job_slug=sess["job_slug"], exam_expired=True),
+        )
+        hit_id = hits[0].rule_id if hits else "GATE_EXAM_EXPIRED"
+        env = ExamAssessmentEnvelope(
+            exam_session_id=sess["exam_session_id"],
+            candidate_id=sess["candidate_id"],
+            job_slug=sess["job_slug"],
+            cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
+            duration_minutes=int(internal.get("duration_minutes", 45)),
+            exam_status="EXPIRED",
+            exam_total_score=0.0,
+            passed=False,
+            basic_telemetry=internal["basic_telemetry"],
+            hard_gate_hit=hit_id,
+        )
+        self.store.save_session(
+            exam_session_id=env.exam_session_id,
+            candidate_id=env.candidate_id,
+            job_slug=env.job_slug,
+            exam_status="EXPIRED",
+            internal_state=internal,
+            envelope=env,
+        )
+        self.depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, "EXPIRED", "M6", env)
+        return env
+
     def sweep_expired(self) -> list[str]:
-        now_ts = self.clock_fn()
         expired_ids: list[str] = []
-        for sess in self.store.list_in_progress():
-            internal = sess["internal"]
-            if now_ts <= float(internal["deadline_ts"]):
-                continue
-            bp = self.depot.require_blueprint(sess["job_slug"])
-            hits = self.depot.evaluate_hard_gates(
-                bp,
-                HardGateCheckInput(candidate_id=sess["candidate_id"], job_slug=sess["job_slug"], exam_expired=True),
-            )
-            hit_id = hits[0].rule_id if hits else "GATE_EXAM_EXPIRED"
-            env = ExamAssessmentEnvelope(
-                exam_session_id=sess["exam_session_id"],
-                candidate_id=sess["candidate_id"],
-                job_slug=sess["job_slug"],
-                cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
-                duration_minutes=int(internal.get("duration_minutes", 45)),
-                exam_status="EXPIRED",
-                exam_total_score=0.0,
-                passed=False,
-                basic_telemetry=internal["basic_telemetry"],
-                hard_gate_hit=hit_id,
-            )
-            self.store.save_session(
-                exam_session_id=env.exam_session_id,
-                candidate_id=env.candidate_id,
-                job_slug=env.job_slug,
-                exam_status="EXPIRED",
-                internal_state=internal,
-                envelope=env,
-            )
-            self.depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, "EXPIRED", "M6", env)
-            expired_ids.append(env.candidate_id)
+        for listed in self.store.list_in_progress():
+            candidate_id = listed["candidate_id"]
+            with self._candidate_lock(candidate_id):
+                # A submit may have completed since the sweep snapshot was read.
+                sess = self.store.find_by_candidate(candidate_id)
+                if sess is None or sess["exam_status"] != "IN_PROGRESS":
+                    continue
+                if self.clock_fn() <= float(sess["internal"]["deadline_ts"]):
+                    continue
+                env = self._seal_expired(sess)
+                expired_ids.append(env.candidate_id)
         return expired_ids

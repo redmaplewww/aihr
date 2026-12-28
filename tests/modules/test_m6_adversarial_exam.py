@@ -4,9 +4,12 @@ from __future__ import annotations
 import io
 import json
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from pathlib import Path
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from aihr.app import create_app
@@ -240,3 +243,114 @@ def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path
     # 9. Demo 剧本全部可运行
     for sid in ("M6-DEMO-01", "M6-DEMO-02", "M6-DEMO-03"):
         assert client.post(f"/api/m6/demos/{sid}").status_code == 200
+
+
+# TRACE: M6-TC-04 / GATE_EXAM_EXPIRED — submit and sweep enforce the same cutoff.
+@pytest.mark.parametrize("sweep_first", [False, True])
+def test_m6_late_submission_seals_expired(tmp_path: Path, sweep_first: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = {"n": 0}
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "late.sqlite3", token_secret="sec_m6"),
+        llm_gateway=_mock_grader(calls),
+    )
+    service = app.state.m6_service
+    now = [1000.0]
+    service.clock_fn = lambda: now[0]
+    def unexpected_sandbox(*args, **kwargs):
+        pytest.fail("expired submission must not run the sandbox")
+    monkeypatch.setattr(service.sandbox, "run_project", unexpected_sandbox)
+    tok = _issue_exam_token(app, "synthetic_late")
+    client = TestClient(app)
+    start = client.post(f"/api/m6/sessions/{tok}/start").json()
+    now[0] += start["duration_minutes"] * 60 + 0.001
+    if sweep_first:
+        assert service.sweep_expired() == ["synthetic_late"]
+    body = client.post(f"/api/m6/sessions/{tok}/submit", json={"design_answers": {"Q1": "late"}}).json()
+    assert body["exam_status"] == "EXPIRED"
+    assert body["passed"] is False
+    assert body["exam_total_score"] == 0.0
+    assert body["next_interview_path"] is None
+    sealed = service.store.find_by_candidate("synthetic_late")
+    assert sealed["envelope"].hard_gate_hit == "GATE_EXAM_EXPIRED"
+    assert "submitted_design_answers" not in sealed["internal"]
+    assert calls["n"] == 0
+    assert client.get(f"/api/m6/sessions/{tok}/result").json() == body
+    assert client.post(f"/api/m6/sessions/{tok}/submit", json={}).json() == body
+    assert service.sweep_expired() == []
+    assert not any(e.event_type.value == "exam.graded" for e in app.state.handoff_bus.list_events("synthetic_late"))
+    assert calls["n"] == 0
+
+
+@pytest.mark.parametrize("offset", [-0.001, 0.0])
+def test_m6_timely_submission_and_late_retry(tmp_path: Path, offset: float) -> None:
+    calls = {"n": 0}
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "timely.sqlite3", token_secret="sec_m6"),
+        llm_gateway=_mock_grader(calls),
+    )
+    service = app.state.m6_service
+    now = [1000.0]
+    service.clock_fn = lambda: now[0]
+    tok = _issue_exam_token(app, "synthetic_timely")
+    client = TestClient(app)
+    start = client.post(f"/api/m6/sessions/{tok}/start").json()
+    now[0] += start["duration_minutes"] * 60 + offset
+    assert service.sweep_expired() == []
+    body = client.post(f"/api/m6/sessions/{tok}/submit", json={}).json()
+    assert body["exam_status"] == "GRADED"
+    assert calls["n"] == 1
+    now[0] += 1
+    assert service.sweep_expired() == []
+    assert client.post(f"/api/m6/sessions/{tok}/submit", json={}).json() == body
+    assert calls["n"] == 1
+    graded_events = [e for e in app.state.handoff_bus.list_events("synthetic_timely") if e.event_type.value == "exam.graded"]
+    assert len(graded_events) == 1
+
+
+def test_m6_sweep_cannot_expire_on_time_submission_while_grading(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = {"n": 0}
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "race.sqlite3", token_secret="sec_m6"),
+        llm_gateway=_mock_grader(calls),
+    )
+    service = app.state.m6_service
+    now = [1000.0]
+    service.clock_fn = lambda: now[0]
+    tok = _issue_exam_token(app, "synthetic_race")
+    start = service.start_session(tok)
+    now[0] += start["duration_minutes"] * 60 - 0.001
+    grading = Event()
+    sweep_snapshot = Event()
+    resume = Event()
+    original_sandbox = service.sandbox.run_project
+    original_list = service.store.list_in_progress
+
+    def paused_sandbox(*args, **kwargs):
+        grading.set()
+        assert resume.wait(10)
+        return original_sandbox(*args, **kwargs)
+
+    def snapshot_in_progress():
+        result = original_list()
+        sweep_snapshot.set()
+        return result
+
+    monkeypatch.setattr(service.sandbox, "run_project", paused_sandbox)
+    monkeypatch.setattr(service.store, "list_in_progress", snapshot_in_progress)
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        submitted = executor.submit(service.submit_exam, tok, design_answers={"Q1": "timely"})
+        try:
+            assert grading.wait(10)
+            now[0] += 1
+            swept = executor.submit(service.sweep_expired)
+            assert sweep_snapshot.wait(10)
+            duplicate = executor.submit(service.submit_exam, tok, design_answers={"Q1": "late retry"})
+        finally:
+            resume.set()
+        first = submitted.result(timeout=15)
+        assert swept.result(timeout=15) == []
+        assert duplicate.result(timeout=15) == first
+    assert first.exam_status == "GRADED"
+    assert service.store.find_by_candidate("synthetic_race")["envelope"] == first
+    assert calls["n"] == 1
+    assert len([e for e in app.state.handoff_bus.list_events("synthetic_race") if e.event_type.value == "exam.graded"]) == 1

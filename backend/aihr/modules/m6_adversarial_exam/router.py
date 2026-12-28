@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from typing import Any
 
@@ -76,7 +77,7 @@ def build_m6_router(service: ExamService) -> APIRouter:
     async def upload_project_zip(token: str, file: UploadFile = File(...)):
         raw = await file.read()
         try:
-            return service.upload_project_zip(token, raw)
+            return await run_in_threadpool(service.upload_project_zip, token, raw)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
