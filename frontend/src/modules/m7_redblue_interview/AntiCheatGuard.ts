@@ -1,8 +1,8 @@
 // TRACE: M7-FN-04 / M7-DES-04 / M7-IMPL-04 -> docs/modules/M7-redblue-interview/functional.md
 // 三位一体纯浏览器前端防作弊护栏：
 // 1. 禁复制 / 右键 / 打印截屏快捷键
-// 2. 输入法与异常注入 / 分屏窗口突变检测
-// 3. 全屏退出 / 切窗失焦 / 页面不可见即时上报
+// 2. 输入法与异常注入 / 分屏窗口突变检测（400ms 防抖 + 5s 冷却）
+// 3. 全屏退出 / 切窗失焦 / 页面不可见合并去重上报（单次离屏只记 1 次）
 
 export type AntiCheatEventType =
   | "COPY_BLOCKED"
@@ -22,8 +22,23 @@ export function attachThreeInOneAntiCheat(
   onEvent: (ev: GuardReport) => void,
   onLockOverlayChange: (locked: boolean, reason: string) => void
 ): () => void {
-  let blurStart: number | null = null;
+  let awayActive = false;
+  let lastAwayReportAt = 0;
+  let resizeTimer: number | null = null;
+  let lastSplitReportAt = 0;
   const baselineWidth = window.screen.availWidth || window.innerWidth;
+
+  const reportLeave = (overlayReason: string, detail: string) => {
+    onLockOverlayChange(true, overlayReason);
+    if (!awayActive) {
+      awayActive = true;
+      const now = Date.now();
+      if (now - lastAwayReportAt >= 3000) {
+        lastAwayReportAt = now;
+        onEvent({ event_type: "WINDOW_BLUR", detail });
+      }
+    }
+  };
 
   const onCopy = (e: ClipboardEvent) => {
     e.preventDefault();
@@ -60,19 +75,11 @@ export function attachThreeInOneAntiCheat(
   };
 
   const onBlur = () => {
-    blurStart = Date.now();
-    onLockOverlayChange(true, "检测到离开当前面试窗口，已暂停计时并记录切屏提醒");
-    onEvent({ event_type: "WINDOW_BLUR", detail: "窗口失去焦点" });
+    reportLeave("检测到离开当前面试窗口，已暂停计时并记录切屏提醒", "窗口失去焦点");
   };
 
   const onFocus = () => {
-    if (blurStart !== null) {
-      const dur = Date.now() - blurStart;
-      blurStart = null;
-      if (dur > 1500) {
-        onEvent({ event_type: "WINDOW_BLUR", detail: `切离窗口时长 ${dur}ms`, duration_ms: dur });
-      }
-    }
+    awayActive = false;
     if (document.fullscreenElement) {
       onLockOverlayChange(false, "");
     }
@@ -89,16 +96,25 @@ export function attachThreeInOneAntiCheat(
 
   const onVisibility = () => {
     if (document.hidden) {
-      onLockOverlayChange(true, "检测到切换标签页或最小化浏览器");
-      onEvent({ event_type: "WINDOW_BLUR", detail: "页面切换至后台隐藏" });
+      reportLeave("检测到切换标签页或最小化浏览器", "页面切换至后台隐藏");
+    } else {
+      awayActive = false;
     }
   };
 
   const onResize = () => {
-    const ratio = window.innerWidth / Math.max(baselineWidth, 1);
-    if (ratio < 0.62) {
-      onEvent({ event_type: "SPLIT_SCREEN_SUSPECTED", detail: `可视宽度降至屏幕 ${Math.round(ratio * 100)}%，疑似分屏` });
+    if (resizeTimer !== null) {
+      window.clearTimeout(resizeTimer);
     }
+    resizeTimer = window.setTimeout(() => {
+      resizeTimer = null;
+      const ratio = window.innerWidth / Math.max(baselineWidth, 1);
+      const now = Date.now();
+      if (ratio < 0.62 && now - lastSplitReportAt >= 5000) {
+        lastSplitReportAt = now;
+        onEvent({ event_type: "SPLIT_SCREEN_SUSPECTED", detail: `可视宽度降至屏幕 ${Math.round(ratio * 100)}%，疑似分屏` });
+      }
+    }, 400);
   };
 
   document.addEventListener("copy", onCopy);
@@ -112,6 +128,10 @@ export function attachThreeInOneAntiCheat(
   window.addEventListener("resize", onResize);
 
   return () => {
+    if (resizeTimer !== null) {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = null;
+    }
     document.removeEventListener("copy", onCopy);
     document.removeEventListener("contextmenu", onContextMenu);
     document.removeEventListener("keydown", onKeyDown);

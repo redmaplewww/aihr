@@ -5,10 +5,36 @@ from __future__ import annotations
 
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
+from typing import Any
+
+from aihr.kernel.envelopes import ExamAssessmentEnvelope
 
 from .cartridges import list_cartridges
 from .demo_cases import M6_DEMO_CATALOG, run_m6_demo
 from .service import ExamService
+
+
+def _format_candidate_exam_result(
+    env: ExamAssessmentEnvelope,
+    next_interview_path: str | None,
+) -> dict[str, Any]:
+    # 硬红线：候选人端仅返回分数状态与下游入口，严禁泄露 design_notes、arch_feedback 等内部评语/面试提纲
+    return {
+        "exam_session_id": env.exam_session_id,
+        "candidate_id": env.candidate_id,
+        "job_slug": env.job_slug,
+        "cartridge_id": env.cartridge_id,
+        "duration_minutes": env.duration_minutes,
+        "exam_status": env.exam_status,
+        "part1_code_score": env.part1_code_score,
+        "blackbox_score": env.blackbox_score,
+        "arch_review_score": env.arch_review_score,
+        "part2_design_score": env.part2_design_score,
+        "exam_total_score": env.exam_total_score,
+        "passed": env.passed,
+        "basic_telemetry": env.basic_telemetry,
+        "next_interview_path": next_interview_path,
+    }
 
 
 class SmokeRunRequest(BaseModel):
@@ -80,7 +106,7 @@ def build_m6_router(service: ExamService) -> APIRouter:
             next_itv = portal.get("interview_path")
         except KeyError:
             next_itv = None
-        return {**env.model_dump(mode="json"), "next_interview_path": next_itv}
+        return _format_candidate_exam_result(env, next_itv)
 
     @router.get("/sessions/{token}/result")
     def get_result(token: str):
@@ -93,7 +119,7 @@ def build_m6_router(service: ExamService) -> APIRouter:
             next_itv = portal.get("interview_path")
         except KeyError:
             next_itv = None
-        return {**env.model_dump(mode="json"), "next_interview_path": next_itv}
+        return _format_candidate_exam_result(env, next_itv)
 
     @router.post("/sweep-expired")
     def sweep_expired():

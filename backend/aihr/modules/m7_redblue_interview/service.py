@@ -18,7 +18,7 @@ from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 
 from .actor import compose_interviewer_question
-from .anti_cheat import evaluate_focus_violation
+from .anti_cheat import DEDUP_WINDOW_SECONDS, deduplicate_anti_cheat_events, evaluate_focus_violation
 from .evaluator import InterviewTurnEvaluator, apply_facet_deltas, build_person_portrait
 from .kiosk_protocol import BrowserOnlyBoundaryInfo
 from .planner import assemble_four_source_ammo, init_facet_ledger, plan_next_freeflow_move
@@ -271,9 +271,17 @@ class InterviewService:
         bp = self.depot.require_blueprint(inv.job_slug)
         st = dict(sess["state"])
         ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
-        ev_list.append(event)
-        level, should_auto_submit, summary = evaluate_focus_violation(ev_list, bp.interview_focus_policy)
-        st["anti_cheat_events"] = [e.model_dump(mode="json") for e in ev_list]
+        deduped = deduplicate_anti_cheat_events([*ev_list, event], window_seconds=DEDUP_WINDOW_SECONDS)
+        if len(deduped) == len(ev_list):
+            return {
+                "focus_violation_level": sess["focus_violation_level"],
+                "event_count": len(ev_list),
+                "auto_submitted": False,
+                "deduplicated": True,
+                "summary": "短时间窗内重复防作弊事件已自动合并去重",
+            }
+        level, should_auto_submit, summary = evaluate_focus_violation(deduped, bp.interview_focus_policy)
+        st["anti_cheat_events"] = [e.model_dump(mode="json") for e in deduped]
 
         self.store.save_session(
             interview_session_id=sess["interview_session_id"],
@@ -288,8 +296,9 @@ class InterviewService:
             self.finish_session(token)
         return {
             "focus_violation_level": level.value,
-            "event_count": len(ev_list),
+            "event_count": len(deduped),
             "auto_submitted": should_auto_submit,
+            "deduplicated": False,
             "summary": summary,
         }
 

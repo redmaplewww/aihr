@@ -5,7 +5,7 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 47,
+    "revision": 50,
     "baseline_version": "v2.9",
     "sandbox_whitelist": [
       "scratch/**",
@@ -25,7 +25,7 @@
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-27T08:26:37+00:00"
+    "updated_at": "2026-12-28T08:03:32+00:00"
   },
   "boundaries": [
     {
@@ -2970,24 +2970,14 @@
   "annotations": [],
   "current_focus": {
     "active_node_ids": [
-      "PRD-001",
-      "PRD-002",
       "PRD-004",
       "PRD-005",
-      "FN-000",
-      "FN-001",
-      "FN-002",
-      "FN-005",
       "FN-006",
       "FN-007",
-      "CD-000",
-      "CD-001",
-      "CD-002",
-      "CD-005",
       "CD-006",
       "CD-007"
     ],
-    "active_summary": "打通求职者公开投递-笔试-面试自助门户与 /aihr 子路径挂载，并部署至 129 服务器 HTTPS 443",
+    "active_summary": "修复 M6 交卷幂等与敏感评语泄露、M7 防作弊前后端防抖去重与 /turn 空串 422 校验，并同步 129 生产环境",
     "editing_scope_paths": [
       ".gitignore",
       ".mcp.json",
@@ -2999,43 +2989,28 @@
       "backend/aihr/kernel/**",
       "backend/aihr/modules/__init__.py",
       "backend/aihr/modules/m0_studio/**",
-      "backend/aihr/modules/m10_evolution_observer/**",
       "backend/aihr/modules/m1_blueprint_gates/**",
-      "backend/aihr/modules/m2_ingestion_redaction/**",
       "backend/aihr/modules/m3_static_forensics/**",
-      "backend/aihr/modules/m4_scoring_router/**",
       "backend/aihr/modules/m5_outbox_gate/**",
       "backend/aihr/modules/m6_adversarial_exam/**",
       "backend/aihr/modules/m7_redblue_interview/**",
-      "backend/aihr/modules/m8_executive_dossier/**",
-      "backend/aihr/modules/m9_knowledge_hub/**",
       "docs/0*.md",
       "docs/modules/M0-kernel-studio/**",
       "docs/modules/M1-blueprint-gates/**",
-      "docs/modules/M10-evolution-observer/**",
-      "docs/modules/M2-ingestion-redaction/**",
       "docs/modules/M3-static-forensics/**",
-      "docs/modules/M4-scoring-router/**",
       "docs/modules/M5-outbox-gate/**",
       "docs/modules/M6-adversarial-exam/**",
       "docs/modules/M7-redblue-interview/**",
-      "docs/modules/M8-executive-dossier/**",
-      "docs/modules/M9-knowledge-hub/**",
       "frontend/index.html",
       "frontend/package.json",
       "frontend/src/App.tsx",
       "frontend/src/kernel/**",
       "frontend/src/main.tsx",
-      "frontend/src/modules/m10_evolution_observer/**",
       "frontend/src/modules/m1_blueprint_gates/**",
-      "frontend/src/modules/m2_ingestion_redaction/**",
       "frontend/src/modules/m3_static_forensics/**",
-      "frontend/src/modules/m4_scoring_router/**",
       "frontend/src/modules/m5_outbox_gate/**",
       "frontend/src/modules/m6_adversarial_exam/**",
       "frontend/src/modules/m7_redblue_interview/**",
-      "frontend/src/modules/m8_executive_dossier/**",
-      "frontend/src/modules/m9_knowledge_hub/**",
       "frontend/tsconfig.json",
       "frontend/vite.config.mjs",
       "pyproject.toml",
@@ -3043,16 +3018,11 @@
       "scripts/setup_anchorline.py",
       "tests/conftest.py",
       "tests/modules/test_m0_kernel_studio.py",
-      "tests/modules/test_m10_evolution_observer.py",
       "tests/modules/test_m1_blueprint_gates.py",
-      "tests/modules/test_m2_ingestion_redaction.py",
       "tests/modules/test_m3_static_forensics.py",
-      "tests/modules/test_m4_scoring_router.py",
       "tests/modules/test_m5_outbox_gate.py",
       "tests/modules/test_m6_adversarial_exam.py",
-      "tests/modules/test_m7_redblue_interview.py",
-      "tests/modules/test_m8_executive_dossier.py",
-      "tests/modules/test_m9_knowledge_hub.py"
+      "tests/modules/test_m7_redblue_interview.py"
     ],
     "intent_statement": "响应用户要求打造真正可交付的企业工作台：全模块图表化、M6 试卷批改清晰可读、M7 面试聊天记录清晰可读，并落地自学能力与 AI 意识等抽象能力评估",
     "next_direction": {
@@ -3067,7 +3037,7 @@
       "blockers": []
     },
     "owner": "agent",
-    "updated_at": "2026-12-27T06:07:58+00:00"
+    "updated_at": "2026-12-28T08:01:14+00:00"
   },
   "pending_amendments": [],
   "evidence": [
@@ -3633,6 +3603,58 @@
         "CD-002": "e9c2d56fc22d2b37",
         "CD-006": "c76a6825e758430b",
         "CD-007": "1829ba0811f88053"
+      }
+    },
+    {
+      "id": "EVD-021",
+      "track": "code",
+      "target_ids": [
+        "PRD-004",
+        "PRD-005",
+        "FN-006",
+        "FN-007",
+        "CD-006",
+        "CD-007"
+      ],
+      "command_or_method": "python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && dual vite build",
+      "result_summary": "34/34 模块测试全绿；修复 M6 交卷幂等+敏感评语剥离+交卷后409，修复 M7 防作弊前后端防抖去重+/turn空串422+完赛徽标",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-28T08:03:31+00:00",
+      "code_tree_sha256": "5d6e3b3bf24179b4",
+      "code_sha_by_target": {
+        "PRD-004": "9a2fae11bef69a3c",
+        "PRD-005": "5d6e3b3bf24179b4",
+        "FN-006": "357bf3a4dba53989",
+        "FN-007": "b531432f7899cb68",
+        "CD-006": "d2dcf744b00a508b",
+        "CD-007": "4b1226162c5c4969"
+      }
+    },
+    {
+      "id": "EVD-022",
+      "track": "function",
+      "target_ids": [
+        "PRD-004",
+        "PRD-005",
+        "FN-006",
+        "FN-007",
+        "CD-006",
+        "CD-007"
+      ],
+      "command_or_method": "live HTTPS regression probe on https://129.211.3.209/aihr/",
+      "result_summary": "线上实测：M6 重复交卷幂等、零泄露 design_notes/arch_feedback、交卷后 upload-zip/run-smoke 409；M7 空串/空白 /turn 422、3 次连发 WINDOW_BLUR 合并为 1 次 WARN；已保留 cand_674776af7c",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-28T08:03:32+00:00",
+      "code_tree_sha256": "5d6e3b3bf24179b4",
+      "code_sha_by_target": {
+        "PRD-004": "9a2fae11bef69a3c",
+        "PRD-005": "5d6e3b3bf24179b4",
+        "FN-006": "357bf3a4dba53989",
+        "FN-007": "b531432f7899cb68",
+        "CD-006": "d2dcf744b00a508b",
+        "CD-007": "4b1226162c5c4969"
       }
     }
   ],

@@ -48,7 +48,7 @@ def _make_zip_bytes(files: dict[str, str]) -> bytes:
     return buf.getvalue()
 
 
-def _mock_grader() -> OpenAICompatibleGateway:
+def _mock_grader(counter: dict[str, int] | None = None) -> OpenAICompatibleGateway:
     body = {
         "arch_breakdown": {"modularity": 9, "code_vs_prompt_boundary": 9, "agentops_hygiene": 7},
         "arch_feedback": "分层清晰，资金上限与超期均用确定性代码守住。",
@@ -56,22 +56,27 @@ def _mock_grader() -> OpenAICompatibleGateway:
         "qa_feedback": "三题均给出可执行边界与灰度红线。",
         "design_notes": ["采用 guardrails.py 硬校验金额上限", "上线前必测 503 降级与越权诱导"],
     }
+
+    def _handler(_r: httpx.Request) -> httpx.Response:
+        if counter is not None:
+            counter["n"] += 1
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": json.dumps(body, ensure_ascii=False)}}]},
+        )
+
     return OpenAICompatibleGateway(
         api_key="k",
         model="m",
-        transport=httpx.MockTransport(
-            lambda _r: httpx.Response(
-                200,
-                json={"choices": [{"message": {"content": json.dumps(body, ensure_ascii=False)}}]},
-            )
-        ),
+        transport=httpx.MockTransport(_handler),
     )
 
 
 def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path) -> None:
+    calls = {"n": 0}
     app = create_app(
         AIHRSettings(db_path=tmp_path / "m6.sqlite3", token_secret="sec_m6"),
-        llm_gateway=_mock_grader(),
+        llm_gateway=_mock_grader(calls),
     )
     client = TestClient(app)
 
@@ -191,15 +196,43 @@ def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path
     assert body["passed"] is True
     assert "next_interview_path" in body
     assert body["basic_telemetry"]["note_only"] is True
+    # 候选人端严禁泄露内部评语与追问提纲
+    for secret_key in ("design_notes", "part1_test_breakdown", "arch_feedback", "design_feedback"):
+        assert secret_key not in body
+    res_get = client.get(f"/api/m6/sessions/{tok_a}/result")
+    assert res_get.status_code == 200
+    for secret_key in ("design_notes", "part1_test_breakdown", "arch_feedback", "design_feedback"):
+        assert secret_key not in res_get.json()
+
+    # 严格幂等：重复提交不得重跑 LLM，返回同一封存分数
+    assert calls["n"] == 1
+    sub_dup = client.post(
+        f"/api/m6/sessions/{tok_a}/submit",
+        json={"design_answers": {"Q1": "篡改重试", "Q2": "x", "Q3": "y"}},
+    )
+    assert sub_dup.status_code == 200
+    assert sub_dup.json()["exam_total_score"] == 100.0
+    assert calls["n"] == 1
+
+    # 交卷后严禁再上传 .zip 或跑自测（HTTP 409）
+    assert client.post(
+        f"/api/m6/sessions/{tok_a}/upload-zip",
+        files={"file": ("again.zip", good_zip, "application/zip")},
+    ).status_code == 409
+    assert client.post(f"/api/m6/sessions/{tok_a}/run-smoke", json={}).status_code == 409
+
     assert any(e.event_type.value == "exam.graded" for e in app.state.handoff_bus.list_events("c_alpha"))
 
-    # 8. 管理端电子试卷返回多文件与 tool_trace
+    # 8. 管理端电子试卷返回多文件、tool_trace 与内部评语/追问提纲
     paper_a = client.get("/api/m6/admin/papers/c_alpha")
     assert paper_a.status_code == 200
     pd = paper_a.json()
     assert set(ref_files.keys()).issubset(set(pd["project_files"].keys()))
     assert pd["blackbox_score"] == 45.0
     assert pd["arch_review_score"] == 25.0
+    assert pd["arch_feedback"]
+    assert pd["design_feedback"]
+    assert pd["design_notes"]
     assert any(c.get("tool_trace") for c in pd["cases"])
     assert pd["design_breakdown"]["Q1"] == 10
     assert client.get("/api/m6/admin/papers/not_exist_cid").status_code == 404

@@ -8,7 +8,7 @@ import uuid
 from typing import Any, Callable
 
 from aihr.kernel.db_core import SQLiteKernel
-from aihr.kernel.depot import EnvelopeDepot
+from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError
 from aihr.kernel.envelopes import ExamAssessmentEnvelope, HandoffEventType, HardGateCheckInput
 from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
@@ -146,6 +146,12 @@ class ExamService:
             self.start_session(token)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
+        if sess["exam_status"] in ("GRADED", "EXPIRED"):
+            raise HandoffPreconditionError(
+                missing_stage="M6 ExamSession",
+                expected_status="IN_PROGRESS",
+                detail="本次笔试已交卷或已过期，不可再修改文件或上传项目包",
+            )
         extracted = extract_uploaded_zip_bytes(raw_bytes)
         internal = dict(sess["internal"])
         internal["project_files"] = extracted
@@ -175,6 +181,12 @@ class ExamService:
             self.start_session(token)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
+        if sess["exam_status"] in ("GRADED", "EXPIRED"):
+            raise HandoffPreconditionError(
+                missing_stage="M6 ExamSession",
+                expected_status="IN_PROGRESS",
+                detail="本次笔试已交卷或已过期，不可再修改文件或运行自测",
+            )
         internal = dict(sess["internal"])
         files = self._normalize_files(internal, project_files, code)
         internal["project_files"] = files
@@ -220,6 +232,9 @@ class ExamService:
             self.start_session(token)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
+        # 严格幂等：已交卷或已过期直接返回原封存结果，严禁重跑沙箱或大模型刷分烧 Token
+        if sess["exam_status"] in ("GRADED", "EXPIRED") and sess["envelope"] is not None:
+            return sess["envelope"]
 
         blueprint = self.depot.require_blueprint(inv.job_slug)
         internal = dict(sess["internal"])

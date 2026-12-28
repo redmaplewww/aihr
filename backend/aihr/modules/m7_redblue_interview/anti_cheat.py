@@ -1,12 +1,44 @@
 # TRACE: M7-FN-04 / M7-DES-04 / M7-IMPL-04 / M7-DEMO-03 -> docs/modules/M7-redblue-interview/functional.md
-"""M7 三位一体前端防作弊护栏聚合器（禁复制水印 / 输入法焦点分屏 / 全屏防切屏）。"""
+"""M7 三位一体前端防作弊护栏聚合器（禁复制水印 / 输入法焦点分屏 / 全屏防切屏 + 同类事件时间窗去重）。"""
 
 from __future__ import annotations
+
+from datetime import datetime
 
 from aihr.kernel.envelopes import AntiCheatEvent, FocusViolationLevel, InterviewFocusPolicy
 
 _HEAVY_EVENTS = {"FULLSCREEN_EXIT", "WINDOW_BLUR", "SPLIT_SCREEN_SUSPECTED"}
 _LIGHT_EVENTS = {"COPY_BLOCKED", "PASTE_BLOCKED", "IME_ANOMALY"}
+DEDUP_WINDOW_SECONDS = 4.0
+
+
+def _parse_iso_ts(raw: str) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def deduplicate_anti_cheat_events(
+    events: list[AntiCheatEvent],
+    window_seconds: float = DEDUP_WINDOW_SECONDS,
+) -> list[AntiCheatEvent]:
+    """按 event_type 对短时间窗（默认 4 秒）内重复触发的噪声事件做合并去重，不同类型事件互不影响。"""
+    kept: list[AntiCheatEvent] = []
+    last_kept_ts: dict[str, datetime] = {}
+    for ev in events:
+        ts = _parse_iso_ts(ev.occurred_at)
+        prev_ts = last_kept_ts.get(ev.event_type)
+        if ts is not None and prev_ts is not None:
+            delta = (ts - prev_ts).total_seconds()
+            if 0.0 <= delta < window_seconds:
+                continue
+        kept.append(ev)
+        if ts is not None:
+            last_kept_ts[ev.event_type] = ts
+    return kept
 
 
 def evaluate_focus_violation(
@@ -14,8 +46,9 @@ def evaluate_focus_violation(
     policy: InterviewFocusPolicy,
 ) -> tuple[FocusViolationLevel, bool, str]:
     """根据 M1 岗位切屏策略评定 CLEAN | WARN | CRITICAL 及是否触发自动收卷。"""
-    heavy_count = sum(1 for e in events if e.event_type in _HEAVY_EVENTS)
-    light_count = sum(1 for e in events if e.event_type in _LIGHT_EVENTS)
+    effective_events = deduplicate_anti_cheat_events(events)
+    heavy_count = sum(1 for e in effective_events if e.event_type in _HEAVY_EVENTS)
+    light_count = sum(1 for e in effective_events if e.event_type in _LIGHT_EVENTS)
     total_weighted = heavy_count + (light_count // 2)
 
     if heavy_count >= policy.critical_limit or total_weighted >= policy.critical_limit + 1:

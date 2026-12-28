@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from aihr.kernel.envelopes import AntiCheatEvent
 
@@ -15,6 +15,14 @@ from .service import InterviewService
 
 class InterviewTurnRequest(BaseModel):
     answer: str
+
+    @field_validator("answer")
+    @classmethod
+    def _reject_blank_answer(cls, v: str) -> str:
+        cleaned = (v or "").strip()
+        if not cleaned:
+            raise ValueError("回答内容不能为空或仅包含空白字符")
+        return cleaned
 
 
 def build_m7_router(service: InterviewService) -> APIRouter:

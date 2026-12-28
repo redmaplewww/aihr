@@ -120,6 +120,11 @@ def test_m7_tc_02_03_04_holistic_freeflow_portrait_and_anti_cheat(tmp_path: Path
     assert "current_intent_tag" not in start
     assert "person_portrait" not in start
 
+    # 空串与纯空白回答必须返回 HTTP 422，不得浪费模型调用或推进轮次
+    assert client.post(f"/api/m7/sessions/{tok}/turn", json={"answer": ""}).status_code == 422
+    assert client.post(f"/api/m7/sessions/{tok}/turn", json={"answer": "   \n\t  "}).status_code == 422
+    assert client.get(f"/api/m7/sessions/{tok}").json()["turn_count"] == 0
+
     # 多轮自由交锋：覆盖空话回避、扎实原理、诚实自省、AI习惯、糟糕提议驳斥
     answers = [
         "挺好的",
@@ -187,3 +192,32 @@ def test_m7_tc_02_03_04_holistic_freeflow_portrait_and_anti_cheat(tmp_path: Path
 
     for sid in ("M7-DEMO-01", "M7-DEMO-02", "M7-DEMO-03"):
         assert client.post(f"/api/m7/demos/{sid}").status_code == 200
+
+
+def test_m7_anti_cheat_time_window_dedup_prevents_false_critical(tmp_path: Path) -> None:
+    from aihr.kernel.envelopes import AntiCheatEvent, InterviewFocusPolicy
+    from aihr.modules.m7_redblue_interview.anti_cheat import evaluate_focus_violation
+
+    app = create_app(AIHRSettings(db_path=tmp_path / "m7_ac.sqlite3", token_secret="sec_m7"))
+    client = TestClient(app)
+    tok = _issue_interview_token(app, "c_ac", status="SENT")
+    client.post(f"/api/m7/sessions/{tok}/start")
+
+    # 同一秒内连发 3 次 WINDOW_BLUR -> 应合并为 1 次（WARN，绝不误判 CRITICAL）
+    ts = "2026-12-28T08:00:00+00:00"
+    r1 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "blur", "occurred_at": ts}).json()
+    r2 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "hidden", "occurred_at": "2026-12-28T08:00:00.500000+00:00"}).json()
+    r3 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "return", "occurred_at": "2026-12-28T08:00:02+00:00"}).json()
+    assert r1["deduplicated"] is False and r1["event_count"] == 1
+    assert r2["deduplicated"] is True and r2["event_count"] == 1
+    assert r3["deduplicated"] is True and r3["event_count"] == 1
+    assert r3["focus_violation_level"] == "WARN"
+
+    # 间隔 > 5s 的 3 次独立切窗 -> 正常升级 CRITICAL
+    spaced = [
+        AntiCheatEvent(event_type="WINDOW_BLUR", detail="1", occurred_at="2026-12-28T08:00:00+00:00"),
+        AntiCheatEvent(event_type="WINDOW_BLUR", detail="2", occurred_at="2026-12-28T08:00:06+00:00"),
+        AntiCheatEvent(event_type="WINDOW_BLUR", detail="3", occurred_at="2026-12-28T08:00:12+00:00"),
+    ]
+    lvl, _, _ = evaluate_focus_violation(spaced, InterviewFocusPolicy(warn_limit=1, critical_limit=3))
+    assert lvl.value == "CRITICAL"

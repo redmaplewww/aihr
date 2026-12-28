@@ -79,7 +79,11 @@ export function InterviewPage({ token }: { token: string }) {
     <div className="studio-shell" style={{ maxWidth: 860 }}>
       <header className="studio-topbar">
         <h1 className="studio-brand">免摄像头技术深聊</h1>
-        {state && <span className="status-tag pass">第 {state.turn_count + 1} 轮</span>}
+        {state && (
+          <span className="status-tag pass">
+            {state.interview_status === "COMPLETED" ? "面试已完成" : `第 ${state.turn_count + 1} 轮`}
+          </span>
+        )}
       </header>
       {err && <div className="error-banner">{err}</div>}
 
