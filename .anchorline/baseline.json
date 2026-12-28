@@ -5,7 +5,7 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 50,
+    "revision": 53,
     "baseline_version": "v2.9",
     "sandbox_whitelist": [
       "scratch/**",
@@ -25,7 +25,7 @@
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-28T08:03:32+00:00"
+    "updated_at": "2026-12-28T08:23:16+00:00"
   },
   "boundaries": [
     {
@@ -2970,14 +2970,21 @@
   "annotations": [],
   "current_focus": {
     "active_node_ids": [
+      "PRD-002",
       "PRD-004",
       "PRD-005",
+      "FN-002",
       "FN-006",
       "FN-007",
+      "FN-008",
+      "FN-009",
+      "CD-002",
       "CD-006",
-      "CD-007"
+      "CD-007",
+      "CD-008",
+      "CD-009"
     ],
-    "active_summary": "修复 M6 交卷幂等与敏感评语泄露、M7 防作弊前后端防抖去重与 /turn 空串 422 校验，并同步 129 生产环境",
+    "active_summary": "全量修复 15 项代码审计缺陷（M6 沙箱防伪造/超时锁/并发锁/ZIP炸弹/LLM容错、M7 /finish防泄露与幂等/防作弊时区500、M2公网单文件与邮箱强校验、前端刷新恢复与422解析）并同步129",
     "editing_scope_paths": [
       ".gitignore",
       ".mcp.json",
@@ -2990,27 +2997,36 @@
       "backend/aihr/modules/__init__.py",
       "backend/aihr/modules/m0_studio/**",
       "backend/aihr/modules/m1_blueprint_gates/**",
+      "backend/aihr/modules/m2_ingestion_redaction/**",
       "backend/aihr/modules/m3_static_forensics/**",
       "backend/aihr/modules/m5_outbox_gate/**",
       "backend/aihr/modules/m6_adversarial_exam/**",
       "backend/aihr/modules/m7_redblue_interview/**",
+      "backend/aihr/modules/m8_executive_dossier/**",
+      "backend/aihr/modules/m9_knowledge_hub/**",
       "docs/0*.md",
       "docs/modules/M0-kernel-studio/**",
       "docs/modules/M1-blueprint-gates/**",
+      "docs/modules/M2-ingestion-redaction/**",
       "docs/modules/M3-static-forensics/**",
       "docs/modules/M5-outbox-gate/**",
       "docs/modules/M6-adversarial-exam/**",
       "docs/modules/M7-redblue-interview/**",
+      "docs/modules/M8-executive-dossier/**",
+      "docs/modules/M9-knowledge-hub/**",
       "frontend/index.html",
       "frontend/package.json",
       "frontend/src/App.tsx",
       "frontend/src/kernel/**",
       "frontend/src/main.tsx",
       "frontend/src/modules/m1_blueprint_gates/**",
+      "frontend/src/modules/m2_ingestion_redaction/**",
       "frontend/src/modules/m3_static_forensics/**",
       "frontend/src/modules/m5_outbox_gate/**",
       "frontend/src/modules/m6_adversarial_exam/**",
       "frontend/src/modules/m7_redblue_interview/**",
+      "frontend/src/modules/m8_executive_dossier/**",
+      "frontend/src/modules/m9_knowledge_hub/**",
       "frontend/tsconfig.json",
       "frontend/vite.config.mjs",
       "pyproject.toml",
@@ -3019,10 +3035,13 @@
       "tests/conftest.py",
       "tests/modules/test_m0_kernel_studio.py",
       "tests/modules/test_m1_blueprint_gates.py",
+      "tests/modules/test_m2_ingestion_redaction.py",
       "tests/modules/test_m3_static_forensics.py",
       "tests/modules/test_m5_outbox_gate.py",
       "tests/modules/test_m6_adversarial_exam.py",
-      "tests/modules/test_m7_redblue_interview.py"
+      "tests/modules/test_m7_redblue_interview.py",
+      "tests/modules/test_m8_executive_dossier.py",
+      "tests/modules/test_m9_knowledge_hub.py"
     ],
     "intent_statement": "响应用户要求打造真正可交付的企业工作台：全模块图表化、M6 试卷批改清晰可读、M7 面试聊天记录清晰可读，并落地自学能力与 AI 意识等抽象能力评估",
     "next_direction": {
@@ -3037,7 +3056,7 @@
       "blockers": []
     },
     "owner": "agent",
-    "updated_at": "2026-12-28T08:01:14+00:00"
+    "updated_at": "2026-12-28T08:14:38+00:00"
   },
   "pending_amendments": [],
   "evidence": [
@@ -3655,6 +3674,76 @@
         "FN-007": "b531432f7899cb68",
         "CD-006": "d2dcf744b00a508b",
         "CD-007": "4b1226162c5c4969"
+      }
+    },
+    {
+      "id": "EVD-023",
+      "track": "code",
+      "target_ids": [
+        "PRD-002",
+        "PRD-004",
+        "PRD-005",
+        "FN-002",
+        "FN-006",
+        "FN-007",
+        "FN-008",
+        "FN-009",
+        "CD-002",
+        "CD-006",
+        "CD-007",
+        "CD-008",
+        "CD-009"
+      ],
+      "command_or_method": "pytest -q --tb=short && tsc --noEmit && dual vite build",
+      "result_summary": "36/36 pytest 全绿，tsc 零错误，/ 与 /aihr/ 双模式构建通过（index-CdNAPQa3.js）",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-28T08:23:09+00:00",
+      "code_tree_sha256": "ecf807e548822de5",
+      "code_sha_by_target": {
+        "PRD-002": "6262f8f82b06b4ae",
+        "PRD-004": "11a6d3f19d1c2a64",
+        "PRD-005": "4a7b516f333cb6ab",
+        "FN-002": "3c161c72f8f115c7",
+        "FN-006": "37327d0e21a699e9",
+        "FN-007": "34ea47d5b05a69c0",
+        "FN-008": "62f03c2a8d6c5bdb",
+        "FN-009": "84303afe171a8fbd",
+        "CD-002": "418e66de03c8c2a6",
+        "CD-006": "a48f93552b4332b2",
+        "CD-007": "03c73e24c3acf541",
+        "CD-008": "9735c788f71839c9",
+        "CD-009": "3330aefe0cd3923c"
+      }
+    },
+    {
+      "id": "EVD-024",
+      "track": "function",
+      "target_ids": [
+        "PRD-002",
+        "PRD-004",
+        "PRD-005",
+        "FN-002",
+        "FN-006",
+        "FN-007",
+        "FN-008",
+        "FN-009"
+      ],
+      "command_or_method": "129 线上探活：HEALTH=200、APPLY=200(index-CdNAPQa3.js)、STUDIO=403、ZIP/EXE=400",
+      "result_summary": "15项安全与交互缺陷全部修复并同步至 129 生产环境验证通过",
+      "artifact_path": "",
+      "passed": true,
+      "recorded_at": "2026-12-28T08:23:16+00:00",
+      "code_tree_sha256": "ecf807e548822de5",
+      "code_sha_by_target": {
+        "PRD-002": "6262f8f82b06b4ae",
+        "PRD-004": "11a6d3f19d1c2a64",
+        "PRD-005": "4a7b516f333cb6ab",
+        "FN-002": "3c161c72f8f115c7",
+        "FN-006": "37327d0e21a699e9",
+        "FN-007": "34ea47d5b05a69c0",
+        "FN-008": "62f03c2a8d6c5bdb",
+        "FN-009": "84303afe171a8fbd"
       }
     }
   ],

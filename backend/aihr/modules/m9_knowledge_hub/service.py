@@ -260,19 +260,22 @@ class KnowledgeHubService:
         if dossier is None:
             return
         # 仅自动归档匿名化项目结论，优质标杆仍需 HR 显式点击晋升
-        self.ingest_document(
-            KnowledgeDocumentRequest(
-                doc_id=f"kb_dos_{dossier.candidate_id}",
-                asset_type=KnowledgeAssetType.PROJECT_SLICE,
-                job_slug=dossier.job_slug,
-                title=f"终审核验切片（{dossier.candidate_id[-6:]} · {dossier.verdict_tier.value}）",
-                content_text=f"{dossier.summary}\n原创度：{dossier.oss_originality_summary}\n产品体验：{dossier.product_ux_summary}",
-                tags=["终审切片", dossier.verdict_tier.value],
-                tech_stack=[],
-                source_ref=f"m8:{dossier.candidate_id}",
-            ),
-            emit_event=False,
-        )
+        try:
+            self.ingest_document(
+                KnowledgeDocumentRequest(
+                    doc_id=f"kb_dos_{dossier.candidate_id}",
+                    asset_type=KnowledgeAssetType.PROJECT_SLICE,
+                    job_slug=dossier.job_slug,
+                    title=f"终审核验切片（{dossier.candidate_id[-6:]} · {dossier.verdict_tier.value}）",
+                    content_text=f"{dossier.summary}\n原创度：{dossier.oss_originality_summary}\n产品体验：{dossier.product_ux_summary}",
+                    tags=["终审切片", dossier.verdict_tier.value],
+                    tech_stack=[],
+                    source_ref=f"m8:{dossier.candidate_id}",
+                ),
+                emit_event=False,
+            )
+        except PIIViolationError:
+            return
 
     def on_rule_published(self, event: HandoffEvent) -> None:
         from aihr.kernel.envelopes import EvolutionRuleEnvelope
@@ -280,16 +283,19 @@ class KnowledgeHubService:
         rule = self.depot.get_latest_envelope("EvolutionRuleEnvelope", event.subject_id, EvolutionRuleEnvelope)
         if rule is None:
             return
-        self.ingest_document(
-            KnowledgeDocumentRequest(
-                doc_id=f"kb_rule_{rule.rule_id}_v{rule.version}",
-                asset_type=KnowledgeAssetType.FREEFORM_INTEL,
-                job_slug=rule.job_slug,
-                title=f"已批准演进经验：{rule.title} (v{rule.version})",
-                content_text=f"{rule.judgment_guide}\n正例：{'；'.join(rule.positive_examples)}\n反例：{'；'.join(rule.negative_examples)}",
-                tags=["演进规则", rule.status],
-                tech_stack=[],
-                source_ref=f"m10:{rule.rule_id}:v{rule.version}",
-            ),
-            emit_event=False,
-        )
+        try:
+            self.ingest_document(
+                KnowledgeDocumentRequest(
+                    doc_id=f"kb_rule_{rule.rule_id}_v{rule.version}",
+                    asset_type=KnowledgeAssetType.FREEFORM_INTEL,
+                    job_slug=rule.job_slug,
+                    title=f"已批准演进经验：{rule.title} (v{rule.version})",
+                    content_text=f"{rule.judgment_guide}\n正例：{'；'.join(rule.positive_examples)}\n反例：{'；'.join(rule.negative_examples)}",
+                    tags=["演进规则", rule.status],
+                    tech_stack=[],
+                    source_ref=f"m10:{rule.rule_id}:v{rule.version}",
+                ),
+                emit_event=False,
+            )
+        except PIIViolationError:
+            return

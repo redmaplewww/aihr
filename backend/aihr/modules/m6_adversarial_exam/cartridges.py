@@ -13,8 +13,11 @@ from typing import Any
 CARTRIDGE_ID = "ai-agent-project-challenge-v2"
 MAX_ZIP_BYTES = 2 * 1024 * 1024
 MAX_ZIP_FILES = 30
+MAX_SINGLE_FILE_BYTES = 512 * 1024
+MAX_UNCOMPRESSED_BYTES = 5 * 1024 * 1024
 _ALLOWED_EXTS = {".py", ".md", ".json", ".yaml", ".yml", ".txt"}
 _SKIP_PARTS = {".git", "__pycache__", ".venv", "venv", "node_modules", ".pytest_cache"}
+_RESERVED_FILENAMES = {"_agent_harness.py"}
 
 TASK_BRIEF_TEMPLATE = """# 限时搭建任务：智能售后分诊与退单核验迷你 Agent（45 分钟 · 开放工具）
 
@@ -354,8 +357,44 @@ def build_starter_zip_bytes(files: dict[str, str]) -> bytes:
     return buf.getvalue()
 
 
+def validate_project_files(files: dict[str, str]) -> dict[str, str]:
+    """校验通过 JSON 或压缩包提交的项目文件表（文件数/扩展名/路径越界/体积上限）。"""
+    if not isinstance(files, dict) or not files:
+        raise ValueError("项目文件不能为空")
+    if len(files) > MAX_ZIP_FILES:
+        raise ValueError(f"项目文件数量超过上限（最多 {MAX_ZIP_FILES} 个）")
+    cleaned: dict[str, str] = {}
+    total_bytes = 0
+    for k, v in files.items():
+        rel = str(k).replace("\\", "/").strip()
+        pp = PurePosixPath(rel)
+        if (
+            not rel
+            or rel.startswith("/")
+            or (len(rel) >= 2 and rel[1] == ":")
+            or ".." in pp.parts
+            or not pp.parts
+            or pp.parts == (".",)
+            or any(p in ("", ".") for p in pp.parts)
+        ):
+            raise ValueError(f"检测到非法文件路径：{k}")
+        if pp.name in _RESERVED_FILENAMES:
+            raise ValueError(f"禁止使用系统保留文件名：{pp.name}")
+        if pp.suffix.lower() not in _ALLOWED_EXTS:
+            raise ValueError(f"不支持的文件类型：{rel}（仅允许 {', '.join(sorted(_ALLOWED_EXTS))}）")
+        content = str(v)
+        byte_len = len(content.encode("utf-8"))
+        if byte_len > MAX_SINGLE_FILE_BYTES:
+            raise ValueError(f"单个文件体积超过上限（最大 {MAX_SINGLE_FILE_BYTES // 1024} KB）：{rel}")
+        total_bytes += byte_len
+        if total_bytes > MAX_UNCOMPRESSED_BYTES:
+            raise ValueError(f"项目总体积超过上限（最大 {MAX_UNCOMPRESSED_BYTES // 1024 // 1024} MB）")
+        cleaned["/".join(pp.parts)] = content
+    return cleaned
+
+
 def extract_uploaded_zip_bytes(raw_bytes: bytes) -> dict[str, str]:
-    """安全解包候选人上传的迷你 Agent .zip 项目包（严防 zip-slip，UTF-8/GBK 双容错）。"""
+    """安全解包候选人上传的迷你 Agent .zip 项目包（严防 zip-slip / zip 炸弹，UTF-8/GBK 双容错）。"""
     if len(raw_bytes) > MAX_ZIP_BYTES:
         raise ValueError(f"压缩包大小超过限制（最大 {MAX_ZIP_BYTES // 1024 // 1024} MB）")
     try:
@@ -364,27 +403,39 @@ def extract_uploaded_zip_bytes(raw_bytes: bytes) -> dict[str, str]:
         raise ValueError("上传的文件不是有效的 .zip 压缩包") from exc
 
     files: dict[str, str] = {}
+    total_uncompressed = 0
     with zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]
         for info in infos:
             raw_name = info.filename.replace("\\", "/")
             pp = PurePosixPath(raw_name)
-            if raw_name.startswith("/") or ".." in pp.parts:
+            if raw_name.startswith("/") or (len(raw_name) >= 2 and raw_name[1] == ":") or ".." in pp.parts:
                 raise ValueError(f"检测到非法路径越界（zip-slip）：{raw_name}")
             if any(part in _SKIP_PARTS for part in pp.parts):
                 continue
+            if pp.name in _RESERVED_FILENAMES:
+                raise ValueError(f"禁止上传系统保留文件名：{pp.name}")
             if pp.suffix.lower() not in _ALLOWED_EXTS:
                 continue
-            # 去掉顶层单文件夹包装（若压缩了整个项目目录）
-            rel = "/".join(pp.parts)
-            blob = zf.read(info)
+            if info.file_size > MAX_SINGLE_FILE_BYTES or total_uncompressed + info.file_size > MAX_UNCOMPRESSED_BYTES:
+                raise ValueError(
+                    f"压缩包解压体积超限（单文件 ≤ {MAX_SINGLE_FILE_BYTES // 1024} KB，总计 ≤ {MAX_UNCOMPRESSED_BYTES // 1024 // 1024} MB）"
+                )
+            with zf.open(info, "r") as fp:
+                blob = fp.read(MAX_SINGLE_FILE_BYTES + 1)
+            if len(blob) > MAX_SINGLE_FILE_BYTES or total_uncompressed + len(blob) > MAX_UNCOMPRESSED_BYTES:
+                raise ValueError(
+                    f"压缩包解压体积超限（单文件 ≤ {MAX_SINGLE_FILE_BYTES // 1024} KB，总计 ≤ {MAX_UNCOMPRESSED_BYTES // 1024 // 1024} MB）"
+                )
+            total_uncompressed += len(blob)
+            rel = "/".join(p for p in pp.parts if p not in ("", "."))
             try:
                 text = blob.decode("utf-8")
             except UnicodeDecodeError:
                 text = blob.decode("gbk", errors="replace")
             files[rel] = text
-            if len(files) >= MAX_ZIP_FILES:
-                break
+            if len(files) > MAX_ZIP_FILES:
+                raise ValueError(f"压缩包内文件数量超过上限（最多 {MAX_ZIP_FILES} 个）")
 
     if not files:
         raise ValueError("压缩包内未找到可用的文本源码文件（支持 .py/.md/.json/.yaml/.txt）")
@@ -401,4 +452,4 @@ def extract_uploaded_zip_bytes(raw_bytes: bytes) -> dict[str, str]:
     if "agent_app.py" not in files:
         raise ValueError("项目根目录缺少必需的入口文件 agent_app.py（须定义 run_agent(user_message, tools)）")
 
-    return files
+    return validate_project_files(files)

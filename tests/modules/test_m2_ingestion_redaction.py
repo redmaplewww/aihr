@@ -168,3 +168,44 @@ def test_m2_public_apply_portal_and_lookup_guard(tmp_path: Path) -> None:
     )
     assert r_lk_ok.status_code == 200
     assert r_lk_ok.json()["portal"]["candidate_id"] == b1["candidate_id"]
+
+
+def test_m2_public_apply_rejects_zip_and_strict_email_verify(tmp_path: Path) -> None:
+    client, app = _make_client(tmp_path)
+
+    # 公网投递拒收 .zip、非法扩展名与空文件
+    zbuf = io.BytesIO()
+    with zipfile.ZipFile(zbuf, "w") as zf:
+        zf.writestr("a.md", "姓名：测试\n2023.01-2025.01 后端工程师".encode("utf-8"))
+    assert client.post(
+        "/api/m2/public/jobs/ai-agent-engineer/apply",
+        data={"name": "测试", "email": "a@example.com"},
+        files={"file": ("bundle.zip", zbuf.getvalue(), "application/zip")},
+    ).status_code == 400
+    assert client.post(
+        "/api/m2/public/jobs/ai-agent-engineer/apply",
+        data={"name": "测试", "email": "a@example.com"},
+        files={"file": ("malware.exe", b"MZ1234", "application/octet-stream")},
+    ).status_code == 400
+    assert client.post(
+        "/api/m2/public/jobs/ai-agent-engineer/apply",
+        data={"name": "测试", "email": "a@example.com"},
+        files={"file": ("empty.md", b"", "text/markdown")},
+    ).status_code == 400
+
+    # 邮箱核验严禁子串/非邮箱字符串绕过
+    raw = "姓名：周远\n邮箱：ba@example.com\n熟练掌握 Python 与 Agent 编排开发".encode("utf-8")
+    r_word = client.post(
+        "/api/m2/import",
+        data={"job_slug": "ai-agent-engineer", "submitted_email": "python"},
+        files={"file": ("w.md", raw)},
+    )
+    assert app.state.depot.require_parsed_resume(r_word.json()["items"][0]["candidate_id"]).identity_vault.email_verified is False
+
+    raw2 = "姓名：周远\n邮箱：realuser@example.com\n2023.01-2025.01 独立开发工具调用服务".encode("utf-8")
+    r_sub = client.post(
+        "/api/m2/import",
+        data={"job_slug": "ai-agent-engineer", "submitted_email": "user@example.com"},
+        files={"file": ("s.md", raw2)},
+    )
+    assert app.state.depot.require_parsed_resume(r_sub.json()["items"][0]["candidate_id"]).identity_vault.email_verified is False

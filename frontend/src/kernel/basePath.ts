@@ -40,3 +40,27 @@ export function installBasePathFetchInterceptor(): void {
     return origFetch(input, init);
   };
 }
+
+export function formatApiError(body: unknown, fallback: string): string {
+  if (body && typeof body === "object" && "detail" in body) {
+    const detail = (body as { detail?: unknown }).detail;
+    if (typeof detail === "string" && detail.trim()) {
+      return detail.trim();
+    }
+    if (Array.isArray(detail)) {
+      const msgs = detail
+        .map((item) => {
+          if (typeof item === "string") return item.trim();
+          if (item && typeof item === "object" && "msg" in item) {
+            return String((item as { msg?: unknown }).msg || "").replace(/^Value error,\s*/i, "").trim();
+          }
+          return "";
+        })
+        .filter(Boolean);
+      if (msgs.length > 0) {
+        return msgs.join("；");
+      }
+    }
+  }
+  return fallback;
+}

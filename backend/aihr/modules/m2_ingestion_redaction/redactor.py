@@ -28,14 +28,18 @@ def build_dual_views_and_verify_email(
     text = raw.visible_text or ""
 
     found_emails = [e.strip() for e in _EMAIL_RE.findall(text)]
+    found_email_set = {e.lower() for e in found_emails}
     primary_email = (submitted_email or "").strip() or (found_emails[0] if found_emails else "")
 
     email_verified = False
     verify_reason = "未提供或原文未检测到邮箱"
     if primary_email:
-        if primary_email.lower() in text.lower():
+        if not _EMAIL_RE.fullmatch(primary_email):
+            email_verified = False
+            verify_reason = "提交邮箱格式非法，已阻断自动发信待人工核对"
+        elif primary_email.lower() in found_email_set:
             email_verified = True
-            verify_reason = "邮箱已在简历可见原文中逐字命中"
+            verify_reason = "邮箱已在简历可见原文中精确命中"
         else:
             email_verified = False
             verify_reason = "提交邮箱未在简历可见原文中出现，已阻断自动发信待人工核对"

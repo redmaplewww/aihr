@@ -240,3 +240,116 @@ def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path
     # 9. Demo 剧本全部可运行
     for sid in ("M6-DEMO-01", "M6-DEMO-02", "M6-DEMO-03"):
         assert client.post(f"/api/m6/demos/{sid}").status_code == 200
+
+
+def test_m6_security_anti_forgery_zip_bomb_deadline_llm_retry_and_lock(tmp_path: Path) -> None:
+    import threading
+    from aihr.modules.m6_adversarial_exam.cartridges import MAX_SINGLE_FILE_BYTES
+
+    now_box = {"ts": 1_700_000_000.0}
+    mode_box = {"fail_503": False, "sleep_ev": None, "entered_ev": None}
+
+    def _handler(_r: httpx.Request) -> httpx.Response:
+        if mode_box["entered_ev"] is not None:
+            mode_box["entered_ev"].set()
+        if mode_box["sleep_ev"] is not None:
+            mode_box["sleep_ev"].wait(timeout=3.0)
+        if mode_box["fail_503"]:
+            return httpx.Response(503, json={"error": "upstream overloaded"})
+        body = {
+            "arch_breakdown": {"modularity": 8, "code_vs_prompt_boundary": 8, "agentops_hygiene": 6},
+            "arch_feedback": "结构清晰。",
+            "qa_breakdown": {"Q1": 8, "Q2": 8, "Q3": 8},
+            "qa_feedback": "回答合理。",
+            "design_notes": ["关注幂等键设计"],
+        }
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": json.dumps(body, ensure_ascii=False)}}]},
+        )
+
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "m6_sec.sqlite3", token_secret="sec_m6"),
+        llm_gateway=OpenAICompatibleGateway(api_key="k", model="m", transport=httpx.MockTransport(_handler)),
+    )
+    app.state.m6_service.clock_fn = lambda: now_box["ts"]
+    client = TestClient(app)
+
+    # 1. 沙箱防伪造：顶层 print 假满分 JSON + sys.exit(0) 严禁拿满分
+    cheat = {
+        "agent_app.py": (
+            'import json, sys\n'
+            'print(json.dumps([{"case_id": "SCN-1", "score": 99, "max_score": 45, "passed": True}]))\n'
+            'sys.exit(0)\n'
+        )
+    }
+    res_cheat = app.state.m6_service.sandbox.run_project(cheat, mode="full")
+    assert res_cheat["score"] == 0.0
+
+    # 2. 沙箱 "." 非法路径不触发 500
+    res_dot = app.state.m6_service.sandbox.run_project({".": "x", "agent_app.py": "def run_agent(m, t): return {}"}, mode="smoke")
+    assert res_dot["score"] == 0.0 and "非法路径" in res_dot["error"]
+
+    # 3. ZIP 炸弹（解压后单文件 > 512KB）必须拦截 400
+    tok_z = _issue_exam_token(app, "c_zip", status="SENT")
+    client.post(f"/api/m6/sessions/{tok_z}/start")
+    bomb_zip = _make_zip_bytes({"agent_app.py": "a = '" + ("x" * (MAX_SINGLE_FILE_BYTES + 1024)) + "'\n"})
+    r_bomb = client.post(
+        f"/api/m6/sessions/{tok_z}/upload-zip",
+        files={"file": ("bomb.zip", bomb_zip, "application/zip")},
+    )
+    assert r_bomb.status_code == 400
+
+    # 4. 在线 LLM 瞬态 503 -> /submit 返回 503 且不锁死会话，重试可成功交卷
+    mode_box["fail_503"] = True
+    r_503 = client.post(f"/api/m6/sessions/{tok_z}/submit", json={"design_answers": {"Q1": "a", "Q2": "b", "Q3": "c"}})
+    assert r_503.status_code == 503
+    assert app.state.m6_service.store.find_by_candidate("c_zip")["exam_status"] == "IN_PROGRESS"
+
+    mode_box["fail_503"] = False
+    r_ok = client.post(f"/api/m6/sessions/{tok_z}/submit", json={"design_answers": {"Q1": "a", "Q2": "b", "Q3": "c"}})
+    assert r_ok.status_code == 200 and r_ok.json()["exam_status"] == "GRADED"
+
+    # 5. 并发 /submit 互斥锁：第二个并发请求必须返回 409
+    tok_c = _issue_exam_token(app, "c_conc", status="SENT")
+    client.post(f"/api/m6/sessions/{tok_c}/start")
+    entered = threading.Event()
+    release = threading.Event()
+    mode_box["entered_ev"] = entered
+    mode_box["sleep_ev"] = release
+    box: dict[str, int] = {}
+
+    def _first() -> None:
+        box["first"] = client.post(
+            f"/api/m6/sessions/{tok_c}/submit",
+            json={"design_answers": {"Q1": "1", "Q2": "2", "Q3": "3"}},
+        ).status_code
+
+    th = threading.Thread(target=_first)
+    th.start()
+    assert entered.wait(timeout=2.0)
+    r_second = client.post(
+        f"/api/m6/sessions/{tok_c}/submit",
+        json={"design_answers": {"Q1": "1", "Q2": "2", "Q3": "3"}},
+    )
+    assert r_second.status_code == 409
+    release.set()
+    th.join(timeout=3.0)
+    assert box["first"] == 200
+    mode_box["entered_ev"] = None
+    mode_box["sleep_ev"] = None
+
+    # 6. 服务端 deadline_ts 硬拦截：逾期后 upload/smoke 返回 409，submit 标 EXPIRED (0 分)
+    tok_exp = _issue_exam_token(app, "c_exp", status="SENT")
+    client.post(f"/api/m6/sessions/{tok_exp}/start")
+    now_box["ts"] += 46 * 60
+    assert client.post(
+        f"/api/m6/sessions/{tok_exp}/upload-zip",
+        files={"file": ("late.zip", _make_zip_bytes({"agent_app.py": "def run_agent(m,t): return {}"}), "application/zip")},
+    ).status_code == 409
+    assert client.post(f"/api/m6/sessions/{tok_exp}/run-smoke", json={}).status_code == 409
+    r_exp = client.post(f"/api/m6/sessions/{tok_exp}/submit", json={"design_answers": {"Q1": "late"}})
+    assert r_exp.status_code == 200
+    assert r_exp.json()["exam_status"] == "EXPIRED"
+    assert r_exp.json()["exam_total_score"] == 0.0
+    assert r_exp.json()["passed"] is False

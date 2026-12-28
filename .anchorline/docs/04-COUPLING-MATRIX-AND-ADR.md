@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: 0cb7ec621206a563e9df5b34cf9f9b4b88bb5db70dba540b259a4277d0a78a24 -->
-<!-- anchorline-doc-sha256: bd34561c07cd2c163b84b49946c8b51046be99067ce0f029ccf3c39fa8632bd2 -->
+<!-- anchorline-source-sha256: adb5ca327b209a4799de9899cfee2f814110793007b633ebd43a727fab608fe9 -->
+<!-- anchorline-doc-sha256: 8e6e3c77827680f9877574ee5408a497e958c3240e39e3c4dda5b1c57760f8ea -->
 # 04 · 代码·功能·产品三维耦合矩阵与受控变更日志
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r50` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r53` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 全链路三维耦合追踪表 (`Product ↔ Function ↔ Workflow/Prompt ↔ Code`)
@@ -43,8 +43,6 @@ _暂无待审或已裁决的 `PAMD-*` 变更单。_
 
 | 证据 ID | 验证轨道 | 覆盖节点 | 执行命令 / 验证方法 | 结果摘要 | 结论 |
 | --- | --- | --- | --- | --- | --- |
-| `EVD-003` | `product` | `PRD-001` | `browser subagent QA on http://127.0.0.1:8765/studio` | 浏览器实测 6/6 全过，零 console 报错、零失败请求：纯中文 11 模块衔接图、点击交接边原生弹窗、四格面板回放 M0-DEMO-01..04、待开发模块诚实提示、系统运行状态弹窗显示 WAL 与 m0_* 表及 3 个只读端口。 | **PASS** |
-| `EVD-004` | `code` | `CD-000` | `tsc --noEmit && vite build && python -m compileall -q backend tests run_server.py && python -m pytest tests/modules/test_m0_kernel_studio.py -v --tb=short` | M0 内核与总控台源码编译通过（tsc 0 错、vite build 362ms、compileall 0 错），docs/01-TRACEABILITY-INDEX.md 锚点对齐且 AGENTS.md 同步后 6/6 pytest 全绿（0.56s）。 | **PASS** |
 | `EVD-005` | `function` | `FN-000` | `python -m pytest tests/modules/test_m0_kernel_studio.py -v --tb=short` | M0-TC-01..05 全量通过（10 类不可变信封、HandoffBus 级联/停靠、三大只读端口、409 前置阻断、HMAC 隔离与 LLM 严格异常分类）及源码 # TRACE: 锚点核验 6/6 全绿。 | **PASS** |
 | `EVD-006` | `product` | `PRD-001` | `浏览器子代理端到端交互验真 http://127.0.0.1:8765/studio（纯中文四格演示、11 模块拓扑、409 拦截弹窗、零控制台报错）` | 11 模块拓扑与三大只读端口连线清晰展示，四格分步沙盘演示通过，HTTP 409 前置阻断弹窗正常，6/6 项界面验真全部通过，零控制台与网络错误。 | **PASS** |
 | `EVD-007` | `code` | `CD-000, CD-001, CD-002, CD-003, CD-004, CD-005, CD-006, CD-007, CD-008, CD-009, CD-010` | `python -m compileall -q backend run_server.py && tsc --noEmit && vite build && python -m pytest tests/modules/ -v --tb=short` | M0..M10 全部 11 模块前后端编译通过（tsc 0 错、vite build 215ms、22 张分模块隔离 SQLite 表、3 大只读端口全部挂载），31/31 pytest 全绿（11.80s）。 | **PASS** |
@@ -63,3 +61,5 @@ _暂无待审或已裁决的 `PAMD-*` 变更单。_
 | `EVD-020` | `function` | `PRD-002, PRD-004, PRD-005, FN-002, FN-006, FN-007, CD-002, CD-006, CD-007` | `live HTTPS E2E on https://129.211.3.209/aihr/` | 40ms 秒级投递回执 -> 42.2s 流式初筛 EXAM_READY -> 脚手架下载/.zip上传阅卷 86/100 (黑盒45/架构21/问答20) -> INTERVIEW_READY -> M7 开场；/aihr/studio 与管理接口全 403；测试数据已清空 | **PASS** |
 | `EVD-021` | `code` | `PRD-004, PRD-005, FN-006, FN-007, CD-006, CD-007` | `python -m pytest tests/modules/ -q --tb=short && tsc --noEmit && dual vite build` | 34/34 模块测试全绿；修复 M6 交卷幂等+敏感评语剥离+交卷后409，修复 M7 防作弊前后端防抖去重+/turn空串422+完赛徽标 | **PASS** |
 | `EVD-022` | `function` | `PRD-004, PRD-005, FN-006, FN-007, CD-006, CD-007` | `live HTTPS regression probe on https://129.211.3.209/aihr/` | 线上实测：M6 重复交卷幂等、零泄露 design_notes/arch_feedback、交卷后 upload-zip/run-smoke 409；M7 空串/空白 /turn 422、3 次连发 WINDOW_BLUR 合并为 1 次 WARN；已保留 cand_674776af7c | **PASS** |
+| `EVD-023` | `code` | `PRD-002, PRD-004, PRD-005, FN-002, FN-006, FN-007, FN-008, FN-009, CD-002, CD-006, CD-007, CD-008, CD-009` | `pytest -q --tb=short && tsc --noEmit && dual vite build` | 36/36 pytest 全绿，tsc 零错误，/ 与 /aihr/ 双模式构建通过（index-CdNAPQa3.js） | **PASS** |
+| `EVD-024` | `function` | `PRD-002, PRD-004, PRD-005, FN-002, FN-006, FN-007, FN-008, FN-009` | `129 线上探活：HEALTH=200、APPLY=200(index-CdNAPQa3.js)、STUDIO=403、ZIP/EXE=400` | 15项安全与交互缺陷全部修复并同步至 129 生产环境验证通过 | **PASS** |

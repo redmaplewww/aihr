@@ -1,5 +1,6 @@
 // TRACE: M7-FN-01..04 / M7-IMPL-01..04 -> docs/modules/M7-redblue-interview/functional.md
 import { useEffect, useRef, useState } from "react";
+import { formatApiError } from "../../kernel/basePath";
 import { attachThreeInOneAntiCheat, type GuardReport } from "./AntiCheatGuard";
 import { WatermarkedQuestionCanvas } from "./WatermarkedQuestionCanvas";
 
@@ -17,6 +18,7 @@ interface InterviewState {
 
 export function InterviewPage({ token }: { token: string }) {
   const [started, setStarted] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [state, setState] = useState<InterviewState | null>(null);
   const [answer, setAnswer] = useState("");
   const [sending, setSending] = useState(false);
@@ -24,12 +26,35 @@ export function InterviewPage({ token }: { token: string }) {
   const [err, setErr] = useState("");
   const isComposingRef = useRef(false);
 
+  async function refreshSession() {
+    const r = await fetch(`/api/m7/sessions/${encodeURIComponent(token)}`);
+    if (!r.ok) return null;
+    const body = (await r.json().catch(() => null)) as InterviewState | null;
+    if (body) {
+      setState(body);
+      if (body.interview_status === "COMPLETED") {
+        setStarted(true);
+        setOverlay({ locked: false, reason: "" });
+      }
+    }
+    return body;
+  }
+
+  useEffect(() => {
+    refreshSession().catch(() => {});
+  }, [token]);
+
   async function reportEvent(ev: GuardReport) {
-    await fetch(`/api/m7/sessions/${encodeURIComponent(token)}/anti-cheat-event`, {
+    const r = await fetch(`/api/m7/sessions/${encodeURIComponent(token)}/anti-cheat-event`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(ev),
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!r || !r.ok) return;
+    const body = await r.json().catch(() => null);
+    if (body?.auto_submitted) {
+      await refreshSession().catch(() => {});
+    }
   }
 
   useEffect(() => {
@@ -41,16 +66,29 @@ export function InterviewPage({ token }: { token: string }) {
   }, [started, state?.interview_status, token]);
 
   async function handleStart() {
+    if (starting) return;
+    setStarting(true);
     setErr("");
+    // 必须在点击事件同步调用栈内触发全屏，避免等待 5~15s 模型首题后手势激活过期
+    const fsPromise = document.documentElement.requestFullscreen?.().catch(() => {});
     try {
       const r = await fetch(`/api/m7/sessions/${encodeURIComponent(token)}/start`, { method: "POST" });
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.detail || `无法开始面试（HTTP ${r.status}）`);
-      setState(body as InterviewState);
+      if (!r.ok) {
+        if (document.fullscreenElement) await document.exitFullscreen?.().catch(() => {});
+        throw new Error(formatApiError(body, `无法开始面试（HTTP ${r.status}）`));
+      }
+      const next = body as InterviewState;
+      setState(next);
       setStarted(true);
-      await document.documentElement.requestFullscreen?.().catch(() => {});
+      await fsPromise;
+      if (next.interview_status === "COMPLETED" && document.fullscreenElement) {
+        await document.exitFullscreen?.().catch(() => {});
+      }
     } catch (e: unknown) {
       setErr(e instanceof Error ? e.message : "启动面试失败");
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -65,7 +103,7 @@ export function InterviewPage({ token }: { token: string }) {
         body: JSON.stringify({ answer: answer.trim() }),
       });
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.detail || "提交回答失败");
+      if (!r.ok) throw new Error(formatApiError(body, "提交回答失败"));
       setState(body as InterviewState);
       setAnswer("");
     } catch (e: unknown) {
@@ -96,7 +134,13 @@ export function InterviewPage({ token }: { token: string }) {
           <p className="muted" style={{ fontSize: 12 }}>
             提示：受浏览器安全机制限制，纯网页端无法在操作系统层锁死 Alt+Tab，请自觉保持全屏专注。
           </p>
-          <button type="button" className="btn-primary" onClick={handleStart}>进入全屏并开始</button>
+          <button type="button" className="btn-primary" disabled={starting} onClick={handleStart}>
+            {starting
+              ? "正在开启面试..."
+              : state?.interview_status === "IN_PROGRESS" && state.turn_count > 0
+                ? `恢复全屏继续面试（已完成 ${state.turn_count} 轮）`
+                : "进入全屏并开始"}
+          </button>
         </section>
       )}
 

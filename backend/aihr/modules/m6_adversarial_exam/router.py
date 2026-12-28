@@ -4,12 +4,13 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Any
 
 from aihr.kernel.envelopes import ExamAssessmentEnvelope
+from aihr.kernel.llm_gateway import LLMTransientError
 
-from .cartridges import list_cartridges
+from .cartridges import MAX_ZIP_BYTES, list_cartridges
 from .demo_cases import M6_DEMO_CATALOG, run_m6_demo
 from .service import ExamService
 
@@ -38,18 +39,31 @@ def _format_candidate_exam_result(
 
 
 class SmokeRunRequest(BaseModel):
-    code: str = ""
+    code: str = Field(default="", max_length=200_000)
     project_files: dict[str, str] | None = None
-    blur_count: int = 0
-    max_paste_chars: int = 0
+    blur_count: int = Field(default=0, ge=0)
+    max_paste_chars: int = Field(default=0, ge=0)
 
 
 class SubmitExamRequest(BaseModel):
-    code: str = ""
+    code: str = Field(default="", max_length=200_000)
     project_files: dict[str, str] | None = None
     design_answers: dict[str, str] = Field(default_factory=dict)
-    blur_count: int = 0
-    max_paste_chars: int = 0
+    blur_count: int = Field(default=0, ge=0)
+    max_paste_chars: int = Field(default=0, ge=0)
+
+    @field_validator("design_answers")
+    @classmethod
+    def _validate_design_answers(cls, v: dict[str, str]) -> dict[str, str]:
+        if len(v) > 10:
+            raise ValueError("问答条目数量超出上限（最多 10 题）")
+        cleaned: dict[str, str] = {}
+        for k, ans in v.items():
+            text = str(ans or "")
+            if len(text) > 10_000:
+                raise ValueError(f"题目 {k} 回答长度超过上限（最大 10000 字）")
+            cleaned[str(k)] = text
+        return cleaned
 
 
 def build_m6_router(service: ExamService) -> APIRouter:
@@ -74,7 +88,9 @@ def build_m6_router(service: ExamService) -> APIRouter:
 
     @router.post("/sessions/{token}/upload-zip")
     async def upload_project_zip(token: str, file: UploadFile = File(...)):
-        raw = await file.read()
+        raw = await file.read(MAX_ZIP_BYTES + 1)
+        if len(raw) > MAX_ZIP_BYTES:
+            raise HTTPException(status_code=400, detail=f"压缩包大小超过限制（最大 {MAX_ZIP_BYTES // 1024 // 1024} MB）")
         try:
             return service.upload_project_zip(token, raw)
         except ValueError as exc:
@@ -82,24 +98,32 @@ def build_m6_router(service: ExamService) -> APIRouter:
 
     @router.post("/sessions/{token}/run-smoke")
     def run_smoke(token: str, req: SmokeRunRequest):
-        return service.run_smoke(
-            token,
-            project_files=req.project_files,
-            code=req.code,
-            blur_count=req.blur_count,
-            max_paste_chars=req.max_paste_chars,
-        )
+        try:
+            return service.run_smoke(
+                token,
+                project_files=req.project_files,
+                code=req.code,
+                blur_count=req.blur_count,
+                max_paste_chars=req.max_paste_chars,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @router.post("/sessions/{token}/submit")
     def submit_exam(token: str, req: SubmitExamRequest):
-        env = service.submit_exam(
-            token,
-            project_files=req.project_files,
-            code=req.code,
-            design_answers=req.design_answers,
-            blur_count=req.blur_count,
-            max_paste_chars=req.max_paste_chars,
-        )
+        try:
+            env = service.submit_exam(
+                token,
+                project_files=req.project_files,
+                code=req.code,
+                design_answers=req.design_answers,
+                blur_count=req.blur_count,
+                max_paste_chars=req.max_paste_chars,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except LLMTransientError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         next_itv: str | None = None
         try:
             portal = service.depot.get_candidate_portal_status(env.candidate_id)

@@ -1,6 +1,6 @@
 // TRACE: M6-FN-01..04 / M6-IMPL-01..04 -> docs/modules/M6-adversarial-exam/functional.md
 import { useEffect, useRef, useState } from "react";
-import { withBase } from "../../kernel/basePath";
+import { formatApiError, withBase } from "../../kernel/basePath";
 
 interface SmokeCase {
   case_id: string;
@@ -62,11 +62,21 @@ export function ExamPage({ token }: { token: string }) {
     fetch(`/api/m6/sessions/${encodeURIComponent(token)}/start`, { method: "POST" })
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body.detail || `无法进入笔试（HTTP ${r.status}）`);
+        if (!r.ok) throw new Error(formatApiError(body, `无法进入笔试（HTTP ${r.status}）`));
         return body as ExamStartResp;
       })
-      .then((d) => {
+      .then(async (d) => {
         setSession(d);
+        if (d.exam_status === "GRADED" || d.exam_status === "EXPIRED") {
+          const rr = await fetch(`/api/m6/sessions/${encodeURIComponent(token)}/result`);
+          if (rr.ok) {
+            const rb = (await rr.json().catch(() => null)) as GradedResp | null;
+            if (rb) {
+              setGraded(rb);
+              return;
+            }
+          }
+        }
         const initialFiles = d.starter_files && Object.keys(d.starter_files).length > 0
           ? d.starter_files
           : { "agent_app.py": d.starter_code || "" };
@@ -109,7 +119,7 @@ export function ExamPage({ token }: { token: string }) {
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setErr(b.detail || "上传压缩包失败");
+        setErr(formatApiError(b, "上传压缩包失败"));
         setUploadMsg("");
         return;
       }
@@ -158,7 +168,7 @@ export function ExamPage({ token }: { token: string }) {
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setErr(b.detail || "运行公开自测失败");
+        setErr(formatApiError(b, "运行公开自测失败"));
         return;
       }
       setSmokeScore({
@@ -167,6 +177,8 @@ export function ExamPage({ token }: { token: string }) {
         error: String(b.error || ""),
         cases: Array.isArray(b.cases) ? b.cases : [],
       });
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "运行公开自测失败，请检查网络连接");
     } finally {
       setSmokeLoading(false);
     }
@@ -189,10 +201,12 @@ export function ExamPage({ token }: { token: string }) {
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setErr(b.detail || "提交项目与答卷失败");
+        setErr(formatApiError(b, "提交项目与答卷失败"));
         return;
       }
       setGraded(b as GradedResp);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "提交失败，请检查网络后重试");
     } finally {
       setSubmitting(false);
     }

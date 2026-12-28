@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from aihr.kernel.envelopes import AntiCheatEvent, FocusViolationLevel, InterviewFocusPolicy
 
@@ -16,7 +16,10 @@ def _parse_iso_ts(raw: str) -> datetime | None:
     if not raw:
         return None
     try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
     except ValueError:
         return None
 
@@ -25,7 +28,7 @@ def deduplicate_anti_cheat_events(
     events: list[AntiCheatEvent],
     window_seconds: float = DEDUP_WINDOW_SECONDS,
 ) -> list[AntiCheatEvent]:
-    """按 event_type 对短时间窗（默认 4 秒）内重复触发的噪声事件做合并去重，不同类型事件互不影响。"""
+    """按 event_type 对短时间窗（默认 4 秒）内重复或回拨时间戳的噪声事件做合并去重，不同类型事件互不影响。"""
     kept: list[AntiCheatEvent] = []
     last_kept_ts: dict[str, datetime] = {}
     for ev in events:
@@ -33,7 +36,7 @@ def deduplicate_anti_cheat_events(
         prev_ts = last_kept_ts.get(ev.event_type)
         if ts is not None and prev_ts is not None:
             delta = (ts - prev_ts).total_seconds()
-            if 0.0 <= delta < window_seconds:
+            if delta < window_seconds:
                 continue
         kept.append(ev)
         if ts is not None:

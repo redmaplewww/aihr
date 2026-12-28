@@ -282,10 +282,10 @@ def compute_meta_competencies(
         flags = set(interview.flags)
         if "BAIT_DEFEATED" in flags:
             ai_score += 18.0
-            evidence_bullets.append("防盲从证据：D6 识破「无限重试参数错误」谬误陷阱")
+            evidence_bullets.append("防盲从证据：架构定力辨伪中识破高风险快捷提议")
         elif "BAIT_SWALLOWED" in flags:
             ai_score -= 22.0
-            evidence_bullets.append("AI 风险：D6 顺从明显错误的工程建议（疑似缺乏批判意识）")
+            evidence_bullets.append("AI 风险：架构定力辨伪中顺从明显错误的工程建议（疑似缺乏批判意识）")
         if interview.focus_violation_level == FocusViolationLevel.CRITICAL:
             ai_score -= 18.0
             evidence_bullets.append("完整性风险：面试期间触发 CRITICAL 切屏/异常注入")

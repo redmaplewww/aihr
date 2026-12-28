@@ -3,22 +3,25 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+import threading
 import uuid
-from typing import Any
+from typing import Any, Iterator
 
 from aihr.kernel.db_core import SQLiteKernel
-from aihr.kernel.depot import EnvelopeDepot
+from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError
 from aihr.kernel.envelopes import (
     AntiCheatEvent,
     FocusViolationLevel,
     HandoffEventType,
     InterviewAssessmentEnvelope,
+    utc_now_iso,
 )
 from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 
 from .actor import compose_interviewer_question
-from .anti_cheat import DEDUP_WINDOW_SECONDS, deduplicate_anti_cheat_events, evaluate_focus_violation
+from .anti_cheat import DEDUP_WINDOW_SECONDS, _parse_iso_ts, deduplicate_anti_cheat_events, evaluate_focus_violation
 from .evaluator import InterviewTurnEvaluator, apply_facet_deltas, build_person_portrait
 from .kiosk_protocol import BrowserOnlyBoundaryInfo
 from .planner import assemble_four_source_ammo, init_facet_ledger, plan_next_freeflow_move
@@ -40,6 +43,26 @@ class InterviewService:
         self.gateway = gateway
         self.evaluator = InterviewTurnEvaluator(gateway)
         self.store = InterviewStore(kernel)
+        self._locks_guard = threading.Lock()
+        self._cand_locks: dict[str, threading.Lock] = {}
+
+    @contextmanager
+    def _candidate_lock(self, candidate_id: str) -> Iterator[None]:
+        with self._locks_guard:
+            lock = self._cand_locks.get(candidate_id)
+            if lock is None:
+                lock = threading.Lock()
+                self._cand_locks[candidate_id] = lock
+        if not lock.acquire(blocking=False):
+            raise HandoffPreconditionError(
+                missing_stage="M7 InterviewSession",
+                expected_status="IDLE",
+                detail="上一轮回答仍在处理中，请勿重复提交",
+            )
+        try:
+            yield
+        finally:
+            lock.release()
 
     def _public_view(self, sess: dict[str, Any]) -> dict[str, Any]:
         st = sess["state"]
@@ -63,8 +86,7 @@ class InterviewService:
             ],
         }
 
-    def start_session(self, token: str) -> dict[str, Any]:
-        inv = self.depot.require_active_invitation(token, "INTERVIEW")
+    def _start_session_unlocked(self, inv: Any) -> dict[str, Any]:
         existing = self.store.find_by_candidate(inv.candidate_id)
         if existing is not None:
             return self._public_view(existing)
@@ -137,85 +159,123 @@ class InterviewService:
             }
         )
 
+    def start_session(self, token: str) -> dict[str, Any]:
+        inv = self.depot.require_active_invitation(token, "INTERVIEW")
+        with self._candidate_lock(inv.candidate_id):
+            return self._start_session_unlocked(inv)
+
     def submit_turn(self, token: str, answer: str) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "INTERVIEW")
-        sess = self.store.find_by_candidate(inv.candidate_id)
-        if sess is None:
-            self.start_session(token)
+        with self._candidate_lock(inv.candidate_id):
             sess = self.store.find_by_candidate(inv.candidate_id)
-        assert sess is not None
-        if sess["interview_status"] == "COMPLETED":
-            return self._public_view(sess)
+            if sess is None:
+                self._start_session_unlocked(inv)
+                sess = self.store.find_by_candidate(inv.candidate_id)
+            assert sess is not None
+            if sess["interview_status"] == "COMPLETED":
+                return self._public_view(sess)
 
-        st = dict(sess["state"])
-        question = str(st["current_question"])
-        intent_tag = str(st.get("current_intent_tag") or "设计取舍深挖")
-        target_facets = list(st.get("current_target_facets") or ["F1_DESIGN_AND_FUNDAMENTALS"])
-        used_anchor_id = str(st.get("current_used_anchor_id") or "")
+            st = dict(sess["state"])
+            question = str(st["current_question"])
+            intent_tag = str(st.get("current_intent_tag") or "设计取舍深挖")
+            target_facets = list(st.get("current_target_facets") or ["F1_DESIGN_AND_FUNDAMENTALS"])
+            used_anchor_id = str(st.get("current_used_anchor_id") or "")
 
-        ev = self.evaluator.evaluate_turn(
-            intent_tag=intent_tag,
-            target_facets=target_facets,
-            question=question,
-            answer=answer,
-            ammo=st.get("ammo"),
-            recent_turns=st.get("turns"),
-        )
-        new_cap = round(max(0.0, min(100.0, float(st["capability_score"]) + ev.capability_delta)), 2)
-        new_auth = round(max(0.0, min(100.0, float(st["authenticity_confidence"]) + ev.auth_delta)), 2)
-        facet_ledger = apply_facet_deltas(st.get("facet_ledger") or init_facet_ledger(new_cap, new_auth), ev.facet_deltas, target_facets)
+            ev = self.evaluator.evaluate_turn(
+                intent_tag=intent_tag,
+                target_facets=target_facets,
+                question=question,
+                answer=answer,
+                ammo=st.get("ammo"),
+                recent_turns=st.get("turns"),
+            )
+            new_cap = round(max(0.0, min(100.0, float(st["capability_score"]) + ev.capability_delta)), 2)
+            new_auth = round(max(0.0, min(100.0, float(st["authenticity_confidence"]) + ev.auth_delta)), 2)
+            facet_ledger = apply_facet_deltas(st.get("facet_ledger") or init_facet_ledger(new_cap, new_auth), ev.facet_deltas, target_facets)
 
-        consec_ev = int(st.get("consecutive_evasions", 0)) + 1 if ev.answer_verdict in {"EVASIVE", "EMPTY"} else 0
-        flags = list(dict.fromkeys([*st.get("flags", []), *ev.flags]))
-        turns = list(st["turns"])
-        turns.append(
-            {
-                "turn": len(turns) + 1,
-                "intent_tag": intent_tag,
-                "target_facets": target_facets,
-                "used_anchor_id": used_anchor_id,
-                "question": question,
-                "answer": (answer or "").strip(),
-                "verdict": ev.answer_verdict,
-                "bait_outcome": ev.bait_outcome,
-                "capability_delta": ev.capability_delta,
-                "auth_delta": ev.auth_delta,
-                "habit_signal": ev.habit_signal,
-                "personality_signal": ev.personality_signal,
-                "knowledge_signal": ev.knowledge_signal,
-                "note": ev.note,
-            }
-        )
+            consec_ev = int(st.get("consecutive_evasions", 0)) + 1 if ev.answer_verdict in {"EVASIVE", "EMPTY"} else 0
+            flags = list(dict.fromkeys([*st.get("flags", []), *ev.flags]))
+            turns = list(st["turns"])
+            turns.append(
+                {
+                    "turn": len(turns) + 1,
+                    "intent_tag": intent_tag,
+                    "target_facets": target_facets,
+                    "used_anchor_id": used_anchor_id,
+                    "question": question,
+                    "answer": (answer or "").strip(),
+                    "verdict": ev.answer_verdict,
+                    "bait_outcome": ev.bait_outcome,
+                    "capability_delta": ev.capability_delta,
+                    "auth_delta": ev.auth_delta,
+                    "habit_signal": ev.habit_signal,
+                    "personality_signal": ev.personality_signal,
+                    "knowledge_signal": ev.knowledge_signal,
+                    "note": ev.note,
+                }
+            )
 
-        plan = plan_next_freeflow_move(
-            facet_ledger=facet_ledger,
-            ammo=st["ammo"],
-            turns=turns,
-            consecutive_evasions=consec_ev,
-            last_verdict=ev.answer_verdict,
-        )
-        resolved = list(st.get("resolved_hypotheses") or [])
-        resolved.append(
-            {
-                "intent_tag": intent_tag,
-                "target_facets": target_facets,
-                "status": "EVADED" if ev.answer_verdict == "EVASIVE" else "RESOLVED" if ev.answer_verdict == "SUBSTANTIVE" else "PROBING",
-                "verdict": ev.answer_verdict,
-                "note": ev.note,
-            }
-        )
+            plan = plan_next_freeflow_move(
+                facet_ledger=facet_ledger,
+                ammo=st["ammo"],
+                turns=turns,
+                consecutive_evasions=consec_ev,
+                last_verdict=ev.answer_verdict,
+            )
+            resolved = list(st.get("resolved_hypotheses") or [])
+            resolved.append(
+                {
+                    "intent_tag": intent_tag,
+                    "target_facets": target_facets,
+                    "status": "EVADED" if ev.answer_verdict == "EVASIVE" else "RESOLVED" if ev.answer_verdict == "SUBSTANTIVE" else "PROBING",
+                    "verdict": ev.answer_verdict,
+                    "note": ev.note,
+                }
+            )
 
-        st["turns"] = turns
-        st["resolved_hypotheses"] = resolved
-        st["facet_ledger"] = facet_ledger
-        st["flags"] = flags
-        st["capability_score"] = new_cap
-        st["authenticity_confidence"] = new_auth
-        st["consecutive_evasions"] = consec_ev
-        st["person_portrait"] = build_person_portrait(facet_ledger, turns, flags, sess["focus_violation_level"])
+            st["turns"] = turns
+            st["resolved_hypotheses"] = resolved
+            st["facet_ledger"] = facet_ledger
+            st["flags"] = flags
+            st["capability_score"] = new_cap
+            st["authenticity_confidence"] = new_auth
+            st["consecutive_evasions"] = consec_ev
+            st["person_portrait"] = build_person_portrait(facet_ledger, turns, flags, sess["focus_violation_level"])
 
-        if plan.should_finish:
-            st["current_question"] = "感谢你的坦诚交流，今天我们对你的思路和习惯已经有了很立体的了解，后续结果会尽快同步给你。"
+            if plan.should_finish:
+                st["current_question"] = "感谢你的坦诚交流，今天我们对你的思路和习惯已经有了很立体的了解，后续结果会尽快同步给你。"
+                self.store.save_session(
+                    interview_session_id=sess["interview_session_id"],
+                    candidate_id=inv.candidate_id,
+                    job_slug=inv.job_slug,
+                    interview_status="IN_PROGRESS",
+                    focus_violation_level=sess["focus_violation_level"],
+                    state=st,
+                )
+                self._finish_session_unlocked(inv)
+                updated = self.store.find_by_candidate(inv.candidate_id)
+                assert updated is not None
+                return self._public_view(updated)
+
+            llm_fn = self.gateway.chat_json if (self.gateway and self.gateway.is_configured) else None
+            q_meta = compose_interviewer_question(
+                topic=st["ammo"]["primary_topic"],
+                persona_archetype=st["ammo"].get("persona_archetype", "GENERAL_CANDIDATE"),
+                dialogue_history=turns,
+                blurry_facets=plan.blurry_facets,
+                suggested_intent=plan.suggested_intent,
+                allow_contextual_fundamental=plan.allow_contextual_fundamental,
+                unprobed_anchors=plan.unprobed_anchors,
+                selected_anchor=plan.selected_anchor,
+                follow_up_mode=plan.follow_up_mode,
+                exam_behavior_summary=st["ammo"].get("exam_behavior_summary", ""),
+                llm_call=llm_fn,
+            )
+            st["current_question"] = q_meta["question"]
+            st["current_intent_tag"] = q_meta["intent_tag"]
+            st["current_target_facets"] = q_meta["target_facets"]
+            st["current_used_anchor_id"] = q_meta["used_anchor_id"]
+
             self.store.save_session(
                 interview_session_id=sess["interview_session_id"],
                 candidate_id=inv.candidate_id,
@@ -224,93 +284,79 @@ class InterviewService:
                 focus_violation_level=sess["focus_violation_level"],
                 state=st,
             )
-            self.finish_session(token)
             updated = self.store.find_by_candidate(inv.candidate_id)
             assert updated is not None
             return self._public_view(updated)
 
-        llm_fn = self.gateway.chat_json if (self.gateway and self.gateway.is_configured) else None
-        q_meta = compose_interviewer_question(
-            topic=st["ammo"]["primary_topic"],
-            persona_archetype=st["ammo"].get("persona_archetype", "GENERAL_CANDIDATE"),
-            dialogue_history=turns,
-            blurry_facets=plan.blurry_facets,
-            suggested_intent=plan.suggested_intent,
-            allow_contextual_fundamental=plan.allow_contextual_fundamental,
-            unprobed_anchors=plan.unprobed_anchors,
-            selected_anchor=plan.selected_anchor,
-            follow_up_mode=plan.follow_up_mode,
-            exam_behavior_summary=st["ammo"].get("exam_behavior_summary", ""),
-            llm_call=llm_fn,
-        )
-        st["current_question"] = q_meta["question"]
-        st["current_intent_tag"] = q_meta["intent_tag"]
-        st["current_target_facets"] = q_meta["target_facets"]
-        st["current_used_anchor_id"] = q_meta["used_anchor_id"]
-
-        self.store.save_session(
-            interview_session_id=sess["interview_session_id"],
-            candidate_id=inv.candidate_id,
-            job_slug=inv.job_slug,
-            interview_status="IN_PROGRESS",
-            focus_violation_level=sess["focus_violation_level"],
-            state=st,
-        )
-        updated = self.store.find_by_candidate(inv.candidate_id)
-        assert updated is not None
-        return self._public_view(updated)
-
     def record_anti_cheat_event(self, token: str, event: AntiCheatEvent) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "INTERVIEW")
-        sess = self.store.find_by_candidate(inv.candidate_id)
-        if sess is None:
-            self.start_session(token)
+        with self._candidate_lock(inv.candidate_id):
             sess = self.store.find_by_candidate(inv.candidate_id)
-        assert sess is not None
+            if sess is None:
+                raise HandoffPreconditionError(
+                    missing_stage="M7 InterviewSession",
+                    expected_status="IN_PROGRESS",
+                    detail="面试会话尚未启动，请先点击开始面试",
+                )
+            if sess["interview_status"] == "COMPLETED":
+                return {
+                    "focus_violation_level": sess["focus_violation_level"],
+                    "event_count": len(sess["state"].get("anti_cheat_events") or []),
+                    "auto_submitted": False,
+                    "deduplicated": True,
+                    "summary": "面试已完成并封存，不再记录新的防作弊事件",
+                }
 
-        bp = self.depot.require_blueprint(inv.job_slug)
-        st = dict(sess["state"])
-        ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
-        deduped = deduplicate_anti_cheat_events([*ev_list, event], window_seconds=DEDUP_WINDOW_SECONDS)
-        if len(deduped) == len(ev_list):
+            norm_event = (
+                event
+                if _parse_iso_ts(event.occurred_at) is not None
+                else event.model_copy(update={"occurred_at": utc_now_iso()})
+            )
+            bp = self.depot.require_blueprint(inv.job_slug)
+            st = dict(sess["state"])
+            ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
+            deduped = deduplicate_anti_cheat_events([*ev_list, norm_event], window_seconds=DEDUP_WINDOW_SECONDS)
+            if len(deduped) == len(ev_list):
+                return {
+                    "focus_violation_level": sess["focus_violation_level"],
+                    "event_count": len(ev_list),
+                    "auto_submitted": False,
+                    "deduplicated": True,
+                    "summary": "短时间窗内重复防作弊事件已自动合并去重",
+                }
+            level, should_auto_submit, summary = evaluate_focus_violation(deduped, bp.interview_focus_policy)
+            st["anti_cheat_events"] = [e.model_dump(mode="json") for e in deduped]
+
+            self.store.save_session(
+                interview_session_id=sess["interview_session_id"],
+                candidate_id=inv.candidate_id,
+                job_slug=inv.job_slug,
+                interview_status=sess["interview_status"],
+                focus_violation_level=level.value,
+                state=st,
+                envelope=sess["envelope"],
+            )
+            if should_auto_submit and sess["interview_status"] != "COMPLETED":
+                self._finish_session_unlocked(inv)
             return {
-                "focus_violation_level": sess["focus_violation_level"],
-                "event_count": len(ev_list),
-                "auto_submitted": False,
-                "deduplicated": True,
-                "summary": "短时间窗内重复防作弊事件已自动合并去重",
+                "focus_violation_level": level.value,
+                "event_count": len(deduped),
+                "auto_submitted": should_auto_submit,
+                "deduplicated": False,
+                "summary": summary,
             }
-        level, should_auto_submit, summary = evaluate_focus_violation(deduped, bp.interview_focus_policy)
-        st["anti_cheat_events"] = [e.model_dump(mode="json") for e in deduped]
 
-        self.store.save_session(
-            interview_session_id=sess["interview_session_id"],
-            candidate_id=inv.candidate_id,
-            job_slug=inv.job_slug,
-            interview_status=sess["interview_status"],
-            focus_violation_level=level.value,
-            state=st,
-            envelope=sess["envelope"],
-        )
-        if should_auto_submit and sess["interview_status"] != "COMPLETED":
-            self.finish_session(token)
-        return {
-            "focus_violation_level": level.value,
-            "event_count": len(deduped),
-            "auto_submitted": should_auto_submit,
-            "deduplicated": False,
-            "summary": summary,
-        }
-
-    def finish_session(self, token: str, *, emit_event: bool = True) -> InterviewAssessmentEnvelope:
-        inv = self.depot.require_active_invitation(token, "INTERVIEW")
+    def _finish_session_unlocked(self, inv: Any, *, emit_event: bool = True) -> InterviewAssessmentEnvelope:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
-            self.start_session(token)
+            self._start_session_unlocked(inv)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
-        st = dict(sess["state"])
+        # 严格幂等：完赛后直接返回已封存信封，不重复递增版本或触发下游事件
+        if sess["interview_status"] == "COMPLETED" and sess["envelope"] is not None:
+            return sess["envelope"]
 
+        st = dict(sess["state"])
         bp = self.depot.require_blueprint(inv.job_slug)
         ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
         level, _, _ = evaluate_focus_violation(ev_list, bp.interview_focus_policy)
@@ -355,6 +401,11 @@ class InterviewService:
                 f"五维全息自由面试完赛：核验能力 {env.verified_capability_score}，真实度 {env.verified_authenticity_confidence}，防作弊等级 {level.value}",
             )
         return env
+
+    def finish_session(self, token: str, *, emit_event: bool = True) -> InterviewAssessmentEnvelope:
+        inv = self.depot.require_active_invitation(token, "INTERVIEW")
+        with self._candidate_lock(inv.candidate_id):
+            return self._finish_session_unlocked(inv, emit_event=emit_event)
 
     def get_session(self, token: str) -> dict[str, Any] | None:
         inv = self.depot.require_active_invitation(token, "INTERVIEW")

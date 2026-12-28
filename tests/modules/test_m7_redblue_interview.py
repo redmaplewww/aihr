@@ -186,8 +186,29 @@ def test_m7_tc_02_03_04_holistic_freeflow_portrait_and_anti_cheat(tmp_path: Path
 
     fin = client.post(f"/api/m7/sessions/{tok}/finish")
     assert fin.status_code == 200
-    assert fin.json()["focus_violation_level"] == "CRITICAL"
-    assert fin.json()["person_portrait"]["facet_scores"]
+    fin_body = fin.json()
+    assert fin_body["interview_status"] == "COMPLETED"
+    assert fin_body["focus_violation_level"] == "CRITICAL"
+    # 候选人端 /finish 严禁泄露任何内部评分、侧写报告或判官暗评字段
+    for secret_key in ("person_portrait", "verified_capability_score", "verified_authenticity_confidence", "flags", "resolved_hypotheses"):
+        assert secret_key not in fin_body
+    for t_view in fin_body["turns"]:
+        for t_secret in ("verdict", "note", "intent_tag", "capability_delta", "auth_delta", "bait_outcome"):
+            assert t_secret not in t_view
+
+    # 管理端仍可读取完整侧写与暗评
+    admin_tr = client.get("/api/m7/admin/transcripts/c_itv").json()
+    assert admin_tr["person_portrait"]["facet_scores"]
+
+    # /finish 严格幂等：重复调用不递增 interview.completed 事件
+    completed_before = [e for e in app.state.handoff_bus.list_events("c_itv") if e.event_type.value == "interview.completed"]
+    assert client.post(f"/api/m7/sessions/{tok}/finish").status_code == 200
+    completed_after = [e for e in app.state.handoff_bus.list_events("c_itv") if e.event_type.value == "interview.completed"]
+    assert len(completed_after) == len(completed_before)
+
+    # 完赛后上报防作弊事件不得篡改状态
+    ac_after = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "FULLSCREEN_EXIT", "detail": "post"}).json()
+    assert ac_after["deduplicated"] is True
     assert client.get("/api/m7/admin/transcripts/not_exist_cid").status_code == 404
 
     for sid in ("M7-DEMO-01", "M7-DEMO-02", "M7-DEMO-03"):
@@ -203,11 +224,14 @@ def test_m7_anti_cheat_time_window_dedup_prevents_false_critical(tmp_path: Path)
     tok = _issue_interview_token(app, "c_ac", status="SENT")
     client.post(f"/api/m7/sessions/{tok}/start")
 
-    # 同一秒内连发 3 次 WINDOW_BLUR -> 应合并为 1 次（WARN，绝不误判 CRITICAL）
+    # 超过 8000 字的超长回答必须返回 422 防刷 Token
+    assert client.post(f"/api/m7/sessions/{tok}/turn", json={"answer": "x" * 8001}).status_code == 422
+
+    # 同一秒内连发 3 次 WINDOW_BLUR（含无时区 ISO 字符串与回拨时间戳）-> 不得 500，且合并为 1 次
     ts = "2026-12-28T08:00:00+00:00"
     r1 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "blur", "occurred_at": ts}).json()
-    r2 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "hidden", "occurred_at": "2026-12-28T08:00:00.500000+00:00"}).json()
-    r3 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "return", "occurred_at": "2026-12-28T08:00:02+00:00"}).json()
+    r2 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "naive", "occurred_at": "2026-12-28T08:00:00.500000"}).json()
+    r3 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "backdated", "occurred_at": "2026-12-28T07:50:00+00:00"}).json()
     assert r1["deduplicated"] is False and r1["event_count"] == 1
     assert r2["deduplicated"] is True and r2["event_count"] == 1
     assert r3["deduplicated"] is True and r3["event_count"] == 1

@@ -66,8 +66,9 @@ def unpack_safe_zip(
                 continue
             decoded_name = _decode_zip_filename(info)
             safe_name = _sanitize_member_name(decoded_name)
+            parts = PurePosixPath(safe_name).parts
             base_name = PurePosixPath(safe_name).name
-            if base_name.startswith(".") or base_name.startswith("__MACOSX"):
+            if base_name.startswith(".") or "__MACOSX" in parts:
                 continue
             ext = PurePosixPath(base_name).suffix.lower()
             if ext not in _ALLOWED_EXTENSIONS:

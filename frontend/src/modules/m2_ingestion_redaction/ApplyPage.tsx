@@ -1,6 +1,6 @@
 // TRACE: M2-FN-01 / M2-IMPL-01 -> docs/modules/M2-ingestion-redaction/functional.md
 import { useEffect, useState } from "react";
-import { withBase } from "../../kernel/basePath";
+import { formatApiError, withBase } from "../../kernel/basePath";
 
 interface Props {
   jobSlug: string;
@@ -50,7 +50,7 @@ export function ApplyPage({ jobSlug }: Props) {
     try {
       const r = await fetch(`/api/m2/public/portal/${encodeURIComponent(tok)}`);
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.detail || `无法读取进度（HTTP ${r.status}）`);
+      if (!r.ok) throw new Error(formatApiError(body, `无法读取进度（HTTP ${r.status}）`));
       setPortal(body as PortalStatus);
       setPortalToken(tok);
     } catch (ex: unknown) {
@@ -102,7 +102,7 @@ export function ApplyPage({ jobSlug }: Props) {
       fd.append("file", file);
       const r = await fetch(`/api/m2/public/jobs/${encodeURIComponent(jobSlug)}/apply`, { method: "POST", body: fd });
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.detail || `投递失败（HTTP ${r.status}）`);
+      if (!r.ok) throw new Error(formatApiError(body, `投递失败（HTTP ${r.status}）`));
       if (body.portal_token && body.portal) {
         setPortalToken(body.portal_token);
         setPortal(body.portal as PortalStatus);
@@ -134,7 +134,7 @@ export function ApplyPage({ jobSlug }: Props) {
         body: JSON.stringify({ candidate_id: lookupId.trim(), email: lookupEmail.trim() }),
       });
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.detail || `查询失败（HTTP ${r.status}）`);
+      if (!r.ok) throw new Error(formatApiError(body, `查询失败（HTTP ${r.status}）`));
       setPortalToken(body.portal_token);
       setPortal(body.portal as PortalStatus);
       persistPortalUrl(body.portal_token);
@@ -263,9 +263,6 @@ export function ApplyPage({ jobSlug }: Props) {
               value={lookupId}
               onChange={(e) => setLookupId(e.target.value)}
               placeholder="投递编号（例如 cand_xxxxxxxxxx）"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) handleLookup();
-              }}
             />
             <input
               className="text-input"
@@ -273,9 +270,6 @@ export function ApplyPage({ jobSlug }: Props) {
               value={lookupEmail}
               onChange={(e) => setLookupEmail(e.target.value)}
               placeholder="投递时填写的邮箱"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) handleLookup();
-              }}
             />
             <div>
               <button type="submit" className="btn-secondary" disabled={lookupLoading}>

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from aihr.kernel.envelopes import AntiCheatEvent
 
@@ -14,7 +14,7 @@ from .service import InterviewService
 
 
 class InterviewTurnRequest(BaseModel):
-    answer: str
+    answer: str = Field(..., max_length=8000)
 
     @field_validator("answer")
     @classmethod
@@ -53,8 +53,9 @@ def build_m7_router(service: InterviewService) -> APIRouter:
 
     @router.post("/sessions/{token}/finish")
     def finish_session(token: str):
-        env = service.finish_session(token)
-        return env.model_dump(mode="json")
+        # 硬红线：候选人端 /finish 仅返回脱敏会话视图，严禁泄露侧写报告、评分、flags 或逐轮暗评
+        service.finish_session(token)
+        return service.get_session(token)
 
     @router.get("/admin/transcripts")
     def list_admin_transcripts():

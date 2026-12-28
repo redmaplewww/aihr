@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hmac
+from pathlib import PurePosixPath
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
@@ -14,6 +15,10 @@ from aihr.kernel.security import sign_purpose_token, verify_purpose_token
 from .adapters import UnsafeArchiveError
 from .demo_cases import M2_DEMO_CATALOG, run_m2_demo
 from .service import IngestionService
+
+MAX_PUBLIC_RESUME_BYTES = 15 * 1024 * 1024
+MAX_IMPORT_BYTES = 50 * 1024 * 1024
+_PUBLIC_ALLOWED_EXTS = {".pdf", ".docx", ".md", ".txt", ".html", ".htm"}
 
 
 class PortalLookupRequest(BaseModel):
@@ -45,29 +50,41 @@ def build_m2_router(service: IngestionService) -> APIRouter:
         name: str = Form(""),
         email: str = Form(""),
     ):
-        raw = await file.read()
-        try:
-            res = service.ingest_upload(
-                job_slug,
-                file.filename or "resume.txt",
-                raw,
-                channel="public_apply",
-                submitted_email=email or None,
-                submitted_name=name or None,
-                emit_event=False,
+        filename = (file.filename or "resume.txt").strip()
+        ext = PurePosixPath(filename).suffix.lower()
+        if ext == ".zip":
+            raise HTTPException(
+                status_code=400,
+                detail="公开投递仅支持单份简历文件（PDF/DOCX/MD/TXT/HTML），不支持上传压缩包",
             )
-        except UnsafeArchiveError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        item = res["items"][0] if res["items"] else {}
-        cid = str(item.get("candidate_id") or "")
-        is_dup = bool(item.get("deduplicated", False))
-        if not is_dup and item.get("parse_status") == "OK" and cid:
+        if ext not in _PUBLIC_ALLOWED_EXTS:
+            raise HTTPException(
+                status_code=400,
+                detail="不支持的文件格式，请上传 PDF / DOCX / MD / TXT / HTML 格式简历",
+            )
+        raw = await file.read(MAX_PUBLIC_RESUME_BYTES + 1)
+        if len(raw) > MAX_PUBLIC_RESUME_BYTES:
+            raise HTTPException(status_code=413, detail="简历文件超过 15MB 大小限制")
+        if not raw:
+            raise HTTPException(status_code=400, detail="上传的简历文件为空")
+        env, is_dup, _ = service.ingest_single(
+            job_slug,
+            filename,
+            raw,
+            channel="public_apply",
+            submitted_email=email.strip() or None,
+            submitted_name=name.strip() or None,
+            emit_event=False,
+        )
+        cid = env.candidate_id
+        parse_status = env.parse_status
+        if not is_dup and parse_status == "OK" and cid:
             background_tasks.add_task(
                 service.handoff_bus.emit,
                 HandoffEventType.RESUME_PARSED,
                 "M2",
                 cid,
-                f"公开投递简历「{file.filename or 'resume'}」脱敏通过，后台移交 M3 与 M9",
+                f"公开投递简历「{filename}」脱敏通过，后台移交 M3 与 M9",
             )
         portal_token: str | None = None
         portal: dict | None = None
@@ -90,9 +107,9 @@ def build_m2_router(service: IngestionService) -> APIRouter:
                     portal = None
         return {
             "candidate_id": cid or None,
-            "parse_status": item.get("parse_status"),
+            "parse_status": parse_status,
             "deduplicated": is_dup,
-            "message": "投递已接收并完成隐私脱敏" if item.get("parse_status") == "OK" else "文件异常，已进入待重试队列",
+            "message": "投递已接收并完成隐私脱敏" if parse_status == "OK" else "文件异常，已进入待重试队列",
             "portal_token": portal_token,
             "portal": portal,
         }
@@ -137,7 +154,9 @@ def build_m2_router(service: IngestionService) -> APIRouter:
         submitted_email: str = Form(""),
         submitted_name: str = Form(""),
     ):
-        raw = await file.read()
+        raw = await file.read(MAX_IMPORT_BYTES + 1)
+        if len(raw) > MAX_IMPORT_BYTES:
+            raise HTTPException(status_code=413, detail="上传文件超过 50MB 大小限制")
         try:
             return service.ingest_upload(
                 job_slug,
