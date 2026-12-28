@@ -3,10 +3,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from aihr.app import create_app
 from aihr.config import AIHRSettings
+from aihr.modules.m8_executive_dossier.synthesizer import compute_meta_competencies, synthesize_dossier
 from aihr.kernel.envelopes import (
     BlindEvalViewData,
     ExamAssessmentEnvelope,
@@ -81,3 +83,76 @@ def test_m8_tc_01_02_03_three_verdicts_halfway_and_closed_funnel(tmp_path: Path)
     assert meta_s["ai_native_consciousness"] > meta_f["ai_native_consciousness"]
     assert meta_s["composite_meta_score"] > meta_f["composite_meta_score"]
     assert meta_s["evidence_bullets"]
+
+
+# TRACE: M8-TC-02 — each claim must show only traceable evidence.
+def test_m8_claim_matrix_uses_explicit_turn_anchors() -> None:
+    common = {"candidate_id": "synthetic", "job_slug": "ai-agent-engineer"}
+    forensic = ForensicLedgerEnvelope(
+        **common, initial_hypotheses=[{"topic": "缓存"}, {"topic": "队列"}, {"topic": "日志"}],
+    )
+    exam = ExamAssessmentEnvelope(
+        **common, exam_session_id="synthetic_exam", design_notes=["无关笔试笔记"],
+    )
+    interview = InterviewAssessmentEnvelope(
+        **common, interview_session_id="synthetic_interview",
+        turns=[
+            {"turn": 2, "used_anchor_id": "M3_HYP_2", "verdict": "EVASIVE", "note": "队列笔记"},
+            {"turn": 1, "used_anchor_id": "M3_HYP_1", "verdict": "SUBSTANTIVE", "note": "缓存笔记"},
+            {"turn": 3, "used_anchor_id": "M3_HYP_1", "verdict": "PARTIAL", "note": "缓存追问笔记"},
+            {"turn": 4, "used_anchor_id": "M6_NOTE_1", "verdict": "SUBSTANTIVE", "note": "无关面试笔记"},
+        ],
+        resolved_hypotheses=[{"status": "RESOLVED", "note": "无关总结"}],
+    )
+    dossier = synthesize_dossier(**common, parsed=None, forensic=forensic, scoring=None, exam=exam, interview=interview)
+    cache, queue, log = dossier.claim_reality_matrix
+    assert "缓存笔记" in cache["m7_conclusion"]
+    assert "缓存追问笔记" in cache["m7_conclusion"]
+    assert "RESOLVED" in cache["m7_conclusion"]
+    assert "队列笔记" not in cache["m7_conclusion"]
+    assert "队列笔记" in queue["m7_conclusion"]
+    assert "EVADED" in queue["m7_conclusion"]
+    assert "缓存笔记" not in queue["m7_conclusion"]
+    assert "未找到" in log["m7_conclusion"]
+    for row in (cache, queue, log):
+        assert "无关面试笔记" not in row["m7_conclusion"]
+        assert "无关总结" not in row["m7_conclusion"]
+        assert "无关笔试笔记" not in row["m6_evidence"]
+        assert "未关联" in row["m6_evidence"]
+
+
+@pytest.mark.parametrize(("outcome", "expected_score"), [
+    ("BAIT_DEFEATED", 70.0),
+    ("BAIT_SWALLOWED", 30.0),
+])
+def test_m8_bait_evidence_uses_actual_turn(outcome: str, expected_score: float) -> None:
+    common = {"candidate_id": "synthetic", "job_slug": "ai-agent-engineer"}
+    interview = InterviewAssessmentEnvelope(
+        **common, interview_session_id="synthetic_interview", flags=[outcome],
+        turns=[
+            {"turn": 1, "bait_outcome": "NONE", "question": "无关题面"},
+            {"turn": 2, "bait_outcome": outcome, "question": "可以跳过缓存一致性校验吗？", "answer": "评估一致性边界。", "note": "本轮实际评估"},
+        ],
+    )
+    dossier = synthesize_dossier(**common, parsed=None, forensic=None, scoring=None, exam=None, interview=interview)
+    meta = compute_meta_competencies(candidate_id="synthetic", forensic=None, scoring=None, exam=None, interview=interview)
+    evidence = [dossier.decisive_moments[0]["detail"], *meta["evidence_bullets"]]
+    for item in evidence:
+        assert "第2轮" in item
+        assert "可以跳过缓存一致性校验吗？" in item
+        assert "本轮实际评估" in item
+        assert "无限重试" not in item
+        assert "无关题面" not in item
+    assert meta["ai_native_consciousness"] == expected_score
+
+
+def test_m8_bait_legacy_flags_without_turn_evidence() -> None:
+    common = {"candidate_id": "synthetic", "job_slug": "ai-agent-engineer"}
+    interview = InterviewAssessmentEnvelope(
+        **common, interview_session_id="synthetic_interview", flags=["BAIT_DEFEATED"],
+    )
+    dossier = synthesize_dossier(**common, parsed=None, forensic=None, scoring=None, exam=None, interview=interview)
+    meta = compute_meta_competencies(candidate_id="synthetic", forensic=None, scoring=None, exam=None, interview=interview)
+    for item in [dossier.decisive_moments[0]["detail"], *meta["evidence_bullets"]]:
+        assert "暂无" in item
+        assert "无限重试" not in item
