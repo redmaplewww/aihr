@@ -10,6 +10,21 @@ from aihr.kernel.envelopes import AntiCheatEvent, FocusViolationLevel, Interview
 _HEAVY_EVENTS = {"FULLSCREEN_EXIT", "WINDOW_BLUR", "SPLIT_SCREEN_SUSPECTED"}
 _LIGHT_EVENTS = {"COPY_BLOCKED", "PASTE_BLOCKED", "IME_ANOMALY"}
 DEDUP_WINDOW_SECONDS = 4.0
+_VIOLATION_RANK: dict[FocusViolationLevel, int] = {
+    FocusViolationLevel.CLEAN: 0,
+    FocusViolationLevel.WARN: 1,
+    FocusViolationLevel.CRITICAL: 2,
+}
+
+
+def max_violation_level(
+    existing: FocusViolationLevel | str,
+    candidate: FocusViolationLevel | str,
+) -> FocusViolationLevel:
+    """防作弊等级单调不降：已判定的更高等级严禁被后续事件覆盖降级。"""
+    a = existing if isinstance(existing, FocusViolationLevel) else FocusViolationLevel(str(existing))
+    b = candidate if isinstance(candidate, FocusViolationLevel) else FocusViolationLevel(str(candidate))
+    return a if _VIOLATION_RANK[a] >= _VIOLATION_RANK[b] else b
 
 
 def _parse_iso_ts(raw: str) -> datetime | None:
@@ -21,19 +36,39 @@ def _parse_iso_ts(raw: str) -> datetime | None:
         return None
 
 
+def is_duplicate_or_stale_event(
+    existing_events: list[AntiCheatEvent],
+    incoming: AntiCheatEvent,
+    window_seconds: float = DEDUP_WINDOW_SECONDS,
+) -> bool:
+    """仅比对同类最新已记录事件：4 秒窗内重复、时间戳早于上次记录（倒拨/伪造）或格式非法均视为无效重复。"""
+    prev_ts: datetime | None = None
+    for ev in reversed(existing_events):
+        if ev.event_type == incoming.event_type:
+            prev_ts = _parse_iso_ts(ev.occurred_at)
+            if prev_ts is not None:
+                break
+    if prev_ts is None:
+        return False
+    in_ts = _parse_iso_ts(incoming.occurred_at)
+    if in_ts is None:
+        return True
+    delta = (in_ts - prev_ts).total_seconds()
+    return delta < window_seconds
+
+
 def deduplicate_anti_cheat_events(
     events: list[AntiCheatEvent],
     window_seconds: float = DEDUP_WINDOW_SECONDS,
 ) -> list[AntiCheatEvent]:
-    """按 event_type 对短时间窗（默认 4 秒）内重复触发的噪声事件做合并去重，不同类型事件互不影响。"""
+    """按 event_type 对短时间窗（默认 4 秒）内重复或倒拨时间戳的噪声事件做合并去重，不同类型事件互不影响。"""
     kept: list[AntiCheatEvent] = []
     last_kept_ts: dict[str, datetime] = {}
     for ev in events:
         ts = _parse_iso_ts(ev.occurred_at)
         prev_ts = last_kept_ts.get(ev.event_type)
-        if ts is not None and prev_ts is not None:
-            delta = (ts - prev_ts).total_seconds()
-            if 0.0 <= delta < window_seconds:
+        if prev_ts is not None:
+            if ts is None or (ts - prev_ts).total_seconds() < window_seconds:
                 continue
         kept.append(ev)
         if ts is not None:

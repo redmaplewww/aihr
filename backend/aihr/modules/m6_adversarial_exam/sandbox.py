@@ -234,12 +234,14 @@ class IsolatedPythonSandbox:
                 }
 
             if proc.returncode != 0:
+                raw_err = (proc.stderr or proc.stdout or "运行出错")
+                sanitized_err = raw_err.replace(str(tmp_root), "<sandbox>").replace(tmp_root.name, "<sandbox>")
                 return {
                     "timed_out": False,
                     "score": 0.0,
                     "max_score": max_pts,
                     "cases": [],
-                    "error": (proc.stderr or proc.stdout or "运行出错")[:800],
+                    "error": sanitized_err[:800],
                 }
 
             try:

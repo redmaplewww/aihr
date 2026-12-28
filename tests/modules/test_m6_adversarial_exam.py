@@ -240,3 +240,44 @@ def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path
     # 9. Demo 剧本全部可运行
     for sid in ("M6-DEMO-01", "M6-DEMO-02", "M6-DEMO-03"):
         assert client.post(f"/api/m6/demos/{sid}").status_code == 200
+
+
+def test_m6_deadline_enforcement_and_sandbox_error_sanitization(tmp_path: Path) -> None:
+    now = {"t": 1_700_000_000.0}
+    calls = {"n": 0}
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "m6_exp.sqlite3", token_secret="sec_m6"),
+        llm_gateway=_mock_grader(calls),
+    )
+    app.state.m6_service.clock_fn = lambda: now["t"]
+    client = TestClient(app)
+
+    tok = _issue_exam_token(app, "c_exp", status="SENT")
+    start = client.post(f"/api/m6/sessions/{tok}/start").json()
+    # 题面须明确说明未确认 pending 状态严禁退款
+    assert "pending" in start["starter_files"]["TASK_BRIEF.md"]
+
+    # 语法错误回显不得暴露宿主机临时沙箱目录名
+    bad_smoke = client.post(
+        f"/api/m6/sessions/{tok}/run-smoke",
+        json={"project_files": {"agent_app.py": "def run_agent(:\n    pass\n"}},
+    )
+    assert bad_smoke.status_code == 200
+    assert "aihr_agent_exam_" not in bad_smoke.json()["error"]
+    assert "<sandbox>" in bad_smoke.json()["error"]
+
+    # 推进时钟超过 45 分钟截止时间：自测与上传必须 409，交卷直接返回 EXPIRED 且不调 LLM
+    now["t"] += 46 * 60
+    assert client.post(f"/api/m6/sessions/{tok}/run-smoke", json={}).status_code == 409
+    zbytes = _make_zip_bytes({"agent_app.py": "def run_agent(m, t): return {}"})
+    assert client.post(
+        f"/api/m6/sessions/{tok}/upload-zip",
+        files={"file": ("late.zip", zbytes, "application/zip")},
+    ).status_code == 409
+
+    late_sub = client.post(f"/api/m6/sessions/{tok}/submit", json={"design_answers": {"Q1": "late"}})
+    assert late_sub.status_code == 200
+    assert late_sub.json()["exam_status"] == "EXPIRED"
+    assert late_sub.json()["passed"] is False
+    assert late_sub.json()["exam_total_score"] == 0.0
+    assert calls["n"] == 0

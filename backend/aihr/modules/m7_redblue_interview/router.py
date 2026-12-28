@@ -13,6 +13,9 @@ from .playbooks import list_playbooks
 from .service import InterviewService
 
 
+MAX_ANSWER_CHARS = 8000
+
+
 class InterviewTurnRequest(BaseModel):
     answer: str
 
@@ -22,6 +25,8 @@ class InterviewTurnRequest(BaseModel):
         cleaned = (v or "").strip()
         if not cleaned:
             raise ValueError("回答内容不能为空或仅包含空白字符")
+        if len(cleaned) > MAX_ANSWER_CHARS:
+            raise ValueError(f"单轮回答长度不能超过 {MAX_ANSWER_CHARS} 字")
         return cleaned
 
 
@@ -53,8 +58,11 @@ def build_m7_router(service: InterviewService) -> APIRouter:
 
     @router.post("/sessions/{token}/finish")
     def finish_session(token: str):
-        env = service.finish_session(token)
-        return env.model_dump(mode="json")
+        # 硬红线：禁止 0 轮提前交白卷，且候选人端仅返回脱敏公共视图（严禁泄露 person_portrait、分值与内部 flags）
+        service.finish_session(token, require_min_turns=1)
+        view = service.get_session(token)
+        assert view is not None
+        return view
 
     @router.get("/admin/transcripts")
     def list_admin_transcripts():

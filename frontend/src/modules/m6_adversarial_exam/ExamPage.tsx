@@ -76,6 +76,14 @@ export function ExamPage({ token }: { token: string }) {
           : (initialFiles["agent_app.py"] ? "agent_app.py" : Object.keys(initialFiles)[0]);
         setActiveFile(preferred);
         setRemaining(d.remaining_seconds);
+        if (d.exam_status === "GRADED" || d.exam_status === "EXPIRED") {
+          fetch(`/api/m6/sessions/${encodeURIComponent(token)}/result`)
+            .then(async (res) => (res.ok ? ((await res.json()) as GradedResp) : null))
+            .then((resData) => {
+              if (resData) setGraded(resData);
+            })
+            .catch(() => {});
+        }
       })
       .catch((e: unknown) => setErr(e instanceof Error ? e.message : "加载笔试失败"));
 
@@ -212,6 +220,9 @@ export function ExamPage({ token }: { token: string }) {
       </header>
 
       {err && <div className="error-banner">{err}</div>}
+      {!graded && session && remaining === 0 && (
+        <div className="error-banner">本次笔试 45 分钟倒计时已归零，已停止修改与自测，请尽快刷新或点击提交查看最终状态。</div>
+      )}
 
       {graded ? (
         <section className="panel">
@@ -269,7 +280,7 @@ export function ExamPage({ token }: { token: string }) {
                   <button type="button" className="btn-secondary" onClick={() => addDialogRef.current?.showModal()}>
                     + 新增文件
                   </button>
-                  <button type="button" className="btn-primary" onClick={handleSmoke} disabled={smokeLoading}>
+                  <button type="button" className="btn-primary" onClick={handleSmoke} disabled={smokeLoading || remaining === 0}>
                     {smokeLoading ? "运行中..." : "运行公开黑盒场景自测"}
                   </button>
                 </div>

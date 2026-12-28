@@ -84,7 +84,7 @@ def assemble_four_source_ammo(
         bd = dict(exam.part1_test_breakdown or {})
         failed = [str(c.get("case_id", "")) for c in (bd.get("cases") or []) if not c.get("passed")]
         tel = dict(exam.basic_telemetry or {})
-        parts = [f"总分 {exam.exam_total_score}/100（代码 {exam.part1_code_score}/60 + 短设计 {exam.part2_design_score}/40）"]
+        parts = [f"总分 {exam.exam_total_score}/100（代码 {exam.part1_code_score}/70 + 场景问答 {exam.part2_design_score}/30）"]
         if failed:
             parts.append(f"未过单测：{','.join(failed)}")
         if tel.get("blur_count"):
@@ -98,7 +98,7 @@ def assemble_four_source_ammo(
                 {
                     "anchor_id": "M6_NOTES",
                     "source": "M6 笔试表现",
-                    "label": "18 分钟笔试短设计笔记",
+                    "label": f"{exam.duration_minutes} 分钟实战笔试设计要点",
                     "detail": f"{exam_summary}；笔记：{'；'.join(exam.design_notes[:3])}",
                 }
             )

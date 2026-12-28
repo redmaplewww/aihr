@@ -3,11 +3,12 @@
 
 from __future__ import annotations
 
+import threading
 import uuid
 from typing import Any
 
 from aihr.kernel.db_core import SQLiteKernel
-from aihr.kernel.depot import EnvelopeDepot
+from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError
 from aihr.kernel.envelopes import (
     AntiCheatEvent,
     FocusViolationLevel,
@@ -18,7 +19,12 @@ from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 
 from .actor import compose_interviewer_question
-from .anti_cheat import DEDUP_WINDOW_SECONDS, deduplicate_anti_cheat_events, evaluate_focus_violation
+from .anti_cheat import (
+    DEDUP_WINDOW_SECONDS,
+    evaluate_focus_violation,
+    is_duplicate_or_stale_event,
+    max_violation_level,
+)
 from .evaluator import InterviewTurnEvaluator, apply_facet_deltas, build_person_portrait
 from .kiosk_protocol import BrowserOnlyBoundaryInfo
 from .planner import assemble_four_source_ammo, init_facet_ledger, plan_next_freeflow_move
@@ -40,6 +46,16 @@ class InterviewService:
         self.gateway = gateway
         self.evaluator = InterviewTurnEvaluator(gateway)
         self.store = InterviewStore(kernel)
+        self._locks_guard = threading.Lock()
+        self._session_locks: dict[str, threading.Lock] = {}
+
+    def _session_lock(self, candidate_id: str) -> threading.Lock:
+        with self._locks_guard:
+            lock = self._session_locks.get(candidate_id)
+            if lock is None:
+                lock = threading.Lock()
+                self._session_locks[candidate_id] = lock
+            return lock
 
     def _public_view(self, sess: dict[str, Any]) -> dict[str, Any]:
         st = sess["state"]
@@ -139,10 +155,14 @@ class InterviewService:
 
     def submit_turn(self, token: str, answer: str) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "INTERVIEW")
-        sess = self.store.find_by_candidate(inv.candidate_id)
+        with self._session_lock(inv.candidate_id):
+            return self._submit_turn_locked(token, inv.candidate_id, inv.job_slug, answer)
+
+    def _submit_turn_locked(self, token: str, candidate_id: str, job_slug: str, answer: str) -> dict[str, Any]:
+        sess = self.store.find_by_candidate(candidate_id)
         if sess is None:
             self.start_session(token)
-            sess = self.store.find_by_candidate(inv.candidate_id)
+            sess = self.store.find_by_candidate(candidate_id)
         assert sess is not None
         if sess["interview_status"] == "COMPLETED":
             return self._public_view(sess)
@@ -218,14 +238,14 @@ class InterviewService:
             st["current_question"] = "感谢你的坦诚交流，今天我们对你的思路和习惯已经有了很立体的了解，后续结果会尽快同步给你。"
             self.store.save_session(
                 interview_session_id=sess["interview_session_id"],
-                candidate_id=inv.candidate_id,
-                job_slug=inv.job_slug,
+                candidate_id=candidate_id,
+                job_slug=job_slug,
                 interview_status="IN_PROGRESS",
                 focus_violation_level=sess["focus_violation_level"],
                 state=st,
             )
             self.finish_session(token)
-            updated = self.store.find_by_candidate(inv.candidate_id)
+            updated = self.store.find_by_candidate(candidate_id)
             assert updated is not None
             return self._public_view(updated)
 
@@ -250,13 +270,13 @@ class InterviewService:
 
         self.store.save_session(
             interview_session_id=sess["interview_session_id"],
-            candidate_id=inv.candidate_id,
-            job_slug=inv.job_slug,
+            candidate_id=candidate_id,
+            job_slug=job_slug,
             interview_status="IN_PROGRESS",
             focus_violation_level=sess["focus_violation_level"],
             state=st,
         )
-        updated = self.store.find_by_candidate(inv.candidate_id)
+        updated = self.store.find_by_candidate(candidate_id)
         assert updated is not None
         return self._public_view(updated)
 
@@ -267,21 +287,30 @@ class InterviewService:
             self.start_session(token)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
+        if sess["interview_status"] == "COMPLETED":
+            return {
+                "focus_violation_level": sess["focus_violation_level"],
+                "event_count": len(sess["state"].get("anti_cheat_events") or []),
+                "auto_submitted": False,
+                "deduplicated": True,
+                "summary": "面试已完成并封存，不再记录新的防作弊事件",
+            }
 
         bp = self.depot.require_blueprint(inv.job_slug)
         st = dict(sess["state"])
         ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
-        deduped = deduplicate_anti_cheat_events([*ev_list, event], window_seconds=DEDUP_WINDOW_SECONDS)
-        if len(deduped) == len(ev_list):
+        if is_duplicate_or_stale_event(ev_list, event, window_seconds=DEDUP_WINDOW_SECONDS):
             return {
                 "focus_violation_level": sess["focus_violation_level"],
                 "event_count": len(ev_list),
                 "auto_submitted": False,
                 "deduplicated": True,
-                "summary": "短时间窗内重复防作弊事件已自动合并去重",
+                "summary": "短时间窗内重复或过期防作弊事件已自动合并去重",
             }
-        level, should_auto_submit, summary = evaluate_focus_violation(deduped, bp.interview_focus_policy)
-        st["anti_cheat_events"] = [e.model_dump(mode="json") for e in deduped]
+        updated_events = [*ev_list, event]
+        evaluated_level, should_auto_submit, summary = evaluate_focus_violation(updated_events, bp.interview_focus_policy)
+        level = max_violation_level(sess["focus_violation_level"], evaluated_level)
+        st["anti_cheat_events"] = [e.model_dump(mode="json") for e in updated_events]
 
         self.store.save_session(
             interview_session_id=sess["interview_session_id"],
@@ -296,24 +325,40 @@ class InterviewService:
             self.finish_session(token)
         return {
             "focus_violation_level": level.value,
-            "event_count": len(deduped),
+            "event_count": len(updated_events),
             "auto_submitted": should_auto_submit,
             "deduplicated": False,
             "summary": summary,
         }
 
-    def finish_session(self, token: str, *, emit_event: bool = True) -> InterviewAssessmentEnvelope:
+    def finish_session(
+        self,
+        token: str,
+        *,
+        emit_event: bool = True,
+        require_min_turns: int = 0,
+    ) -> InterviewAssessmentEnvelope:
         inv = self.depot.require_active_invitation(token, "INTERVIEW")
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
             self.start_session(token)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
+        # 严格幂等：已完赛直接返回封存信封，避免重复发布 interview.completed 事件
+        if sess["interview_status"] == "COMPLETED" and sess["envelope"] is not None:
+            return sess["envelope"]
         st = dict(sess["state"])
+        if require_min_turns > 0 and len(st.get("turns") or []) < require_min_turns:
+            raise HandoffPreconditionError(
+                missing_stage="M7 InterviewSession",
+                expected_status=f"AT_LEAST_{require_min_turns}_TURNS",
+                detail=f"至少完成 {require_min_turns} 轮面试作答后才可结束面试",
+            )
 
         bp = self.depot.require_blueprint(inv.job_slug)
         ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
-        level, _, _ = evaluate_focus_violation(ev_list, bp.interview_focus_policy)
+        evaluated_level, _, _ = evaluate_focus_violation(ev_list, bp.interview_focus_policy)
+        level = max_violation_level(sess["focus_violation_level"], evaluated_level)
         portrait = build_person_portrait(
             st.get("facet_ledger") or init_facet_ledger(float(st.get("capability_score", 70.0)), float(st.get("authenticity_confidence", 75.0))),
             list(st.get("turns") or []),
