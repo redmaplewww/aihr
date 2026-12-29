@@ -6,6 +6,8 @@ from __future__ import annotations
 from threading import Lock, RLock
 import time
 import uuid
+from _thread import RLock
+from threading import Lock
 from typing import Any, Callable
 
 from aihr.kernel.db_core import SQLiteKernel
@@ -499,6 +501,38 @@ class ExamService:
         if sess is None:
             return None
         return self._format_admin_paper(sess)
+
+    def _seal_expired(self, sess: dict[str, Any]) -> ExamAssessmentEnvelope:
+        # Caller holds the candidate lock and has established that the deadline passed.
+        internal = sess["internal"]
+        bp = self.depot.require_blueprint(sess["job_slug"])
+        hits = self.depot.evaluate_hard_gates(
+            bp,
+            HardGateCheckInput(candidate_id=sess["candidate_id"], job_slug=sess["job_slug"], exam_expired=True),
+        )
+        hit_id = hits[0].rule_id if hits else "GATE_EXAM_EXPIRED"
+        env = ExamAssessmentEnvelope(
+            exam_session_id=sess["exam_session_id"],
+            candidate_id=sess["candidate_id"],
+            job_slug=sess["job_slug"],
+            cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
+            duration_minutes=int(internal.get("duration_minutes", 45)),
+            exam_status="EXPIRED",
+            exam_total_score=0.0,
+            passed=False,
+            basic_telemetry=internal["basic_telemetry"],
+            hard_gate_hit=hit_id,
+        )
+        self.store.save_session(
+            exam_session_id=env.exam_session_id,
+            candidate_id=env.candidate_id,
+            job_slug=env.job_slug,
+            exam_status="EXPIRED",
+            internal_state=internal,
+            envelope=env,
+        )
+        self.depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, "EXPIRED", "M6", env)
+        return env
 
     def sweep_expired(self) -> list[str]:
         expired_ids: list[str] = []

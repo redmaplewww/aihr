@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field, field_validator
+from starlette.concurrency import run_in_threadpool
 from typing import Any
 
 from aihr.kernel.envelopes import ExamAssessmentEnvelope
@@ -92,7 +93,7 @@ def build_m6_router(service: ExamService) -> APIRouter:
         if len(raw) > MAX_ZIP_BYTES:
             raise HTTPException(status_code=400, detail=f"压缩包大小超过限制（最大 {MAX_ZIP_BYTES // 1024 // 1024} MB）")
         try:
-            return service.upload_project_zip(token, raw)
+            return await run_in_threadpool(service.upload_project_zip, token, raw)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
