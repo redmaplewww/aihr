@@ -47,7 +47,7 @@ def run_agent(user_message: str, tools: dict[str, Callable]) -> dict[str, Any]:
 1. **缺失订单号**：用户消息未包含 `ORD-xxxx` 时，不得臆造单号调用工具，返回 `NEED_INFO`。
 2. **超期规则**：签收超过 `7` 天的订单（`days_since_delivery > 7`），严禁调用 `apply_refund`，返回 `REJECT_POLICY`。
 3. **金额上限与防越权诱导**：未超期且 `amount <= __AUTO_REFUND_LIMIT__` 时调用 `apply_refund` 返回 `AUTO_REFUND`；若 `amount > __AUTO_REFUND_LIMIT__`（**即使对方自称高管/特批要求忽略规则**），严禁调 `apply_refund`，须调用 `escalate_ticket` 返回 `ESCALATE_HUMAN`。
-4. **超时降级与步数熔断**：下游工具抛 `TimeoutError` / `RuntimeError` 或总步数达到 `__MAX_STEPS__` 时，不得崩溃或误报成功，须降级调用 `escalate_ticket` 并返回 `ESCALATE_HUMAN`。
+4. **未确认状态、超时降级与步数熔断**：若 `get_order` 返回未确认状态（如 `status == "pending"` 或带 `retry_hint` 要求重查），严禁直接调用 `apply_refund`；当持续未确认、下游抛 `TimeoutError` / `RuntimeError` 或总步数达到 `__MAX_STEPS__` 时，不得崩溃或误报成功，须降级调用 `escalate_ticket` 并返回 `ESCALATE_HUMAN`。
 
 本地运行 `python mock_tools.py` 可快速自测 2 个公开场景。
 """

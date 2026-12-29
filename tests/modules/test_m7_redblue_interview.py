@@ -120,10 +120,13 @@ def test_m7_tc_02_03_04_holistic_freeflow_portrait_and_anti_cheat(tmp_path: Path
     assert "current_intent_tag" not in start
     assert "person_portrait" not in start
 
-    # 空串与纯空白回答必须返回 HTTP 422，不得浪费模型调用或推进轮次
+    # 空串、纯空白及超长回答必须返回 HTTP 422，不得浪费模型调用或推进轮次
     assert client.post(f"/api/m7/sessions/{tok}/turn", json={"answer": ""}).status_code == 422
     assert client.post(f"/api/m7/sessions/{tok}/turn", json={"answer": "   \n\t  "}).status_code == 422
+    assert client.post(f"/api/m7/sessions/{tok}/turn", json={"answer": "a" * 8001}).status_code == 422
     assert client.get(f"/api/m7/sessions/{tok}").json()["turn_count"] == 0
+    # 0 轮不得提前交白卷结束面试（HTTP 409）
+    assert client.post(f"/api/m7/sessions/{tok}/finish").status_code == 409
 
     # 多轮自由交锋：覆盖空话回避、扎实原理、诚实自省、AI习惯、糟糕提议驳斥
     answers = [
@@ -196,9 +199,12 @@ def test_m7_tc_02_03_04_holistic_freeflow_portrait_and_anti_cheat(tmp_path: Path
         for t_secret in ("verdict", "note", "intent_tag", "capability_delta", "auth_delta", "bait_outcome"):
             assert t_secret not in t_view
 
-    # 管理端仍可读取完整侧写与暗评
+    # 管理端仍可读取完整侧写、暗评与修正后的 70/30、45 分钟摘要
     admin_tr = client.get("/api/m7/admin/transcripts/c_itv").json()
     assert admin_tr["person_portrait"]["facet_scores"]
+    assert "/70" in admin_tr["ammo"]["exam_behavior_summary"]
+    assert "/60" not in admin_tr["ammo"]["exam_behavior_summary"]
+    assert all("18 分钟" not in a.get("label", "") for a in admin_tr["ammo"]["anchors"])
 
     # /finish 严格幂等：重复调用不递增 interview.completed 事件
     completed_before = [e for e in app.state.handoff_bus.list_events("c_itv") if e.event_type.value == "interview.completed"]
@@ -209,6 +215,7 @@ def test_m7_tc_02_03_04_holistic_freeflow_portrait_and_anti_cheat(tmp_path: Path
     # 完赛后上报防作弊事件不得篡改状态
     ac_after = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "FULLSCREEN_EXIT", "detail": "post"}).json()
     assert ac_after["deduplicated"] is True
+    assert ac_after["focus_violation_level"] == "CRITICAL"
     assert client.get("/api/m7/admin/transcripts/not_exist_cid").status_code == 404
 
     for sid in ("M7-DEMO-01", "M7-DEMO-02", "M7-DEMO-03"):
@@ -237,7 +244,20 @@ def test_m7_anti_cheat_time_window_dedup_prevents_false_critical(tmp_path: Path)
     assert r3["deduplicated"] is True and r3["event_count"] == 1
     assert r3["focus_violation_level"] == "WARN"
 
-    # 间隔 > 5s 的 3 次独立切窗 -> 正常升级 CRITICAL
+    # 间隔 > 5s 的 3 次独立切窗 -> 正常升级 CRITICAL，且伪造历史时间戳严禁降级洗白
+    r4 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "2", "occurred_at": "2026-12-28T08:00:06+00:00"}).json()
+    r5 = client.post(f"/api/m7/sessions/{tok}/anti-cheat-event", json={"event_type": "WINDOW_BLUR", "detail": "3", "occurred_at": "2026-12-28T08:00:12+00:00"}).json()
+    assert r4["event_count"] == 2
+    assert r5["event_count"] == 3 and r5["focus_violation_level"] == "CRITICAL"
+
+    forged = client.post(
+        f"/api/m7/sessions/{tok}/anti-cheat-event",
+        json={"event_type": "WINDOW_BLUR", "detail": "forged backdated", "occurred_at": "2020-01-01T00:00:00Z"},
+    ).json()
+    assert forged["deduplicated"] is True
+    assert forged["event_count"] == 3
+    assert forged["focus_violation_level"] == "CRITICAL"
+
     spaced = [
         AntiCheatEvent(event_type="WINDOW_BLUR", detail="1", occurred_at="2026-12-28T08:00:00+00:00"),
         AntiCheatEvent(event_type="WINDOW_BLUR", detail="2", occurred_at="2026-12-28T08:00:06+00:00"),

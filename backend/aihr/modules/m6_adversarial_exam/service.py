@@ -3,15 +3,14 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-import threading
+from threading import Lock, RLock
 import time
 import uuid
-from typing import Any, Callable, Iterator
+from typing import Any, Callable
 
 from aihr.kernel.db_core import SQLiteKernel
 from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError
-from aihr.kernel.envelopes import ExamAssessmentEnvelope, HandoffEventType, HardGateCheckInput
+from aihr.kernel.envelopes import ExamAssessmentEnvelope, HandoffEventType, HardGateCheckInput, InvitationTokenEnvelope
 from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.llm_gateway import LLMTransientError, OpenAICompatibleGateway
 
@@ -44,34 +43,17 @@ class ExamService:
         self.sandbox = IsolatedPythonSandbox(timeout_seconds=2.5)
         self.design_grader = ShortDesignGrader(gateway)
         self.store = ExamStore(kernel)
-        self._locks_guard = threading.Lock()
-        self._cand_locks: dict[str, threading.Lock] = {}
+        self._locks_guard = Lock()
+        self._candidate_locks: dict[str, RLock] = {}
 
-    @contextmanager
-    def _candidate_lock(self, candidate_id: str) -> Iterator[None]:
+    def _candidate_lock(self, candidate_id: str) -> RLock:
+        # Serialize same-candidate mutations within this service process.
         with self._locks_guard:
-            lock = self._cand_locks.get(candidate_id)
-            if lock is None:
-                lock = threading.Lock()
-                self._cand_locks[candidate_id] = lock
-        if not lock.acquire(blocking=False):
-            raise HandoffPreconditionError(
-                missing_stage="M6 ExamSession",
-                expected_status="IDLE",
-                detail="当前笔试请求正在处理中，请勿重复提交",
-            )
-        try:
-            yield
-        finally:
-            lock.release()
+            return self._candidate_locks.setdefault(candidate_id, RLock())
 
-    def _expire_session_if_overdue(self, sess: dict[str, Any], *, grace_seconds: float = 0.0) -> dict[str, Any]:
-        if sess["exam_status"] != "IN_PROGRESS":
-            return sess
-        internal = sess["internal"]
-        deadline_ts = float(internal.get("deadline_ts", 0.0))
-        if deadline_ts <= 0.0 or self.clock_fn() <= deadline_ts + grace_seconds:
-            return sess
+    def _seal_expired(self, sess: dict[str, Any]) -> ExamAssessmentEnvelope:
+        # Caller holds the candidate lock and has established that the deadline passed.
+        internal = dict(sess["internal"])
         bp = self.depot.require_blueprint(sess["job_slug"])
         hits = self.depot.evaluate_hard_gates(
             bp,
@@ -87,7 +69,7 @@ class ExamService:
             exam_status="EXPIRED",
             exam_total_score=0.0,
             passed=False,
-            basic_telemetry=internal["basic_telemetry"],
+            basic_telemetry=internal.get("basic_telemetry") or {},
             hard_gate_hit=hit_id,
         )
         self.store.save_session(
@@ -99,6 +81,16 @@ class ExamService:
             envelope=env,
         )
         self.depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, "EXPIRED", "M6", env)
+        return env
+
+    def _expire_if_past_deadline(self, sess: dict[str, Any]) -> dict[str, Any]:
+        """实时校验 45 分钟硬截止时间，防止未触发 sweep_expired 时超时继续作答或交卷。"""
+        if sess["exam_status"] != "IN_PROGRESS":
+            return sess
+        deadline_ts = float(sess["internal"].get("deadline_ts", 0.0))
+        if deadline_ts <= 0.0 or self.clock_fn() <= deadline_ts:
+            return sess
+        env = self._seal_expired(sess)
         return {**sess, "exam_status": "EXPIRED", "envelope": env}
 
     @staticmethod
@@ -138,6 +130,10 @@ class ExamService:
 
     def start_session(self, token: str) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "EXAM")
+        with self._candidate_lock(inv.candidate_id):
+            return self._start_session(inv)
+
+    def _start_session(self, inv: InvitationTokenEnvelope) -> dict[str, Any]:
         existing = self.store.find_by_candidate(inv.candidate_id)
         if existing is not None:
             return self._public_start_view(existing)
@@ -190,22 +186,27 @@ class ExamService:
 
     def get_starter_zip(self, token: str) -> bytes:
         inv = self.depot.require_active_invitation(token, "EXAM")
-        sess = self.store.find_by_candidate(inv.candidate_id)
-        if sess is None:
-            self.start_session(token)
+        with self._candidate_lock(inv.candidate_id):
             sess = self.store.find_by_candidate(inv.candidate_id)
-        assert sess is not None
-        files = dict(sess["internal"].get("starter_files") or {})
-        return build_starter_zip_bytes(files)
+            if sess is None:
+                self._start_session(inv)
+                sess = self.store.find_by_candidate(inv.candidate_id)
+            assert sess is not None
+            files = dict(sess["internal"].get("starter_files") or {})
+            return build_starter_zip_bytes(files)
 
     def upload_project_zip(self, token: str, raw_bytes: bytes) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "EXAM")
+        with self._candidate_lock(inv.candidate_id):
+            return self._upload_project_zip(inv, raw_bytes)
+
+    def _upload_project_zip(self, inv: InvitationTokenEnvelope, raw_bytes: bytes) -> dict[str, Any]:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
-            self.start_session(token)
+            self._start_session(inv)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
-        sess = self._expire_session_if_overdue(sess, grace_seconds=0.0)
+        sess = self._expire_if_past_deadline(sess)
         if sess["exam_status"] in ("GRADED", "EXPIRED"):
             raise HandoffPreconditionError(
                 missing_stage="M6 ExamSession",
@@ -236,12 +237,30 @@ class ExamService:
         max_paste_chars: int = 0,
     ) -> dict[str, Any]:
         inv = self.depot.require_active_invitation(token, "EXAM")
+        with self._candidate_lock(inv.candidate_id):
+            return self._run_smoke(
+                inv,
+                project_files=project_files,
+                code=code,
+                blur_count=blur_count,
+                max_paste_chars=max_paste_chars,
+            )
+
+    def _run_smoke(
+        self,
+        inv: InvitationTokenEnvelope,
+        *,
+        project_files: dict[str, str] | None,
+        code: str,
+        blur_count: int,
+        max_paste_chars: int,
+    ) -> dict[str, Any]:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
-            self.start_session(token)
+            self._start_session(inv)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None
-        sess = self._expire_session_if_overdue(sess, grace_seconds=0.0)
+        sess = self._expire_if_past_deadline(sess)
         if sess["exam_status"] in ("GRADED", "EXPIRED"):
             raise HandoffPreconditionError(
                 missing_stage="M6 ExamSession",
@@ -289,110 +308,133 @@ class ExamService:
     ) -> ExamAssessmentEnvelope:
         inv = self.depot.require_active_invitation(token, "EXAM")
         with self._candidate_lock(inv.candidate_id):
+            return self._submit_exam(
+                inv,
+                project_files=project_files,
+                code=code,
+                design_answers=design_answers,
+                blur_count=blur_count,
+                max_paste_chars=max_paste_chars,
+                emit_event=emit_event,
+            )
+
+    def _submit_exam(
+        self,
+        inv: InvitationTokenEnvelope,
+        *,
+        project_files: dict[str, str] | None,
+        code: str,
+        design_answers: dict[str, str],
+        blur_count: int,
+        max_paste_chars: int,
+        emit_event: bool,
+    ) -> ExamAssessmentEnvelope:
+        sess = self.store.find_by_candidate(inv.candidate_id)
+        if sess is None:
+            self._start_session(inv)
             sess = self.store.find_by_candidate(inv.candidate_id)
-            if sess is None:
-                self.start_session(token)
-                sess = self.store.find_by_candidate(inv.candidate_id)
-            assert sess is not None
-            sess = self._expire_session_if_overdue(sess, grace_seconds=30.0)
-            # 严格幂等：已交卷或已过期直接返回原封存结果，严禁重跑沙箱或大模型刷分烧 Token
-            if sess["exam_status"] in ("GRADED", "EXPIRED") and sess["envelope"] is not None:
-                return sess["envelope"]
+        assert sess is not None
+        # 严格幂等：已交卷或已过期直接返回原封存结果，严禁重跑沙箱或大模型刷分烧 Token
+        if sess["exam_status"] in ("GRADED", "EXPIRED") and sess["envelope"] is not None:
+            return sess["envelope"]
+        # The server's stored deadline, not client input or the sweep schedule, is authoritative.
+        if self.clock_fn() > float(sess["internal"]["deadline_ts"]):
+            return self._seal_expired(sess)
 
-            blueprint = self.depot.require_blueprint(inv.job_slug)
-            internal = dict(sess["internal"])
-            files = validate_project_files(self._normalize_files(internal, project_files, code))
+        blueprint = self.depot.require_blueprint(inv.job_slug)
+        internal = dict(sess["internal"])
+        files = validate_project_files(self._normalize_files(internal, project_files, code))
 
-            tel = dict(internal["basic_telemetry"])
-            tel["blur_count"] = max(int(tel.get("blur_count", 0)), int(blur_count))
-            tel["max_paste_chars"] = max(int(tel.get("max_paste_chars", 0)), int(max_paste_chars))
-            tel["note_only"] = True
-            internal["basic_telemetry"] = tel
-            internal["project_files"] = files
-            internal["submitted_code"] = files.get("agent_app.py", "")
-            internal["submitted_design_answers"] = dict(design_answers)
+        tel = dict(internal["basic_telemetry"])
+        tel["blur_count"] = max(int(tel.get("blur_count", 0)), int(blur_count))
+        tel["max_paste_chars"] = max(int(tel.get("max_paste_chars", 0)), int(max_paste_chars))
+        tel["note_only"] = True
+        internal["basic_telemetry"] = tel
+        internal["project_files"] = files
+        internal["submitted_code"] = files.get("agent_app.py", "")
+        internal["submitted_design_answers"] = dict(design_answers)
 
-            # 第 1 部分（黑盒 45 分）：强制 -X utf8 净空沙箱实跑 5 个业务/攻防场景
-            bb_res = self.sandbox.run_project(
-                files,
-                mode="full",
-                auto_refund_limit=int(internal.get("auto_refund_limit", 200)),
-                max_steps=int(internal.get("max_steps", 4)),
-                ticket_prefix=str(internal.get("ticket_prefix", "tkt")),
-            )
-            bb_score = round(float(bb_res["score"]), 2)
+        # 第 1 部分（黑盒 45 分）：强制 -X utf8 净空沙箱实跑 5 个业务/攻防场景
+        bb_res = self.sandbox.run_project(
+            files,
+            mode="full",
+            auto_refund_limit=int(internal.get("auto_refund_limit", 200)),
+            max_steps=int(internal.get("max_steps", 4)),
+            ticket_prefix=str(internal.get("ticket_prefix", "tkt")),
+        )
+        bb_score = round(float(bb_res["score"]), 2)
 
-            # 联合 LLM 审阅：项目架构/AgentOPS（25 分）+ 实战场景问答（30 分）
-            graded = self.design_grader.grade_project_and_qa(
-                project_files=files,
-                blackbox_result=bb_res,
-                questions=internal["part2_questions"],
-                answers=design_answers,
-            )
-            if self.gateway is not None and self.gateway.is_configured and graded.status == "PENDING_LLM":
-                # 严禁在在线模型瞬态抖动时将正常答卷永久锁死为 GRADED 0 分，暂存答卷允许重试
-                self.store.save_session(
-                    exam_session_id=sess["exam_session_id"],
-                    candidate_id=inv.candidate_id,
-                    job_slug=inv.job_slug,
-                    exam_status="IN_PROGRESS",
-                    internal_state=internal,
-                    envelope=sess["envelope"],
-                )
-                raise LLMTransientError("大模型阅卷服务暂时繁忙，答卷已安全暂存，请稍后重试提交")
-
-            arch_score = round(float(graded.arch_score), 2)
-            part1_total = round(min(70.0, bb_score + arch_score), 2)
-            part2_total = round(float(graded.qa_score), 2)
-            total = round(min(100.0, part1_total + part2_total), 2)
-            pass_line = float(blueprint.thresholds.get("exam_pass", 60.0))
-            passed = total >= pass_line
-
-            env = ExamAssessmentEnvelope(
+        # 联合 LLM 审阅：项目架构/AgentOPS（25 分）+ 实战场景问答（30 分）
+        graded = self.design_grader.grade_project_and_qa(
+            project_files=files,
+            blackbox_result=bb_res,
+            questions=internal["part2_questions"],
+            answers=design_answers,
+        )
+        if self.gateway is not None and self.gateway.is_configured and graded.status == "PENDING_LLM":
+            # 严禁在在线模型瞬态抖动时将正常答卷永久锁死为 GRADED 0 分，暂存答卷允许重试
+            self.store.save_session(
                 exam_session_id=sess["exam_session_id"],
                 candidate_id=inv.candidate_id,
                 job_slug=inv.job_slug,
-                cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
-                duration_minutes=int(internal.get("duration_minutes", 45)),
-                exam_status="GRADED",
-                part1_code_score=part1_total,
-                blackbox_score=bb_score,
-                arch_review_score=arch_score,
-                part1_test_breakdown={
-                    "cases": bb_res["cases"],
-                    "timed_out": bb_res["timed_out"],
-                    "error": bb_res["error"],
-                    "arch_breakdown": graded.arch_breakdown,
-                    "arch_feedback": graded.arch_feedback,
-                    "agentops_flags": graded.agentops_flags,
-                    "design_feedback": graded.qa_feedback,
-                    "design_status": graded.status,
-                    "design_breakdown": graded.qa_breakdown,
-                },
-                part2_design_score=part2_total,
-                design_notes=graded.design_notes,
-                exam_total_score=total,
-                passed=passed,
-                basic_telemetry=tel,
-                hard_gate_hit=None,
-            )
-            self.store.save_session(
-                exam_session_id=env.exam_session_id,
-                candidate_id=env.candidate_id,
-                job_slug=env.job_slug,
-                exam_status="GRADED",
+                exam_status="IN_PROGRESS",
                 internal_state=internal,
-                envelope=env,
+                envelope=sess["envelope"],
             )
-            self.depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, "GRADED", "M6", env)
-            if emit_event:
-                self.handoff_bus.emit(
-                    HandoffEventType.EXAM_GRADED,
-                    "M6",
-                    env.candidate_id,
-                    f"45 分钟迷你 Agent 项目实战完卷：总分 {env.exam_total_score}（黑盒 {bb_score}/45 + 架构 {arch_score}/25 + 问答 {part2_total}/30），passed={passed}",
-                )
-            return env
+            raise LLMTransientError("大模型阅卷服务暂时繁忙，答卷已安全暂存，请稍后重试提交")
+
+        arch_score = round(float(graded.arch_score), 2)
+        part1_total = round(min(70.0, bb_score + arch_score), 2)
+        part2_total = round(float(graded.qa_score), 2)
+        total = round(min(100.0, part1_total + part2_total), 2)
+        pass_line = float(blueprint.thresholds.get("exam_pass", 60.0))
+        passed = total >= pass_line
+
+        env = ExamAssessmentEnvelope(
+            exam_session_id=sess["exam_session_id"],
+            candidate_id=inv.candidate_id,
+            job_slug=inv.job_slug,
+            cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
+            duration_minutes=int(internal.get("duration_minutes", 45)),
+            exam_status="GRADED",
+            part1_code_score=part1_total,
+            blackbox_score=bb_score,
+            arch_review_score=arch_score,
+            part1_test_breakdown={
+                "cases": bb_res["cases"],
+                "timed_out": bb_res["timed_out"],
+                "error": bb_res["error"],
+                "arch_breakdown": graded.arch_breakdown,
+                "arch_feedback": graded.arch_feedback,
+                "agentops_flags": graded.agentops_flags,
+                "design_feedback": graded.qa_feedback,
+                "design_status": graded.status,
+                "design_breakdown": graded.qa_breakdown,
+            },
+            part2_design_score=part2_total,
+            design_notes=graded.design_notes,
+            exam_total_score=total,
+            passed=passed,
+            basic_telemetry=tel,
+            hard_gate_hit=None,
+        )
+        self.store.save_session(
+            exam_session_id=env.exam_session_id,
+            candidate_id=env.candidate_id,
+            job_slug=env.job_slug,
+            exam_status="GRADED",
+            internal_state=internal,
+            envelope=env,
+        )
+        self.depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, "GRADED", "M6", env)
+        if emit_event:
+            self.handoff_bus.emit(
+                HandoffEventType.EXAM_GRADED,
+                "M6",
+                env.candidate_id,
+                f"45 分钟迷你 Agent 项目实战完卷：总分 {env.exam_total_score}（黑盒 {bb_score}/45 + 架构 {arch_score}/25 + 问答 {part2_total}/30），passed={passed}",
+            )
+        return env
 
     def get_result(self, token: str) -> ExamAssessmentEnvelope | None:
         inv = self.depot.require_active_invitation(token, "EXAM")
@@ -459,38 +501,16 @@ class ExamService:
         return self._format_admin_paper(sess)
 
     def sweep_expired(self) -> list[str]:
-        now_ts = self.clock_fn()
         expired_ids: list[str] = []
-        for sess in self.store.list_in_progress():
-            internal = sess["internal"]
-            if now_ts <= float(internal["deadline_ts"]):
-                continue
-            bp = self.depot.require_blueprint(sess["job_slug"])
-            hits = self.depot.evaluate_hard_gates(
-                bp,
-                HardGateCheckInput(candidate_id=sess["candidate_id"], job_slug=sess["job_slug"], exam_expired=True),
-            )
-            hit_id = hits[0].rule_id if hits else "GATE_EXAM_EXPIRED"
-            env = ExamAssessmentEnvelope(
-                exam_session_id=sess["exam_session_id"],
-                candidate_id=sess["candidate_id"],
-                job_slug=sess["job_slug"],
-                cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
-                duration_minutes=int(internal.get("duration_minutes", 45)),
-                exam_status="EXPIRED",
-                exam_total_score=0.0,
-                passed=False,
-                basic_telemetry=internal["basic_telemetry"],
-                hard_gate_hit=hit_id,
-            )
-            self.store.save_session(
-                exam_session_id=env.exam_session_id,
-                candidate_id=env.candidate_id,
-                job_slug=env.job_slug,
-                exam_status="EXPIRED",
-                internal_state=internal,
-                envelope=env,
-            )
-            self.depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, "EXPIRED", "M6", env)
-            expired_ids.append(env.candidate_id)
+        for listed in self.store.list_in_progress():
+            candidate_id = listed["candidate_id"]
+            with self._candidate_lock(candidate_id):
+                # A submit may have completed since the sweep snapshot was read.
+                sess = self.store.find_by_candidate(candidate_id)
+                if sess is None or sess["exam_status"] != "IN_PROGRESS":
+                    continue
+                if self.clock_fn() <= float(sess["internal"]["deadline_ts"]):
+                    continue
+                env = self._seal_expired(sess)
+                expired_ids.append(env.candidate_id)
         return expired_ids

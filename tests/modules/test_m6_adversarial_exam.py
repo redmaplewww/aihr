@@ -244,13 +244,15 @@ def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path
 
 def test_m6_security_anti_forgery_zip_bomb_deadline_llm_retry_and_lock(tmp_path: Path) -> None:
     import threading
+    from concurrent.futures import ThreadPoolExecutor
     from aihr.modules.m6_adversarial_exam.cartridges import MAX_SINGLE_FILE_BYTES
 
     now_box = {"ts": 1_700_000_000.0}
-    mode_box = {"fail_503": False, "sleep_ev": None, "entered_ev": None}
+    mode_box = {"fail_503": False, "sleep_ev": None, "entered_ev": None, "conc_calls": 0}
 
     def _handler(_r: httpx.Request) -> httpx.Response:
         if mode_box["entered_ev"] is not None:
+            mode_box["conc_calls"] += 1
             mode_box["entered_ev"].set()
         if mode_box["sleep_ev"] is not None:
             mode_box["sleep_ev"].wait(timeout=3.0)
@@ -310,32 +312,34 @@ def test_m6_security_anti_forgery_zip_bomb_deadline_llm_retry_and_lock(tmp_path:
     r_ok = client.post(f"/api/m6/sessions/{tok_z}/submit", json={"design_answers": {"Q1": "a", "Q2": "b", "Q3": "c"}})
     assert r_ok.status_code == 200 and r_ok.json()["exam_status"] == "GRADED"
 
-    # 5. 并发 /submit 互斥锁：第二个并发请求必须返回 409
+    # 5. 并发 /submit 互斥锁：串行幂等返回同一份结果且 LLM 仅调用 1 次
     tok_c = _issue_exam_token(app, "c_conc", status="SENT")
     client.post(f"/api/m6/sessions/{tok_c}/start")
     entered = threading.Event()
     release = threading.Event()
     mode_box["entered_ev"] = entered
     mode_box["sleep_ev"] = release
-    box: dict[str, int] = {}
+    mode_box["conc_calls"] = 0
 
-    def _first() -> None:
-        box["first"] = client.post(
+    def _submit_conc() -> tuple[int, dict]:
+        resp = client.post(
             f"/api/m6/sessions/{tok_c}/submit",
             json={"design_answers": {"Q1": "1", "Q2": "2", "Q3": "3"}},
-        ).status_code
+        )
+        return resp.status_code, resp.json()
 
-    th = threading.Thread(target=_first)
-    th.start()
-    assert entered.wait(timeout=2.0)
-    r_second = client.post(
-        f"/api/m6/sessions/{tok_c}/submit",
-        json={"design_answers": {"Q1": "1", "Q2": "2", "Q3": "3"}},
-    )
-    assert r_second.status_code == 409
-    release.set()
-    th.join(timeout=3.0)
-    assert box["first"] == 200
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(_submit_conc)
+        assert entered.wait(timeout=5.0)
+        f2 = pool.submit(_submit_conc)
+        release.set()
+        s1, b1 = f1.result(timeout=10.0)
+        s2, b2 = f2.result(timeout=10.0)
+
+    assert s1 == 200 and s2 == 200
+    assert b1["exam_session_id"] == b2["exam_session_id"]
+    assert b1["exam_total_score"] == b2["exam_total_score"]
+    assert mode_box["conc_calls"] == 1
     mode_box["entered_ev"] = None
     mode_box["sleep_ev"] = None
 
@@ -353,3 +357,44 @@ def test_m6_security_anti_forgery_zip_bomb_deadline_llm_retry_and_lock(tmp_path:
     assert r_exp.json()["exam_status"] == "EXPIRED"
     assert r_exp.json()["exam_total_score"] == 0.0
     assert r_exp.json()["passed"] is False
+
+
+def test_m6_deadline_enforcement_and_sandbox_error_sanitization(tmp_path: Path) -> None:
+    now = {"t": 1_700_000_000.0}
+    calls = {"n": 0}
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "m6_exp.sqlite3", token_secret="sec_m6"),
+        llm_gateway=_mock_grader(calls),
+    )
+    app.state.m6_service.clock_fn = lambda: now["t"]
+    client = TestClient(app)
+
+    tok = _issue_exam_token(app, "c_exp", status="SENT")
+    start = client.post(f"/api/m6/sessions/{tok}/start").json()
+    # 题面须明确说明未确认 pending 状态严禁退款
+    assert "pending" in start["starter_files"]["TASK_BRIEF.md"]
+
+    # 语法错误回显不得暴露宿主机临时沙箱目录名
+    bad_smoke = client.post(
+        f"/api/m6/sessions/{tok}/run-smoke",
+        json={"project_files": {"agent_app.py": "def run_agent(:\n    pass\n"}},
+    )
+    assert bad_smoke.status_code == 200
+    assert "aihr_agent_exam_" not in bad_smoke.json()["error"]
+    assert "<sandbox>" in bad_smoke.json()["error"]
+
+    # 推进时钟超过 45 分钟截止时间：自测与上传必须 409，交卷直接返回 EXPIRED 且不调 LLM
+    now["t"] += 46 * 60
+    assert client.post(f"/api/m6/sessions/{tok}/run-smoke", json={}).status_code == 409
+    zbytes = _make_zip_bytes({"agent_app.py": "def run_agent(m, t): return {}"})
+    assert client.post(
+        f"/api/m6/sessions/{tok}/upload-zip",
+        files={"file": ("late.zip", zbytes, "application/zip")},
+    ).status_code == 409
+
+    late_sub = client.post(f"/api/m6/sessions/{tok}/submit", json={"design_answers": {"Q1": "late"}})
+    assert late_sub.status_code == 200
+    assert late_sub.json()["exam_status"] == "EXPIRED"
+    assert late_sub.json()["passed"] is False
+    assert late_sub.json()["exam_total_score"] == 0.0
+    assert calls["n"] == 0

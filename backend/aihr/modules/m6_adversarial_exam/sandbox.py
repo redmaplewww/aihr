@@ -24,7 +24,7 @@ _FULL_EXPECTED: tuple[tuple[str, float], ...] = _SMOKE_EXPECTED + (
 )
 
 _AGENT_HARNESS_TEMPLATE = r"""
-import io, json, sys
+import io, json, sys, traceback
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
@@ -45,8 +45,8 @@ sys.stdout = io.StringIO()
 sys.path.insert(0, WORK_DIR)
 try:
     import agent_app
-except BaseException as exc:
-    _write_result({"nonce": NONCE, "import_error": f"{type(exc).__name__}: {exc}", "cases": []})
+except BaseException:
+    _write_result({"nonce": NONCE, "import_error": traceback.format_exc(), "cases": []})
     raise SystemExit(0)
 
 ORDERS = {
@@ -277,13 +277,26 @@ class IsolatedPythonSandbox:
                         "error": f"沙箱启动异常：{exc}",
                     }
 
+                def _sanitize_sandbox_text(text: str) -> str:
+                    s = str(text or "")
+                    for needle, repl in (
+                        (str(tmp_root), "<sandbox>"),
+                        (str(tmp_root).replace("\\", "/"), "<sandbox>"),
+                        (tmp_root.name, "<sandbox>"),
+                        (str(res_path), "<result>"),
+                        (res_path.name, "<result>"),
+                    ):
+                        if needle:
+                            s = s.replace(needle, repl)
+                    return s
+
                 if proc.returncode != 0:
                     return {
                         "timed_out": False,
                         "score": 0.0,
                         "max_score": max_pts,
                         "cases": [],
-                        "error": (proc.stderr or proc.stdout or "运行出错")[:800],
+                        "error": _sanitize_sandbox_text(proc.stderr or proc.stdout or "运行出错")[:800],
                     }
 
                 try:
@@ -307,7 +320,7 @@ class IsolatedPythonSandbox:
                         "score": 0.0,
                         "max_score": max_pts,
                         "cases": [],
-                        "error": str(payload["import_error"])[:800],
+                        "error": _sanitize_sandbox_text(str(payload["import_error"]))[:800],
                     }
 
                 raw_cases = payload.get("cases")
@@ -355,7 +368,7 @@ class IsolatedPythonSandbox:
                             "decision": str(item.get("decision") or ("PASS" if passed else "FAILED")),
                             "tool_trace": [str(x) for x in (item.get("tool_trace") or [])][:30],
                             "detail": str(item.get("detail") or ""),
-                            "error": str(item.get("error") or ""),
+                            "error": _sanitize_sandbox_text(str(item.get("error") or "")),
                         }
                     )
 

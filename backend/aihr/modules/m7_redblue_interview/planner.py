@@ -102,7 +102,7 @@ def assemble_four_source_ammo(
                 {
                     "anchor_id": "M6_NOTES",
                     "source": "M6 笔试表现",
-                    "label": "45 分钟实战笔试设计笔记",
+                    "label": f"{exam.duration_minutes} 分钟实战笔试设计笔记",
                     "detail": f"{exam_summary}；笔记：{'；'.join(exam.design_notes[:3])}",
                 }
             )

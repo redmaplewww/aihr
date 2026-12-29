@@ -3,10 +3,9 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 import threading
 import uuid
-from typing import Any, Iterator
+from typing import Any
 
 from aihr.kernel.db_core import SQLiteKernel
 from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError
@@ -21,7 +20,12 @@ from aihr.kernel.handoff import HandoffBus
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
 
 from .actor import compose_interviewer_question
-from .anti_cheat import DEDUP_WINDOW_SECONDS, _parse_iso_ts, deduplicate_anti_cheat_events, evaluate_focus_violation
+from .anti_cheat import (
+    DEDUP_WINDOW_SECONDS,
+    evaluate_focus_violation,
+    is_duplicate_or_stale_event,
+    max_violation_level,
+)
 from .evaluator import InterviewTurnEvaluator, apply_facet_deltas, build_person_portrait
 from .kiosk_protocol import BrowserOnlyBoundaryInfo
 from .planner import assemble_four_source_ammo, init_facet_ledger, plan_next_freeflow_move
@@ -44,25 +48,11 @@ class InterviewService:
         self.evaluator = InterviewTurnEvaluator(gateway)
         self.store = InterviewStore(kernel)
         self._locks_guard = threading.Lock()
-        self._cand_locks: dict[str, threading.Lock] = {}
+        self._cand_locks: dict[str, threading.RLock] = {}
 
-    @contextmanager
-    def _candidate_lock(self, candidate_id: str) -> Iterator[None]:
+    def _candidate_lock(self, candidate_id: str) -> threading.RLock:
         with self._locks_guard:
-            lock = self._cand_locks.get(candidate_id)
-            if lock is None:
-                lock = threading.Lock()
-                self._cand_locks[candidate_id] = lock
-        if not lock.acquire(blocking=False):
-            raise HandoffPreconditionError(
-                missing_stage="M7 InterviewSession",
-                expected_status="IDLE",
-                detail="上一轮回答仍在处理中，请勿重复提交",
-            )
-        try:
-            yield
-        finally:
-            lock.release()
+            return self._cand_locks.setdefault(candidate_id, threading.RLock())
 
     def _public_view(self, sess: dict[str, Any]) -> dict[str, Any]:
         st = sess["state"]
@@ -308,24 +298,25 @@ class InterviewService:
                 }
 
             norm_event = (
-                event
-                if _parse_iso_ts(event.occurred_at) is not None
-                else event.model_copy(update={"occurred_at": utc_now_iso()})
+                event.model_copy(update={"occurred_at": utc_now_iso()})
+                if not (event.occurred_at or "").strip()
+                else event
             )
             bp = self.depot.require_blueprint(inv.job_slug)
             st = dict(sess["state"])
             ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
-            deduped = deduplicate_anti_cheat_events([*ev_list, norm_event], window_seconds=DEDUP_WINDOW_SECONDS)
-            if len(deduped) == len(ev_list):
+            if is_duplicate_or_stale_event(ev_list, norm_event, window_seconds=DEDUP_WINDOW_SECONDS):
                 return {
                     "focus_violation_level": sess["focus_violation_level"],
                     "event_count": len(ev_list),
                     "auto_submitted": False,
                     "deduplicated": True,
-                    "summary": "短时间窗内重复防作弊事件已自动合并去重",
+                    "summary": "短时间窗内重复或过期防作弊事件已自动合并去重",
                 }
-            level, should_auto_submit, summary = evaluate_focus_violation(deduped, bp.interview_focus_policy)
-            st["anti_cheat_events"] = [e.model_dump(mode="json") for e in deduped]
+            updated_events = [*ev_list, norm_event]
+            evaluated_level, should_auto_submit, summary = evaluate_focus_violation(updated_events, bp.interview_focus_policy)
+            level = max_violation_level(sess["focus_violation_level"], evaluated_level)
+            st["anti_cheat_events"] = [e.model_dump(mode="json") for e in updated_events]
 
             self.store.save_session(
                 interview_session_id=sess["interview_session_id"],
@@ -340,13 +331,19 @@ class InterviewService:
                 self._finish_session_unlocked(inv)
             return {
                 "focus_violation_level": level.value,
-                "event_count": len(deduped),
+                "event_count": len(updated_events),
                 "auto_submitted": should_auto_submit,
                 "deduplicated": False,
                 "summary": summary,
             }
 
-    def _finish_session_unlocked(self, inv: Any, *, emit_event: bool = True) -> InterviewAssessmentEnvelope:
+    def _finish_session_unlocked(
+        self,
+        inv: Any,
+        *,
+        emit_event: bool = True,
+        require_min_turns: int = 0,
+    ) -> InterviewAssessmentEnvelope:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
             self._start_session_unlocked(inv)
@@ -357,9 +354,17 @@ class InterviewService:
             return sess["envelope"]
 
         st = dict(sess["state"])
+        if require_min_turns > 0 and len(st.get("turns") or []) < require_min_turns:
+            raise HandoffPreconditionError(
+                missing_stage="M7 InterviewSession",
+                expected_status=f"AT_LEAST_{require_min_turns}_TURNS",
+                detail=f"至少完成 {require_min_turns} 轮面试作答后才可结束面试",
+            )
+
         bp = self.depot.require_blueprint(inv.job_slug)
         ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
-        level, _, _ = evaluate_focus_violation(ev_list, bp.interview_focus_policy)
+        evaluated_level, _, _ = evaluate_focus_violation(ev_list, bp.interview_focus_policy)
+        level = max_violation_level(sess["focus_violation_level"], evaluated_level)
         portrait = build_person_portrait(
             st.get("facet_ledger") or init_facet_ledger(float(st.get("capability_score", 70.0)), float(st.get("authenticity_confidence", 75.0))),
             list(st.get("turns") or []),
@@ -402,10 +407,16 @@ class InterviewService:
             )
         return env
 
-    def finish_session(self, token: str, *, emit_event: bool = True) -> InterviewAssessmentEnvelope:
+    def finish_session(
+        self,
+        token: str,
+        *,
+        emit_event: bool = True,
+        require_min_turns: int = 0,
+    ) -> InterviewAssessmentEnvelope:
         inv = self.depot.require_active_invitation(token, "INTERVIEW")
         with self._candidate_lock(inv.candidate_id):
-            return self._finish_session_unlocked(inv, emit_event=emit_event)
+            return self._finish_session_unlocked(inv, emit_event=emit_event, require_min_turns=require_min_turns)
 
     def get_session(self, token: str) -> dict[str, Any] | None:
         inv = self.depot.require_active_invitation(token, "INTERVIEW")
