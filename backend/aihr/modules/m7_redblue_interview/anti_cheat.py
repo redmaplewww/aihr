@@ -27,7 +27,7 @@ def max_violation_level(
     return a if _VIOLATION_RANK[a] >= _VIOLATION_RANK[b] else b
 
 
-def _parse_iso_ts(raw: str) -> datetime | None:
+def parse_iso_ts(raw: str) -> datetime | None:
     if not raw:
         return None
     try:
@@ -39,23 +39,26 @@ def _parse_iso_ts(raw: str) -> datetime | None:
         return None
 
 
+_parse_iso_ts = parse_iso_ts
+
+
 def is_duplicate_or_stale_event(
     existing_events: list[AntiCheatEvent],
     incoming: AntiCheatEvent,
     window_seconds: float = DEDUP_WINDOW_SECONDS,
 ) -> bool:
-    """仅比对同类最新已记录事件：4 秒窗内重复、时间戳早于上次记录（倒拨/伪造）或格式非法均视为无效重复。"""
+    """仅比对同类最新已记录事件：格式非法、4 秒窗内重复或时间戳早于上次记录（倒拨/伪造）均视为无效重复。"""
+    in_ts = parse_iso_ts(incoming.occurred_at)
+    if in_ts is None:
+        return True
     prev_ts: datetime | None = None
     for ev in reversed(existing_events):
         if ev.event_type == incoming.event_type:
-            prev_ts = _parse_iso_ts(ev.occurred_at)
+            prev_ts = parse_iso_ts(ev.occurred_at)
             if prev_ts is not None:
                 break
     if prev_ts is None:
         return False
-    in_ts = _parse_iso_ts(incoming.occurred_at)
-    if in_ts is None:
-        return True
     delta = (in_ts - prev_ts).total_seconds()
     return delta < window_seconds
 
@@ -64,18 +67,18 @@ def deduplicate_anti_cheat_events(
     events: list[AntiCheatEvent],
     window_seconds: float = DEDUP_WINDOW_SECONDS,
 ) -> list[AntiCheatEvent]:
-    """按 event_type 对短时间窗（默认 4 秒）内重复或倒拨时间戳的噪声事件做合并去重，不同类型事件互不影响。"""
+    """按 event_type 对短时间窗（默认 4 秒）内重复、非法或倒拨时间戳的噪声事件做合并去重，不同类型事件互不影响。"""
     kept: list[AntiCheatEvent] = []
     last_kept_ts: dict[str, datetime] = {}
     for ev in events:
-        ts = _parse_iso_ts(ev.occurred_at)
+        ts = parse_iso_ts(ev.occurred_at)
+        if ts is None:
+            continue
         prev_ts = last_kept_ts.get(ev.event_type)
-        if prev_ts is not None:
-            if ts is None or (ts - prev_ts).total_seconds() < window_seconds:
-                continue
+        if prev_ts is not None and (ts - prev_ts).total_seconds() < window_seconds:
+            continue
         kept.append(ev)
-        if ts is not None:
-            last_kept_ts[ev.event_type] = ts
+        last_kept_ts[ev.event_type] = ts
     return kept
 
 

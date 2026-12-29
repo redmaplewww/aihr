@@ -57,6 +57,8 @@ def verify_purpose_token(
     secret: str,
     now_ts: int | None = None,
 ) -> dict[str, Any]:
+    if not secret:
+        raise TokenSecurityError("签名密钥不能为空")
     if not token or "." not in token:
         raise TokenSecurityError("令牌格式非法")
     parts = token.split(".")

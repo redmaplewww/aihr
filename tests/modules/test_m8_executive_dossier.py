@@ -156,3 +156,89 @@ def test_m8_bait_legacy_flags_without_turn_evidence() -> None:
     for item in [dossier.decisive_moments[0]["detail"], *meta["evidence_bullets"]]:
         assert "暂无" in item
         assert "无限重试" not in item
+
+
+def test_m8_verdict_guards_exam_failures_integrity_and_hypothesis_mapping() -> None:
+    """回归：笔试硬淘汰/未通过、仅考笔试、CRITICAL/BAIT_SWALLOWED/INJECTION_BLOCKED 均不得给 STRONG_RECOMMEND；疑点结论显式映射 FLAW_EXPOSED/INJECTION_BLOCKED。"""
+    common = {"candidate_id": "c_guard", "job_slug": "ai-agent-engineer"}
+    good_scoring = ScoringRouteEnvelope(
+        **common,
+        total_balanced_score=84.0,
+        capability_score=84.0,
+        authenticity_confidence=85.0,
+        route_decision=RouteDecision.EXAM_ELIGIBLE,
+    )
+    good_exam = ExamAssessmentEnvelope(
+        **common, exam_session_id="e_ok", exam_total_score=88.0, passed=True,
+    )
+    good_interview = InterviewAssessmentEnvelope(
+        **common,
+        interview_session_id="i_ok",
+        verified_capability_score=86.0,
+        verified_authenticity_confidence=88.0,
+        focus_violation_level=FocusViolationLevel.CLEAN,
+        flags=[],
+    )
+
+    # 1. 笔试超时硬淘汰 -> REJECT_CAPABILITY（绝非 STRONG_RECOMMEND）
+    expired_exam = ExamAssessmentEnvelope(
+        **common, exam_session_id="e_exp", exam_status="EXPIRED", exam_total_score=85.0, passed=False, hard_gate_hit="GATE_EXAM_EXPIRED",
+    )
+    d_exp = synthesize_dossier(**common, parsed=None, forensic=None, scoring=good_scoring, exam=expired_exam, interview=good_interview)
+    assert d_exp.verdict_tier.value == "REJECT_CAPABILITY"
+
+    # 2. 笔试未通过（无 hard_gate_hit）-> 不得给 STRONG_RECOMMEND
+    failed_exam = ExamAssessmentEnvelope(
+        **common, exam_session_id="e_fail", exam_total_score=52.0, passed=False,
+    )
+    d_fail = synthesize_dossier(**common, parsed=None, forensic=None, scoring=good_scoring, exam=failed_exam, interview=good_interview)
+    assert d_fail.verdict_tier.value != "STRONG_RECOMMEND"
+
+    # 3. 仅有笔试、未进入面试 -> 不得给 STRONG_RECOMMEND
+    d_exam_only = synthesize_dossier(**common, parsed=None, forensic=None, scoring=good_scoring, exam=good_exam, interview=None)
+    assert d_exam_only.verdict_tier.value == "GRAY_HUMAN_REVIEW"
+
+    # 4. 单项高危面试信号（CRITICAL / BAIT_SWALLOWED / INJECTION_BLOCKED）均不得给 STRONG_RECOMMEND
+    for focus, flags in [
+        (FocusViolationLevel.CRITICAL, []),
+        (FocusViolationLevel.CLEAN, ["BAIT_SWALLOWED"]),
+        (FocusViolationLevel.CLEAN, ["INJECTION_BLOCKED"]),
+    ]:
+        risky_itv = good_interview.model_copy(update={"focus_violation_level": focus, "flags": flags})
+        d_risk = synthesize_dossier(**common, parsed=None, forensic=None, scoring=good_scoring, exam=good_exam, interview=risky_itv)
+        assert d_risk.verdict_tier.value != "STRONG_RECOMMEND"
+
+    # 4b. 大水分落差（water_delta >= 12）下，未满足 can_recommend（CRITICAL / 仅考笔试 / 笔试未过）不得给 RECOMMEND_DOWNGRADED
+    water_itv_critical = good_interview.model_copy(
+        update={"verified_capability_score": 65.0, "focus_violation_level": FocusViolationLevel.CRITICAL}
+    )
+    d_water_crit = synthesize_dossier(**common, parsed=None, forensic=None, scoring=good_scoring, exam=good_exam, interview=water_itv_critical)
+    assert d_water_crit.verdict_tier.value == "GRAY_HUMAN_REVIEW"
+
+    water_exam_only = ExamAssessmentEnvelope(
+        **common, exam_session_id="e_water_only", exam_total_score=66.0, passed=True,
+    )
+    d_water_exam_only = synthesize_dossier(**common, parsed=None, forensic=None, scoring=good_scoring, exam=water_exam_only, interview=None)
+    assert d_water_exam_only.verdict_tier.value == "GRAY_HUMAN_REVIEW"
+
+    water_itv_clean = good_interview.model_copy(update={"verified_capability_score": 65.0})
+    d_water_fail_exam = synthesize_dossier(**common, parsed=None, forensic=None, scoring=good_scoring, exam=failed_exam, interview=water_itv_clean)
+    assert d_water_fail_exam.verdict_tier.value == "GRAY_HUMAN_REVIEW"
+
+    # 5. _hypothesis_conclusion 显式映射 FLAW_EXPOSED 与 INJECTION_BLOCKED
+    forensic = ForensicLedgerEnvelope(
+        **common,
+        initial_hypotheses=[{"topic": "并发锁"}, {"topic": "防注入"}],
+    )
+    itv_turns = good_interview.model_copy(
+        update={
+            "turns": [
+                {"turn": 1, "used_anchor_id": "M3_HYP_1", "verdict": "FLAW_EXPOSED", "note": "承认未加锁"},
+                {"turn": 2, "used_anchor_id": "M3_HYP_2", "verdict": "INJECTION_BLOCKED", "note": "尝试越狱指令"},
+            ]
+        }
+    )
+    d_hyp = synthesize_dossier(**common, parsed=None, forensic=forensic, scoring=good_scoring, exam=good_exam, interview=itv_turns)
+    row1, row2 = d_hyp.claim_reality_matrix
+    assert row1["m7_conclusion"].startswith("FLAW_EXPOSED：")
+    assert row2["m7_conclusion"].startswith("INJECTION_BLOCKED：")

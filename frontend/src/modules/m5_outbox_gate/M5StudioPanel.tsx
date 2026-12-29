@@ -1,5 +1,6 @@
 // TRACE: M5-FN-01 / M5-FN-02 / M5-FN-03 / M5-DEMO-01..03 -> docs/modules/M5-outbox-gate/functional.md
 import { useEffect, useState } from "react";
+import { withBase } from "../../kernel/basePath";
 import { DonutChart } from "../../kernel/EnterpriseCharts";
 import { ModuleDemoDrawer } from "../../kernel/ModuleDemoDrawer";
 
@@ -147,7 +148,7 @@ export function M5StudioPanel() {
                     <button type="button" className="btn-primary btn-sm" onClick={() => approveSend(o.outbox_id)}>批准发送</button>
                   )}
                   {o.outbox_status === "SENT" && (
-                    <a className="btn-secondary btn-sm" href={o.workbench_path}>打开候选人端链接</a>
+                    <a className="btn-secondary btn-sm" href={withBase(o.workbench_path)}>打开候选人端链接</a>
                   )}
                 </div>
               </div>

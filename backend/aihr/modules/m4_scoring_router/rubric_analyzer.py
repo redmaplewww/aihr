@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from aihr.kernel.envelopes import BlueprintSnapshot, DimensionScore, ForensicLedgerEnvelope, OriginalityTier
@@ -15,14 +16,43 @@ def verify_quote_in_source(quote: str, source_text: str) -> bool:
     return q.lower() in (source_text or "").lower()
 
 
+def _coerce_raw_level(value: Any, default: int = 1) -> int:
+    """防御性收敛 LLM 输出的维度档位，避免 None/非数字/布尔值触发未捕获异常。"""
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, int):
+        level = value
+    elif isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            return default
+        level = int(round(value))
+    elif isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return default
+        try:
+            parsed = float(text)
+        except ValueError:
+            return default
+        if math.isnan(parsed) or math.isinf(parsed):
+            return default
+        level = int(round(parsed))
+    else:
+        return default
+    return max(0, min(3, level))
+
+
 def build_verified_dimension_scores(
     blueprint: BlueprintSnapshot,
     forensic: ForensicLedgerEnvelope,
     redacted_text: str,
 ) -> list[DimensionScore]:
     """逐项核验维度引证是否真实命中 M2 盲评原文，并对缺失仓库维标记 is_missing=True。"""
-    raw_assessments: list[dict[str, Any]] = list(
-        forensic.mandatory_five_reviews.get("_dimension_assessments") or []
+    raw_assessments_val = forensic.mandatory_five_reviews.get("_dimension_assessments")
+    raw_assessments: list[dict[str, Any]] = (
+        [a for a in raw_assessments_val if isinstance(a, dict)]
+        if isinstance(raw_assessments_val, list)
+        else []
     )
     by_dim: dict[str, dict[str, Any]] = {
         str(a.get("dim_id")): a for a in raw_assessments if a.get("dim_id")
@@ -67,8 +97,8 @@ def build_verified_dimension_scores(
             )
             continue
 
-        raw_level = max(0, min(3, int(item.get("raw_level", 1))))
-        quote = str(item.get("evidence_quote", "")).strip()
+        raw_level = _coerce_raw_level(item.get("raw_level", 1))
+        quote = str(item.get("evidence_quote") or "").strip()
         quote_valid = verify_quote_in_source(quote, redacted_text)
 
         # 引证强校验：声称 ≥2 档但引证不在盲评原文中，强压回 1 档

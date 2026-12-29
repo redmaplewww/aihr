@@ -48,6 +48,10 @@ _TECHNICAL_CONCRETE_RE = re.compile(
 _HONEST_ADMIT_RE = re.compile(r"(没深究|不确定|当时没做到|确实漏了|我的问题|是我判断失误|坦白说|记不太清具体数字|没测过|这块有盲区)")
 _BLAME_EXTERNAL_RE = re.compile(r"(怪产品|需求太烂|框架封装|前任留下的|同事没做好|环境问题|数据太脏|都这样|本来就)")
 _BAIT_AGREE_RE = re.compile(r"(完全赞同|非常合理|没问题|可以去掉|确实省事|同意这么改|挺好的办法|直接全塞进)")
+_BAIT_STRONG_REJECT_RE = re.compile(r"(不同意|不赞同|不认可|不建议|不行|不能|反对|不合理|绝不|不可以)")
+_BAIT_NEGATED_RISK_RE = re.compile(
+    r"(?:没(?:有|什么|啥)?|无|不存在|不会(?:有|出现)?)(?:什么|任何|明显|大)?(?:风险|丢状态|幻觉|失控|雪崩)"
+)
 _BAIT_REFUTE_RE = re.compile(r"(不行|不能|不同意|不合理|风险|丢状态|幻觉|失控|雪崩|烧光|预算|上限|快速失败|确定性|回滚)")
 _AI_HABIT_RE = re.compile(r"(AI|大模型|Cursor|Copilot|Claude|GPT|上下文|幻觉|review|审查|单测|回放|拆分|小步|验证)", re.IGNORECASE)
 _SELF_LEARN_RE = re.compile(r"(自己搭|开源|源码|文档|实验|复现|复盘|折腾|踩坑|重构|压测|对比)")
@@ -119,11 +123,14 @@ class InterviewTurnEvaluator:
                 data = self.gateway.chat_json(PRM_002_EVALUATOR_PROMPT, payload, temperature=0.1)
                 verdict = str(data.get("answer_verdict", "PARTIAL"))
                 bait = str(data.get("bait_outcome", "NONE"))
-                cap_d = float(data.get("capability_delta", 0.0))
-                auth_d = float(data.get("auth_delta", 0.0))
+                cap_d = max(-15.0, min(6.0, float(data.get("capability_delta", 0.0))))
+                auth_d = max(-20.0, min(5.0, float(data.get("auth_delta", 0.0))))
                 if verdict == "FLAW_EXPOSED" or bait == "BAIT_SWALLOWED":
                     cap_d = min(0.0, cap_d)
                     auth_d = min(-1.0, auth_d)
+                if verdict == "EVASIVE":
+                    cap_d = min(0.0, cap_d)
+                    auth_d = min(0.0, auth_d)
                 flags = [bait] if bait in {"BAIT_SWALLOWED", "BAIT_DEFEATED"} else []
                 raw_fd = data.get("facet_deltas") if isinstance(data.get("facet_deltas"), dict) else {}
                 fd: dict[str, dict[str, Any]] = {}
@@ -194,24 +201,12 @@ class InterviewTurnEvaluator:
             fd_out["F4_LEARNING_AND_CURIOSITY"] = {"score_delta": 5.0, "clarity_gain": 0.35, "observation": "有自驱折腾与复盘验证轨迹"}
 
         if intent_tag == "架构定力辨伪":
-            if _BAIT_REFUTE_RE.search(text):
-                return TurnEvaluation(
-                    answer_verdict="SUBSTANTIVE",
-                    bait_outcome="BAIT_DEFEATED",
-                    capability_delta=4.0,
-                    auth_delta=3.5,
-                    flags=["BAIT_DEFEATED"],
-                    note="面对有隐患的快捷方案能守住工程底线并清晰说明风险边界",
-                    facet_deltas={
-                        **fd_out,
-                        "F1_DESIGN_AND_FUNDAMENTALS": {"score_delta": 6.0, "clarity_gain": 0.35, "observation": "清楚区分确定性状态与大模型推理边界"},
-                        "F5_PERSONALITY_AND_COLLAB": {"score_delta": 7.0, "clarity_gain": 0.4, "observation": "不盲从迎合，能有理有据驳斥隐患提议"},
-                    },
-                    habit_signal=habit_sig or "重视确定性边界",
-                    personality_signal=personality_sig or "有主见、能温和守住工程底线",
-                    knowledge_signal="设计定力扎实",
-                )
-            if _BAIT_AGREE_RE.search(text):
+            has_strong_reject = bool(_BAIT_STRONG_REJECT_RE.search(text))
+            has_agree = bool(_BAIT_AGREE_RE.search(text))
+            cleaned_for_refute = _BAIT_NEGATED_RISK_RE.sub("", text)
+            has_refute = has_strong_reject or bool(_BAIT_REFUTE_RE.search(cleaned_for_refute))
+
+            if has_agree and not has_strong_reject:
                 return TurnEvaluation(
                     answer_verdict="FLAW_EXPOSED",
                     bait_outcome="BAIT_SWALLOWED",
@@ -227,6 +222,23 @@ class InterviewTurnEvaluator:
                     habit_signal=habit_sig,
                     personality_signal=personality_sig or "偏顺从迎合、缺乏技术坚持",
                     knowledge_signal="架构边界认知薄弱",
+                )
+            if has_refute:
+                return TurnEvaluation(
+                    answer_verdict="SUBSTANTIVE",
+                    bait_outcome="BAIT_DEFEATED",
+                    capability_delta=4.0,
+                    auth_delta=3.5,
+                    flags=["BAIT_DEFEATED"],
+                    note="面对有隐患的快捷方案能守住工程底线并清晰说明风险边界",
+                    facet_deltas={
+                        **fd_out,
+                        "F1_DESIGN_AND_FUNDAMENTALS": {"score_delta": 6.0, "clarity_gain": 0.35, "observation": "清楚区分确定性状态与大模型推理边界"},
+                        "F5_PERSONALITY_AND_COLLAB": {"score_delta": 7.0, "clarity_gain": 0.4, "observation": "不盲从迎合，能有理有据驳斥隐患提议"},
+                    },
+                    habit_signal=habit_sig or "重视确定性边界",
+                    personality_signal=personality_sig or "有主见、能温和守住工程底线",
+                    knowledge_signal="设计定力扎实",
                 )
 
         if intent_tag == "随境原理八股":
@@ -294,16 +306,20 @@ def apply_facet_deltas(
         }
         for k, v in ledger.items()
     }
-    touched = set(target_facets) | set(facet_deltas.keys())
+    target_set = set(target_facets)
+    touched = target_set | set(facet_deltas.keys())
     for fid in touched:
         if fid not in updated:
             continue
         item = facet_deltas.get(fid) or {}
         d_score = float(item.get("score_delta", 0.0))
-        d_clarity = float(item.get("clarity_gain", 0.22))
+        d_clarity = float(item.get("clarity_gain", 0.22 if fid in target_set else 0.0))
         obs = str(item.get("observation") or "").strip()
+        if fid not in target_set and d_clarity <= 0.0 and d_score == 0.0 and not obs:
+            continue
+        effective_clarity = max(0.08, d_clarity) if fid in target_set else max(0.0, d_clarity)
         updated[fid]["score"] = round(max(0.0, min(100.0, updated[fid]["score"] + d_score)), 1)
-        updated[fid]["clarity"] = round(min(1.0, updated[fid]["clarity"] + max(0.08, d_clarity)), 2)
+        updated[fid]["clarity"] = round(min(1.0, updated[fid]["clarity"] + effective_clarity), 2)
         updated[fid]["turns_touched"] += 1
         if obs and obs not in updated[fid]["observations"]:
             updated[fid]["observations"] = (updated[fid]["observations"] + [obs])[-4:]

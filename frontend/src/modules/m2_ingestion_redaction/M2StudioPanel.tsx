@@ -1,5 +1,6 @@
 // TRACE: M2-FN-01 / M2-FN-04 / M2-IMPL-01 / M2-IMPL-04 -> docs/modules/M2-ingestion-redaction/functional.md
 import { useEffect, useState } from "react";
+import { withBase } from "../../kernel/basePath";
 import { DonutChart } from "../../kernel/EnterpriseCharts";
 import { ModuleDemoDrawer } from "../../kernel/ModuleDemoDrawer";
 
@@ -67,7 +68,7 @@ export function M2StudioPanel() {
         <section className="panel" style={{ marginBottom: 0 }}>
           <h3 className="cell-title">
             <span>解析与风险拦截分布</span>
-            <a className="btn-secondary btn-sm" href={`/apply/${jobSlug}`}>打开公开投递页</a>
+            <a className="btn-secondary btn-sm" href={withBase(`/apply/${jobSlug}`)}>打开公开投递页</a>
           </h3>
           <DonutChart
             centerValue={items.length}

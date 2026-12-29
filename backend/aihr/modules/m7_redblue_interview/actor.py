@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .playbooks import FIVE_PORTRAIT_FACETS
+
 # PRM-001：不锁提问流程，严禁写代码/伪代码，零评价、零泄露内部词。
 ACTOR_SYSTEM_PROMPT = """你是一位经验老道、敏锐克制、像真人技术总监一样聊天的 AI 面试官（绑定基线 PRM-001）。
 你的目标不是走完一张僵化问卷，而是在 6~9 轮自由交锋中完整刻画“这到底是个什么样的人”，覆盖五个切面：
@@ -39,6 +41,7 @@ _ALLOWED_INTENTS = {
     "性格与归因观察",
     "架构定力辨伪",
 }
+_VALID_FACET_IDS = frozenset(f["facet_id"] for f in FIVE_PORTRAIT_FACETS)
 
 
 def compose_interviewer_question(
@@ -83,6 +86,8 @@ def compose_interviewer_question(
                 "suggested_intent": suggested_intent,
                 "allow_contextual_fundamental": allow_contextual_fundamental,
                 "unprobed_anchors": anchors[:3],
+                "selected_anchor": selected_anchor,
+                "follow_up_mode": follow_up_mode,
                 "recent_intent_tags": [str(t.get("intent_tag") or "") for t in history[-3:]],
             },
             ensure_ascii=False,
@@ -96,11 +101,12 @@ def compose_interviewer_question(
             if intent == "随境原理八股" and not allow_contextual_fundamental:
                 intent = "设计取舍深挖"
             raw_facets = data.get("target_facets")
-            target_facets = (
-                [str(x) for x in raw_facets if str(x).startswith("F")][:2]
-                if isinstance(raw_facets, list) and raw_facets
-                else blurry[:2]
+            valid_facets = (
+                [str(x) for x in raw_facets if str(x) in _VALID_FACET_IDS][:2]
+                if isinstance(raw_facets, list)
+                else []
             )
+            target_facets = valid_facets or blurry[:2]
             used_anchor_id = str(data.get("used_anchor_id") or "").strip()
             if q:
                 return {

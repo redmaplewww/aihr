@@ -4,10 +4,10 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, get_args
 
 from aihr.kernel.db_core import SQLiteKernel
-from aihr.kernel.depot import EnvelopeDepot
+from aihr.kernel.depot import EnvelopeDepot, HandoffPreconditionError
 from aihr.kernel.envelopes import EvolutionRuleEnvelope, HandoffEventType, ShadowBacktestResult
 from aihr.kernel.handoff import HandoffBus, HandoffEvent
 from aihr.kernel.llm_gateway import OpenAICompatibleGateway
@@ -55,6 +55,21 @@ class EvolutionObserverService:
         prop = self.store.get_proposal(proposal_id)
         if prop is None:
             raise KeyError(f"未找到规则提案：{proposal_id}")
+        current_status = str(prop.get("status") or "")
+        if current_status in {"APPROVED", "REJECTED"}:
+            raise HandoffPreconditionError(
+                missing_stage="M10 EvolutionProposal",
+                expected_status="PENDING_BACKTEST|PASS_LOW_FP_RISK|RED_CARD_FP_RISK",
+                detail=f"规则提案 {proposal_id} 当前状态为 {current_status}，不可重复批准或批准已驳回提案。",
+            )
+        target_stage = str(prop.get("target_stage") or "").strip()
+        allowed_stages = get_args(EvolutionRuleEnvelope.model_fields["target_stage"].annotation)
+        if target_stage not in allowed_stages:
+            raise HandoffPreconditionError(
+                missing_stage="M10 EvolutionProposal.target_stage",
+                expected_status="|".join(allowed_stages),
+                detail=f"规则提案 {proposal_id} 的目标阶段 '{target_stage}' 非法，允许值：{', '.join(allowed_stages)}",
+            )
         bt_raw = prop.get("backtest") or {}
         bt = ShadowBacktestResult(
             caught_risk_count=int(bt_raw.get("caught_risk_count", 0)),
@@ -67,7 +82,7 @@ class EvolutionObserverService:
             rule_id=rule_id,
             version=1,
             job_slug=str(prop["job_slug"]),
-            target_stage=str(prop["target_stage"]),  # type: ignore[arg-type]
+            target_stage=target_stage,  # type: ignore[arg-type]
             title=str(prop["title"]),
             judgment_guide=str(prop["judgment_guide"]),
             positive_examples=list(examples.get("positive_examples") or []),

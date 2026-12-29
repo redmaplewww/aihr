@@ -45,7 +45,12 @@ def _hypothesis_conclusion(interview: InterviewAssessmentEnvelope | None, hypoth
         return "未找到与此疑点关联的面试轮次"
     conclusions = []
     for turn in matched:
-        status = {"EVASIVE": "EVADED", "SUBSTANTIVE": "RESOLVED"}.get(str(turn.get("verdict") or ""), "PROBING")
+        status = {
+            "EVASIVE": "EVADED",
+            "SUBSTANTIVE": "RESOLVED",
+            "FLAW_EXPOSED": "FLAW_EXPOSED",
+            "INJECTION_BLOCKED": "INJECTION_BLOCKED",
+        }.get(str(turn.get("verdict") or ""), "PROBING")
         conclusions.append(f"{status}：{_turn_evidence(turn)}")
     return "；".join(conclusions)
 
@@ -112,22 +117,42 @@ def synthesize_dossier(
 
     # 五档终审定性与 AI 使用画像
     flags = set(interview.flags) if interview is not None else set()
-    hard_rejected = bool(scoring and scoring.hard_gate_hits)
-    if hard_rejected or auth_conf < 40.0 or ("BAIT_SWALLOWED" in flags and focus_level == FocusViolationLevel.CRITICAL):
+    scoring_hard_rejected = bool(scoring and scoring.hard_gate_hits)
+    exam_hard_rejected = bool(exam and exam.hard_gate_hit)
+    exam_failed = bool(exam is not None and exam.passed is False)
+    integrity_risk = (
+        focus_level == FocusViolationLevel.CRITICAL
+        or "BAIT_SWALLOWED" in flags
+        or "INJECTION_BLOCKED" in flags
+    )
+    can_recommend = (
+        interview is not None
+        and not exam_hard_rejected
+        and not exam_failed
+        and not integrity_risk
+    )
+    default_profile = (
+        AiUsageProfile.HIGH_RISK_FAB_OR_COPILOT if integrity_risk else AiUsageProfile.PACKAGED_TEMPLATE_JUNIOR
+    )
+
+    if scoring_hard_rejected or auth_conf < 40.0 or ("BAIT_SWALLOWED" in flags and focus_level == FocusViolationLevel.CRITICAL):
         verdict = VerdictTier.REJECT_FABRICATION
         profile = AiUsageProfile.HIGH_RISK_FAB_OR_COPILOT
-    elif verified_cap >= 75.0 and auth_conf >= 70.0 and water_delta < 12.0:
+    elif exam_hard_rejected:
+        verdict = VerdictTier.REJECT_CAPABILITY
+        profile = default_profile
+    elif can_recommend and verified_cap >= 75.0 and auth_conf >= 70.0 and water_delta < 12.0:
         verdict = VerdictTier.STRONG_RECOMMEND
         profile = AiUsageProfile.GENUINE_AI_DRIVER
-    elif verified_cap >= 60.0 and water_delta >= 12.0:
+    elif can_recommend and verified_cap >= 60.0 and water_delta >= 12.0:
         verdict = VerdictTier.RECOMMEND_DOWNGRADED
-        profile = AiUsageProfile.PACKAGED_TEMPLATE_JUNIOR
-    elif verified_cap < 55.0 and interview is not None:
+        profile = default_profile
+    elif verified_cap < 55.0 and (interview is not None or exam_failed):
         verdict = VerdictTier.REJECT_CAPABILITY
-        profile = AiUsageProfile.PACKAGED_TEMPLATE_JUNIOR
+        profile = default_profile
     else:
         verdict = VerdictTier.GRAY_HUMAN_REVIEW
-        profile = AiUsageProfile.PACKAGED_TEMPLATE_JUNIOR
+        profile = default_profile
 
     # 跨三关主张对质矩阵
     matrix: list[dict[str, Any]] = []
@@ -157,8 +182,10 @@ def synthesize_dossier(
 
     # Top-3 决定性切片（按判别权重排序）
     candidates_moments: list[tuple[int, dict[str, Any]]] = []
-    if hard_rejected and scoring is not None:
+    if scoring_hard_rejected and scoring is not None:
         candidates_moments.append((100, {"stage": "M4", "title": "命中确定性硬淘汰", "detail": "、".join(scoring.hard_gate_hits)}))
+    if exam_hard_rejected and exam is not None:
+        candidates_moments.append((98, {"stage": "M6", "title": "笔试命中硬淘汰规则", "detail": str(exam.hard_gate_hit)}))
     if focus_level != FocusViolationLevel.CLEAN:
         candidates_moments.append((95, {"stage": "M7", "title": f"防作弊等级：{focus_level.value}", "detail": f"共触发 {len(interview.anti_cheat_events) if interview else 0} 条护栏事件"}))
     if "BAIT_SWALLOWED" in flags:

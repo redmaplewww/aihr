@@ -92,3 +92,56 @@ def test_m10_tc_01_02_03_04_observe_synthesize_backtest_approve_rollback(tmp_pat
 
     for sid in ("M10-DEMO-01", "M10-DEMO-02", "M10-DEMO-03"):
         assert client.post(f"/api/m10/demos/{sid}").status_code == 200
+
+
+def test_m10_approve_rejects_duplicate_rejected_and_invalid_target_stage(tmp_path: Path) -> None:
+    """回归：禁止重复批准 APPROVED、禁止批准 REJECTED 提案、非法 target_stage 返回 409 且不创建规则。"""
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "m10_guard.sqlite3", token_secret="sec_m10"),
+        llm_gateway=_mock_synth_gateway(),
+    )
+    client = TestClient(app)
+    store = app.state.m10_service.store
+
+    # 1. 重复批准 APPROVED 提案被拒
+    store.save_proposal(
+        proposal_id="prp_once",
+        job_slug="ai-agent-engineer",
+        target_stage="M3_REVIEW_APPENDIX",
+        title="一次性提案",
+        judgment_guide="检查幂等",
+        examples={},
+        status="PASS_LOW_FP_RISK",
+    )
+    assert client.post("/api/m10/proposals/prp_once/approve", json={"approved_by": "owner"}).status_code == 200
+    r_dup = client.post("/api/m10/proposals/prp_once/approve", json={"approved_by": "owner"})
+    assert r_dup.status_code == 409
+    assert len(app.state.m10_service.get_active_rules()) == 1
+
+    # 2. 已驳回 REJECTED 提案不可再批准
+    store.save_proposal(
+        proposal_id="prp_rej",
+        job_slug="ai-agent-engineer",
+        target_stage="M3_REVIEW_APPENDIX",
+        title="已驳回提案",
+        judgment_guide="检查回放",
+        examples={},
+        status="PENDING_BACKTEST",
+    )
+    assert client.post("/api/m10/proposals/prp_rej/reject").status_code == 200
+    r_rej = client.post("/api/m10/proposals/prp_rej/approve", json={"approved_by": "owner"})
+    assert r_rej.status_code == 409
+
+    # 3. 非法 target_stage 返回 409 且不写入规则表
+    store.save_proposal(
+        proposal_id="prp_bad_stage",
+        job_slug="ai-agent-engineer",
+        target_stage="M99_UNKNOWN_STAGE",
+        title="非法阶段提案",
+        judgment_guide="不应上线",
+        examples={},
+        status="PASS_LOW_FP_RISK",
+    )
+    r_bad = client.post("/api/m10/proposals/prp_bad_stage/approve", json={"approved_by": "owner"})
+    assert r_bad.status_code == 409
+    assert len(app.state.m10_service.get_active_rules()) == 1

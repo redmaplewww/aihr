@@ -285,3 +285,80 @@ def test_m0_seed_sample_data_idempotent_and_json_fence(client: TestClient) -> No
     assert client.get("/api/m8/funnel-overview").json()["closure_check"]["m2_closed"] is True
     assert client.get("/api/m10/observations").json()["count"] >= 4
     assert client.get("/api/m10/proposals").json()["count"] >= 1
+
+
+def test_m0_regression_protocol_error_empty_secret_m1_defaults_and_m3_m4_malformed_json() -> None:
+    """回归：ProtocolError/RemoteProtocolError 归类瞬态、空密钥拒验、M1 v2 默认值、M3/M4 畸形 JSON 容错。"""
+    import json
+
+    from aihr.kernel.llm_gateway import OpenAICompatibleGateway
+    from aihr.modules.m1_blueprint_gates.builtin_ai_agent import build_default_ai_agent_blueprint
+    from aihr.modules.m1_blueprint_gates.store import BlueprintUpsertRequest
+    from aihr.modules.m3_static_forensics.llm_reviewer import FullLlmForensicReviewer
+    from aihr.modules.m4_scoring_router.rubric_analyzer import build_verified_dimension_scores
+
+    req = httpx.Request("POST", "https://example.invalid/v1/chat/completions")
+    assert isinstance(classify_httpx_error(httpx.RemoteProtocolError("peer closed SSE", request=req)), LLMTransientError)
+    assert isinstance(classify_httpx_error(httpx.ProtocolError("broken chunked stream", request=req)), LLMTransientError)
+
+    tok = sign_purpose_token({"candidate_id": "c1"}, "EXAM", "real-secret", ttl_seconds=300, now_ts=1000)
+    with pytest.raises(TokenSecurityError, match="签名密钥不能为空"):
+        verify_purpose_token(tok, "EXAM", "", now_ts=1100)
+
+    upsert = BlueprintUpsertRequest(title="新岗位")
+    assert upsert.exam_cartridge_id == "ai-agent-project-challenge-v2"
+    assert upsert.exam_duration_minutes == 45
+    assert upsert.interview_playbook_id == "ai-agent-holistic-freeflow-v2"
+
+    # M3 畸形 JSON（非 dict template_and_similarity、列表含非 dict / 字段非 list）不崩溃
+    malformed = {
+        "mandatory_five_reviews": {
+            "template_and_similarity": "not-a-dict",
+        },
+        "open_ended_insights": ["bad-item", {"title": "valid"}],
+        "dimension_assessments": [
+            "not-a-dict",
+            None,
+            {"dim_id": "dim_system_design", "raw_level": None, "evidence_quote": None},
+            {"dim_id": "dim_agent_ops", "raw_level": "invalid-text", "evidence_quote": "自研幂等网关"},
+            {"dim_id": "dim_llm_forensics", "raw_level": True, "evidence_quote": "自研幂等网关"},
+            {"dim_id": "dim_growth_signal", "raw_level": "3", "evidence_quote": "自研幂等网关"},
+        ],
+        "initial_hypotheses": "not-a-list",
+        "observation_candidates": [123, {"signal_type": "NEW_PATTERN"}],
+    }
+    gw = OpenAICompatibleGateway(
+        api_key="k",
+        model="m",
+        transport=httpx.MockTransport(
+            lambda _r: httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(malformed)}}]})
+        ),
+    )
+    bp = build_default_ai_agent_blueprint()
+    review = FullLlmForensicReviewer(gw).review(
+        blueprint=bp,
+        redacted_text="自研幂等网关，支持超时重试。",
+        time_spans=[],
+        kb_context={"retrieval_mode": "local_bm25_skeleton", "similar_hits": [], "gold_benchmarks": [], "matched_upstream_urls": []},
+        repo_evidence=[],
+        evolution_rules=[],
+    )
+    assert review.status == "OK"
+    assert review.kb_verdict == "COMMON_STACK_ORIGINAL"
+    assert review.open_ended_insights == [{"title": "valid"}]
+    assert review.initial_hypotheses == []
+    assert review.observation_candidates == [{"signal_type": "NEW_PATTERN"}]
+
+    # M4 对非 dict 列表项与 None/非数字/bool raw_level 容错收敛
+    forensic = ForensicLedgerEnvelope(
+        candidate_id="c_malformed",
+        job_slug=bp.slug,
+        mandatory_five_reviews={"_dimension_assessments": malformed["dimension_assessments"]},
+    )
+    dims = build_verified_dimension_scores(bp, forensic, "自研幂等网关，支持超时重试。")
+    by_id = {d.dim_id: d for d in dims}
+    assert by_id["dim_system_design"].raw_level == 1
+    assert by_id["dim_system_design"].evidence_quote == ""
+    assert by_id["dim_agent_ops"].raw_level == 1
+    assert by_id["dim_llm_forensics"].raw_level == 1
+    assert by_id["dim_growth_signal"].effective_level == 3
