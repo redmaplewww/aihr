@@ -65,6 +65,12 @@ export function InterviewPage({ token }: { token: string }) {
     );
   }, [started, state?.interview_status, token]);
 
+  useEffect(() => {
+    if (state?.interview_status === "COMPLETED" && document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }, [state?.interview_status]);
+
   async function handleStart() {
     if (starting) return;
     setStarting(true);

@@ -281,7 +281,7 @@ class KnowledgeHubService:
         from aihr.kernel.envelopes import EvolutionRuleEnvelope
 
         rule = self.depot.get_latest_envelope("EvolutionRuleEnvelope", event.subject_id, EvolutionRuleEnvelope)
-        if rule is None:
+        if rule is None or rule.status != "ACTIVE":
             return
         try:
             self.ingest_document(

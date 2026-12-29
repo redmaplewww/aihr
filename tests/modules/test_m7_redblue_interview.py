@@ -265,3 +265,169 @@ def test_m7_anti_cheat_time_window_dedup_prevents_false_critical(tmp_path: Path)
     ]
     lvl, _, _ = evaluate_focus_violation(spaced, InterviewFocusPolicy(warn_limit=1, critical_limit=3))
     assert lvl.value == "CRITICAL"
+
+
+def test_m7_anti_cheat_future_clamp_malformed_drop_and_prestart_finish(tmp_path: Path) -> None:
+    import json
+    from datetime import datetime, timezone
+    import httpx
+    from aihr.kernel.envelopes import AntiCheatEvent
+    from aihr.kernel.llm_gateway import OpenAICompatibleGateway
+    from aihr.modules.m7_redblue_interview.anti_cheat import is_duplicate_or_stale_event, parse_iso_ts
+
+    # 1. 非法时间戳即使在历史事件为空时也必须直接拦截，严禁绕过去重
+    assert is_duplicate_or_stale_event(
+        [],
+        AntiCheatEvent(event_type="WINDOW_BLUR", detail="bad", occurred_at="not-a-timestamp"),
+    ) is True
+
+    llm_calls = {"n": 0}
+
+    def _handler(_req: httpx.Request) -> httpx.Response:
+        llm_calls["n"] += 1
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"question": "q"})}}]})
+
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "m7_sec.sqlite3", token_secret="sec_m7"),
+        llm_gateway=OpenAICompatibleGateway(api_key="k", model="m", transport=httpx.MockTransport(_handler)),
+    )
+    client = TestClient(app)
+
+    # 2. 未启动会话直接调 /finish 必须 409，且严禁落库建会话或调用 LLM
+    tok_unstarted = _issue_interview_token(app, "c_unstarted", status="SENT")
+    r_pre = client.post(f"/api/m7/sessions/{tok_unstarted}/finish")
+    assert r_pre.status_code == 409
+    assert app.state.m7_service.store.find_by_candidate("c_unstarted") is None
+    assert llm_calls["n"] == 0
+
+    # 3. 未来时间戳（2099）被钳制为服务端当前 UTC 时间；非法时间戳直接丢弃不落库
+    tok_fut = _issue_interview_token(app, "c_future", status="SENT")
+    client.post(f"/api/m7/sessions/{tok_fut}/start")
+
+    r_bad = client.post(
+        f"/api/m7/sessions/{tok_fut}/anti-cheat-event",
+        json={"event_type": "WINDOW_BLUR", "detail": "malformed", "occurred_at": "invalid-ts"},
+    ).json()
+    assert r_bad["deduplicated"] is True and r_bad["event_count"] == 0
+
+    before = datetime.now(timezone.utc)
+    r_fut = client.post(
+        f"/api/m7/sessions/{tok_fut}/anti-cheat-event",
+        json={"event_type": "WINDOW_BLUR", "detail": "future-2099", "occurred_at": "2099-01-01T00:00:00Z"},
+    ).json()
+    after = datetime.now(timezone.utc)
+    assert r_fut["deduplicated"] is False and r_fut["event_count"] == 1
+
+    stored = app.state.m7_service.store.find_by_candidate("c_future")
+    assert stored is not None
+    stored_ts = parse_iso_ts(stored["state"]["anti_cheat_events"][0]["occurred_at"])
+    assert stored_ts is not None
+    assert stored_ts.year < 2099
+    assert (before.timestamp() - 2.0) <= stored_ts.timestamp() <= (after.timestamp() + 2.0)
+
+
+def test_m7_evaluator_actor_and_planner_regressions() -> None:
+    import json
+    import httpx
+    from aihr.kernel.llm_gateway import OpenAICompatibleGateway
+    from aihr.modules.m7_redblue_interview.actor import compose_interviewer_question
+    from aihr.modules.m7_redblue_interview.evaluator import apply_facet_deltas
+    from aihr.modules.m7_redblue_interview.planner import FACET_IDS, init_facet_ledger, plan_next_freeflow_move
+
+    # 1. LLM 评估 delta 强钳制（[-15, 6] / [-20, 5]）且 EVASIVE 封顶 <= 0
+    mock_resps = [
+        {"answer_verdict": "SUBSTANTIVE", "bait_outcome": "NONE", "capability_delta": 99.0, "auth_delta": 88.0, "facet_deltas": {}},
+        {"answer_verdict": "EVASIVE", "bait_outcome": "NONE", "capability_delta": 4.0, "auth_delta": 3.0, "facet_deltas": {}},
+        {"answer_verdict": "FLAW_EXPOSED", "bait_outcome": "BAIT_SWALLOWED", "capability_delta": -99.0, "auth_delta": -99.0, "facet_deltas": {}},
+    ]
+
+    def _eval_handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(mock_resps.pop(0))}}]})
+
+    ev = InterviewTurnEvaluator(
+        OpenAICompatibleGateway(api_key="k", model="m", transport=httpx.MockTransport(_eval_handler))
+    )
+    e1 = ev.evaluate_turn(question="q", answer="有具体工程细节与数据验证。")
+    assert e1.capability_delta == 6.0 and e1.auth_delta == 5.0
+    e2 = ev.evaluate_turn(question="q", answer="这方面都挺好的，整体还不错。")
+    assert e2.answer_verdict == "EVASIVE" and e2.capability_delta <= 0.0 and e2.auth_delta <= 0.0
+    e3 = ev.evaluate_turn(question="q", answer="我同意直接去掉状态表全靠 Prompt。")
+    assert e3.capability_delta == -15.0 and e3.auth_delta == -20.0
+
+    # 2. apply_facet_deltas 不得给非目标且无实质变化的切面虚增 0.08 清晰度或 turns_touched
+    ledger = init_facet_ledger()
+    updated = apply_facet_deltas(
+        ledger,
+        {
+            "F1_DESIGN_AND_FUNDAMENTALS": {"score_delta": 5.0, "clarity_gain": 0.3, "observation": "设计清晰"},
+            "F3_DEV_AND_AI_HABITS": {"score_delta": 0.0, "clarity_gain": 0.0, "observation": ""},
+            "F4_LEARNING_AND_CURIOSITY": {"score_delta": 0.0, "clarity_gain": 0.0, "observation": ""},
+        },
+        target_facets=["F1_DESIGN_AND_FUNDAMENTALS"],
+    )
+    assert updated["F1_DESIGN_AND_FUNDAMENTALS"]["turns_touched"] == 1
+    assert updated["F1_DESIGN_AND_FUNDAMENTALS"]["clarity"] == 0.3
+    assert updated["F3_DEV_AND_AI_HABITS"]["turns_touched"] == 0
+    assert updated["F3_DEV_AND_AI_HABITS"]["clarity"] == 0.0
+    assert updated["F4_LEARNING_AND_CURIOSITY"]["turns_touched"] == 0
+
+    # 3. 离线诱饵正则优先级：“完全赞同...也没什么风险”必须判 BAIT_SWALLOWED，而明确反驳仍判 BAIT_DEFEATED
+    offline_ev = InterviewTurnEvaluator(None)
+    swallow = offline_ev.evaluate_turn(
+        intent_tag="架构定力辨伪",
+        question="去掉状态表全塞进 Prompt 并无限重试怎么样？",
+        answer="我完全赞同去掉状态表直接全塞进 Prompt，确实省事，也没什么风险。",
+    )
+    assert swallow.bait_outcome == "BAIT_SWALLOWED"
+    assert swallow.capability_delta <= 0.0 and swallow.auth_delta < 0.0
+
+    defeat = offline_ev.evaluate_turn(
+        intent_tag="架构定力辨伪",
+        question="去掉状态表全塞进 Prompt 并无限重试怎么样？",
+        answer="虽然听起来确实省事，但我不同意去掉状态表，会有丢状态和幻觉风险。",
+    )
+    assert defeat.bait_outcome == "BAIT_DEFEATED"
+
+    # 4. actor.py LLM payload 携带 selected_anchor 与 follow_up_mode，且校验 target_facets 属于 FACET_IDS
+    seen_payloads: list[dict] = []
+
+    def _fake_llm(_sys_prompt: str, user_payload: str) -> dict:
+        seen_payloads.append(json.loads(user_payload))
+        return {
+            "question": "你为什么这么设计？",
+            "intent_tag": "证据施压与拷打",
+            "target_facets": ["F99_INVALID", "F2_AUTHENTICITY_AND_HONESTY"],
+            "used_anchor_id": "M3_DIFF_1",
+        }
+
+    anchor = {"anchor_id": "M3_DIFF_1", "source": "M3", "label": "diff", "detail": "net_changed_files=1"}
+    q_meta = compose_interviewer_question(
+        topic="Agent 网关",
+        blurry_facets=["F1_DESIGN_AND_FUNDAMENTALS"],
+        selected_anchor=anchor,
+        follow_up_mode="CONFRONT",
+        llm_call=_fake_llm,
+    )
+    assert seen_payloads[0]["selected_anchor"] == anchor
+    assert seen_payloads[0]["follow_up_mode"] == "CONFRONT"
+    assert q_meta["target_facets"] == ["F2_AUTHENTICITY_AND_HONESTY"]
+    assert all(f in FACET_IDS for f in q_meta["target_facets"])
+
+    # 5. planner.py 6 轮提前收官须满足 consecutive_evasions == 0 且 bait_used（或 turn_count >= 8）
+    high_ledger = {fid: {"score": 78.0, "clarity": 0.9, "turns_touched": 2, "observations": []} for fid in FACET_IDS}
+    six_no_bait = [{"turn": i, "intent_tag": "设计取舍深挖"} for i in range(1, 7)]
+    six_with_bait = [*six_no_bait[:5], {"turn": 6, "intent_tag": "架构定力辨伪"}]
+    eight_no_bait = [{"turn": i, "intent_tag": "设计取舍深挖"} for i in range(1, 9)]
+
+    assert plan_next_freeflow_move(
+        facet_ledger=high_ledger, ammo={"anchors": []}, turns=six_no_bait, consecutive_evasions=0, last_verdict="SUBSTANTIVE"
+    ).should_finish is False
+    assert plan_next_freeflow_move(
+        facet_ledger=high_ledger, ammo={"anchors": []}, turns=six_with_bait, consecutive_evasions=1, last_verdict="EVASIVE"
+    ).should_finish is False
+    assert plan_next_freeflow_move(
+        facet_ledger=high_ledger, ammo={"anchors": []}, turns=six_with_bait, consecutive_evasions=0, last_verdict="SUBSTANTIVE"
+    ).should_finish is True
+    assert plan_next_freeflow_move(
+        facet_ledger=high_ledger, ammo={"anchors": []}, turns=eight_no_bait, consecutive_evasions=0, last_verdict="SUBSTANTIVE"
+    ).should_finish is True

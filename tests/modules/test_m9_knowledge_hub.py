@@ -80,3 +80,37 @@ def test_m9_tc_04_clusters(tmp_path: Path) -> None:
     clu = client.get("/api/m9/clusters")
     assert clu.status_code == 200
     assert clu.json()["count"] >= 1
+
+
+def test_m9_on_rule_published_ignores_non_active_rules(tmp_path: Path) -> None:
+    """回归：仅 ACTIVE 演进规则同步入 M9 知识库，ROLLED_BACK/DISABLED 规则不写入“已批准演进经验”。"""
+    from aihr.kernel.envelopes import EvolutionRuleEnvelope, HandoffEventType
+
+    client, app = _make_client(tmp_path)
+    active_rule = EvolutionRuleEnvelope(
+        rule_id="rule_m9_test",
+        version=1,
+        job_slug="ai-agent-engineer",
+        title="核验幂等与回放",
+        judgment_guide="优先关注真实故障回放集",
+        status="ACTIVE",
+        approved_by="owner",
+    )
+    app.state.depot.publish_envelope("EvolutionRuleEnvelope", active_rule.rule_id, "ACTIVE", "M10", active_rule, version=1)
+    app.state.handoff_bus.emit(HandoffEventType.EVOLUTION_RULE_PUBLISHED, "M10", active_rule.rule_id, "approved")
+
+    docs_after_active = client.get("/api/m9/documents", params={"asset_type": "FREEFORM_INTEL"}).json()["documents"]
+    assert any(d["doc_id"] == "kb_rule_rule_m9_test_v1" for d in docs_after_active)
+
+    revoked_rule = active_rule.model_copy(update={"version": 2, "status": "ROLLED_BACK"})
+    app.state.depot.publish_envelope("EvolutionRuleEnvelope", revoked_rule.rule_id, "ROLLED_BACK", "M10", revoked_rule, version=2)
+    app.state.handoff_bus.emit(HandoffEventType.EVOLUTION_RULE_PUBLISHED, "M10", revoked_rule.rule_id, "rolled_back")
+
+    disabled_rule = active_rule.model_copy(update={"version": 3, "status": "DISABLED"})
+    app.state.depot.publish_envelope("EvolutionRuleEnvelope", disabled_rule.rule_id, "DISABLED", "M10", disabled_rule, version=3)
+    app.state.handoff_bus.emit(HandoffEventType.EVOLUTION_RULE_PUBLISHED, "M10", disabled_rule.rule_id, "disabled")
+
+    docs_after_revoke = client.get("/api/m9/documents", params={"asset_type": "FREEFORM_INTEL"}).json()["documents"]
+    doc_ids = {d["doc_id"] for d in docs_after_revoke}
+    assert "kb_rule_rule_m9_test_v2" not in doc_ids
+    assert "kb_rule_rule_m9_test_v3" not in doc_ids

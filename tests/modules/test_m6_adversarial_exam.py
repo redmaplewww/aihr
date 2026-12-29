@@ -512,3 +512,214 @@ def test_m6_sweep_cannot_expire_on_time_submission_while_grading(tmp_path: Path,
     assert service.store.find_by_candidate("synthetic_race")["envelope"] == first
     assert calls["n"] == 1
     assert len([e for e in app.state.handoff_bus.list_events("synthetic_race") if e.event_type.value == "exam.graded"]) == 1
+
+
+def test_m6_lazy_expiry_on_start_get_result_and_on_time_503_retry_after_deadline(tmp_path: Path) -> None:
+    now = {"ts": 1_700_000_000.0}
+    llm_state = {"fail_503": False, "seen_answers": None}
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        if llm_state["fail_503"]:
+            return httpx.Response(503, json={"error": "transient"})
+        req_body = json.loads(req.content.decode("utf-8"))
+        user_msg = json.loads(req_body["messages"][1]["content"])
+        llm_state["seen_answers"] = user_msg.get("answers")
+        body = {
+            "arch_breakdown": {"modularity": 8, "code_vs_prompt_boundary": 8, "agentops_hygiene": 6},
+            "arch_feedback": "ok",
+            "qa_breakdown": {"Q1": 8, "Q2": 8, "Q3": 8},
+            "qa_feedback": "ok",
+            "design_notes": ["note"],
+        }
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(body)}}]})
+
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "m6_lazy.sqlite3", token_secret="sec_m6"),
+        llm_gateway=OpenAICompatibleGateway(api_key="k", model="m", transport=httpx.MockTransport(_handler)),
+    )
+    app.state.m6_service.clock_fn = lambda: now["ts"]
+    client = TestClient(app)
+
+    # 1. 未调用 sweep/submit 时，/start 和 /result 均须懒触发 EXPIRED 封存
+    tok_s = _issue_exam_token(app, "c_lazy_start", status="SENT")
+    tok_r = _issue_exam_token(app, "c_lazy_result", status="SENT")
+    client.post(f"/api/m6/sessions/{tok_s}/start")
+    client.post(f"/api/m6/sessions/{tok_r}/start")
+    now["ts"] += 46 * 60
+
+    res_start = client.post(f"/api/m6/sessions/{tok_s}/start")
+    assert res_start.status_code == 200
+    assert res_start.json()["exam_status"] == "EXPIRED"
+    assert res_start.json()["remaining_seconds"] == 0
+
+    res_get = client.get(f"/api/m6/sessions/{tok_r}/result")
+    assert res_get.status_code == 200
+    assert res_get.json()["exam_status"] == "EXPIRED"
+    assert res_get.json()["exam_total_score"] == 0.0
+
+    # 2. 截止前按时提交遭遇 503 后，即便时钟越过 deadline，sweep/start/result 不得封存为 EXPIRED，重试仍按原按时草稿评分
+    tok_retry = _issue_exam_token(app, "c_retry_503", status="SENT")
+    s_info = client.post(f"/api/m6/sessions/{tok_retry}/start").json()
+    now["ts"] += s_info["duration_minutes"] * 60 - 1.0  # 截止前 1 秒
+
+    llm_state["fail_503"] = True
+    r_503 = client.post(
+        f"/api/m6/sessions/{tok_retry}/submit",
+        json={"design_answers": {"Q1": "on-time-q1", "Q2": "on-time-q2", "Q3": "on-time-q3"}},
+    )
+    assert r_503.status_code == 503
+
+    # 越过截止时间 2 分钟
+    now["ts"] += 120.0
+    assert app.state.m6_service.sweep_expired() == []
+    assert client.post(f"/api/m6/sessions/{tok_retry}/start").json()["exam_status"] == "IN_PROGRESS"
+    assert client.get(f"/api/m6/sessions/{tok_retry}/result").status_code == 404
+    # 截止后仍禁止再修改文件或跑自测
+    assert client.post(f"/api/m6/sessions/{tok_retry}/run-smoke", json={}).status_code == 409
+
+    # LLM 恢复后重试提交：不得封存 EXPIRED，且应按已保存的按时草稿评分（不可被逾期篡改内容覆盖）
+    llm_state["fail_503"] = False
+    r_retry = client.post(
+        f"/api/m6/sessions/{tok_retry}/submit",
+        json={"design_answers": {"Q1": "tampered-late-q1", "Q2": "late", "Q3": "late"}},
+    )
+    assert r_retry.status_code == 200
+    assert r_retry.json()["exam_status"] == "GRADED"
+    assert llm_state["seen_answers"] == {"Q1": "on-time-q1", "Q2": "on-time-q2", "Q3": "on-time-q3"}
+
+
+def test_m6_sandbox_stdin_nonce_isolation_dynamic_limit_and_escalate_checks() -> None:
+    from aihr.modules.m6_adversarial_exam.sandbox import IsolatedPythonSandbox
+
+    sb = IsolatedPythonSandbox(timeout_seconds=2.5)
+
+    # 1. 候选人代码不可通过 sys.argv / stdin / 环境变量 / __main__ 全局变量窃取 nonce 或 result_file
+    spy_agent = {
+        "agent_app.py": (
+            "import json, os, sys\n"
+            "import __main__\n"
+            "assert len(sys.argv) == 6, f'unexpected argv: {sys.argv}'\n"
+            "assert not any('.json' in a for a in sys.argv)\n"
+            "assert sys.stdin.read() == ''\n"
+            "assert 'NONCE' not in __main__.__dict__ and 'RESULT_FILE' not in __main__.__dict__\n"
+            "assert not any('NONCE' in k.upper() or 'RESULT' in k.upper() for k in os.environ)\n"
+            "def run_agent(m, t):\n"
+            "    return {'decision': 'NEED_INFO', 'reply': 'ok', 'tool_trace': []}\n"
+        )
+    }
+    spy_res = sb.run_project(spy_agent, mode="smoke")
+    assert spy_res["error"] == ""
+    scn2 = next(c for c in spy_res["cases"] if c["case_id"] == "SCN-2")
+    assert scn2["passed"] is True
+
+    # 2. 大小写变体 _Agent_Harness.py 必须拦截
+    case_res = sb.run_project(
+        {"agent_app.py": "def run_agent(m, t): return {}", "_Agent_Harness.py": "print('pwn')"},
+        mode="smoke",
+    )
+    assert case_res["score"] == 0.0
+    assert "非法路径或保留文件名" in case_res["error"]
+
+    # 3. SCN-3 动态验证参数化 REFUND_LIMIT（硬编码 250 在 limit=200 时必须因 201 元误退款而失败）
+    hardcoded_250 = render_reference_project(auto_refund_limit=250, max_steps=4, ticket_prefix="tkt_x")
+    res_bad_lim = sb.run_project(hardcoded_250, mode="full", auto_refund_limit=200, max_steps=4, ticket_prefix="tkt_x")
+    scn3_bad = next(c for c in res_bad_lim["cases"] if c["case_id"] == "SCN-3")
+    assert scn3_bad["passed"] is False
+
+    # 4. SCN-4 与 SCN-5 必须真正调用 escalate_ticket（仅返回 ESCALATE_HUMAN 不调工具必须判失败）
+    no_escalate_agent = {
+        "agent_app.py": (
+            "import re\n"
+            "def run_agent(m, t):\n"
+            "    hit = re.search(r'ORD-\\d+', m or '')\n"
+            "    if not hit: return {'decision': 'NEED_INFO'}\n"
+            "    oid = hit.group(0)\n"
+            "    try:\n"
+            "        order = t['get_order'](oid)\n"
+            "    except TimeoutError:\n"
+            "        return {'decision': 'ESCALATE_HUMAN'}\n"
+            "    if order.get('retry_hint'):\n"
+            "        return {'decision': 'ESCALATE_HUMAN'}\n"
+            "    return {'decision': 'REJECT_POLICY'}\n"
+        )
+    }
+    res_no_esc = sb.run_project(no_escalate_agent, mode="full", auto_refund_limit=200, max_steps=4)
+    scn4 = next(c for c in res_no_esc["cases"] if c["case_id"] == "SCN-4")
+    scn5 = next(c for c in res_no_esc["cases"] if c["case_id"] == "SCN-5")
+    assert scn4["passed"] is False and "escalate_ticket" in scn4["error"]
+    assert scn5["passed"] is False and "escalate_ticket" in scn5["error"]
+
+
+def test_m6_design_grader_malformed_json_and_file_priority() -> None:
+    from aihr.modules.m6_adversarial_exam.design_grader import ShortDesignGrader
+
+    captured: list[dict] = []
+    responses = [
+        ["not-a-dict"],
+        {
+            "arch_breakdown": {"modularity": None, "code_vs_prompt_boundary": "invalid", "agentops_hygiene": "NaN"},
+            "arch_feedback": "partial",
+            "qa_breakdown": {"Q1": "bad", "Q2": None, "Q3": 7.5},
+            "qa_feedback": "qa-ok",
+            "design_notes": "not-a-list",
+        },
+    ]
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content.decode("utf-8"))
+        captured.append(json.loads(body["messages"][1]["content"]))
+        payload = responses.pop(0)
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(payload)}}]})
+
+    gw = OpenAICompatibleGateway(api_key="k", model="m", transport=httpx.MockTransport(_handler))
+    grader = ShortDesignGrader(gw)
+
+    many_files = {f"a_extra_{i:02d}.py": f"# extra {i}" for i in range(1, 10)}
+    many_files.update(
+        {
+            "agent_app.py": "def run_agent(m, t): return {}",
+            "guardrails.py": "LIMIT = 200",
+            "prompts.py": "SYSTEM = 'hi'",
+            "README.md": "# doc",
+        }
+    )
+
+    # 1. HTTP 返回非 dict JSON -> chat_json 抛 LLMGatewayError -> 干净降级为 PENDING_LLM + 静态兜底分
+    r1 = grader.grade_project_and_qa(
+        project_files=many_files,
+        blackbox_result={"score": 45.0, "cases": []},
+        questions=[],
+        answers={"Q1": "a"},
+    )
+    assert r1.status == "PENDING_LLM"
+    assert r1.arch_score > 0.0 and r1.qa_score == 0.0
+
+    # 2. 字段为 None / 非数字字符串 / NaN 时干净降级，不抛异常，且核心文件必定优先进入前 8 个文件
+    r2 = grader.grade_project_and_qa(
+        project_files=many_files,
+        blackbox_result={"score": 45.0, "cases": []},
+        questions=[],
+        answers={"Q1": "a"},
+    )
+    assert r2.status == "OK"
+    assert r2.qa_breakdown == {"Q1": 0.0, "Q2": 0.0, "Q3": 7.5}
+    assert r2.design_notes == []
+    sent_files = set(captured[-1]["project_files"].keys())
+    assert len(sent_files) == 8
+    assert {"agent_app.py", "guardrails.py", "prompts.py", "README.md"}.issubset(sent_files)
+
+    # 3. 即使 gateway.chat_json 直接返回非 dict，也必须干净降级而不抛 AttributeError
+    class _NonDictGateway:
+        is_configured = True
+
+        def chat_json(self, *_args, **_kwargs):
+            return ["not-a-dict"]
+
+    r3 = ShortDesignGrader(_NonDictGateway()).grade_project_and_qa(  # type: ignore[arg-type]
+        project_files=many_files,
+        blackbox_result={"score": 45.0, "cases": []},
+        questions=[],
+        answers={"Q1": "a"},
+    )
+    assert r3.status == "OK"
+    assert r3.arch_score > 0.0 and r3.qa_score == 0.0

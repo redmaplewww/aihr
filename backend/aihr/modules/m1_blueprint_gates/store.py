@@ -51,9 +51,9 @@ class BlueprintUpsertRequest(BaseModel):
         }
     )
     outbound_mode: Literal["APPROVAL_GATE", "FULL_AUTO"] = "APPROVAL_GATE"
-    exam_cartridge_id: str = "ai-agent-lightweight-v1"
-    exam_duration_minutes: int = 18
-    interview_playbook_id: str = "ai-agent-seven-layer-v1"
+    exam_cartridge_id: str = "ai-agent-project-challenge-v2"
+    exam_duration_minutes: int = 45
+    interview_playbook_id: str = "ai-agent-holistic-freeflow-v2"
     interview_focus_policy: InterviewFocusPolicy = Field(default_factory=InterviewFocusPolicy)
 
 

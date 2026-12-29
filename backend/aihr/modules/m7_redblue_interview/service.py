@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import threading
 import uuid
 from typing import Any
@@ -25,6 +26,7 @@ from .anti_cheat import (
     evaluate_focus_violation,
     is_duplicate_or_stale_event,
     max_violation_level,
+    parse_iso_ts,
 )
 from .evaluator import InterviewTurnEvaluator, apply_facet_deltas, build_person_portrait
 from .kiosk_protocol import BrowserOnlyBoundaryInfo
@@ -297,11 +299,16 @@ class InterviewService:
                     "summary": "面试已完成并封存，不再记录新的防作弊事件",
                 }
 
-            norm_event = (
-                event.model_copy(update={"occurred_at": utc_now_iso()})
-                if not (event.occurred_at or "").strip()
-                else event
-            )
+            raw_occurred = (event.occurred_at or "").strip()
+            if not raw_occurred:
+                norm_event = event.model_copy(update={"occurred_at": utc_now_iso()})
+            else:
+                in_ts = parse_iso_ts(raw_occurred)
+                # 严禁客户端伪造未来时间戳（如 2099 年）致盲后续真实作弊事件
+                if in_ts is not None and in_ts > datetime.now(timezone.utc) + timedelta(seconds=5):
+                    norm_event = event.model_copy(update={"occurred_at": utc_now_iso()})
+                else:
+                    norm_event = event
             bp = self.depot.require_blueprint(inv.job_slug)
             st = dict(sess["state"])
             ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
@@ -346,6 +353,12 @@ class InterviewService:
     ) -> InterviewAssessmentEnvelope:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
+            if require_min_turns > 0:
+                raise HandoffPreconditionError(
+                    missing_stage="M7 InterviewSession",
+                    expected_status=f"AT_LEAST_{require_min_turns}_TURNS",
+                    detail=f"面试会话尚未启动，至少完成 {require_min_turns} 轮面试作答后才可结束面试",
+                )
             self._start_session_unlocked(inv)
             sess = self.store.find_by_candidate(inv.candidate_id)
         assert sess is not None

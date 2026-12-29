@@ -54,7 +54,16 @@ class LLMContractError(LLMGatewayError):
 
 def classify_httpx_error(exc: Exception) -> LLMTransientError | LLMContractError:
     """严格读取 HTTP status_code 或异常类型分类，严禁使用 `'503' in str(exc)` 子串误判。"""
-    if isinstance(exc, (httpx.TimeoutException, httpx.ConnectError, httpx.NetworkError)):
+    if isinstance(
+        exc,
+        (
+            httpx.TimeoutException,
+            httpx.ConnectError,
+            httpx.NetworkError,
+            httpx.RemoteProtocolError,
+            httpx.ProtocolError,
+        ),
+    ):
         return LLMTransientError(f"模型网关网络或超时异常：{type(exc).__name__}", status_code=None)
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code

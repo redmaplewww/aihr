@@ -46,6 +46,7 @@ export function ExamPage({ token }: { token: string }) {
   const [activeFile, setActiveFile] = useState<string>("TASK_BRIEF.md");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [remaining, setRemaining] = useState(45 * 60);
+  const [deadlineAt, setDeadlineAt] = useState<number | null>(null);
   const [smokeLoading, setSmokeLoading] = useState(false);
   const [smokeScore, setSmokeScore] = useState<{ score: number; max_score: number; error: string; cases: SmokeCase[] } | null>(null);
   const [uploadMsg, setUploadMsg] = useState("");
@@ -85,15 +86,9 @@ export function ExamPage({ token }: { token: string }) {
           ? "TASK_BRIEF.md"
           : (initialFiles["agent_app.py"] ? "agent_app.py" : Object.keys(initialFiles)[0]);
         setActiveFile(preferred);
-        setRemaining(d.remaining_seconds);
-        if (d.exam_status === "GRADED" || d.exam_status === "EXPIRED") {
-          fetch(`/api/m6/sessions/${encodeURIComponent(token)}/result`)
-            .then(async (res) => (res.ok ? ((await res.json()) as GradedResp) : null))
-            .then((resData) => {
-              if (resData) setGraded(resData);
-            })
-            .catch(() => {});
-        }
+        const initialRemaining = Math.max(0, Math.floor(Number(d.remaining_seconds ?? 0)));
+        setRemaining(initialRemaining);
+        setDeadlineAt(Date.now() + initialRemaining * 1000);
       })
       .catch((e: unknown) => setErr(e instanceof Error ? e.message : "加载笔试失败"));
 
@@ -104,10 +99,14 @@ export function ExamPage({ token }: { token: string }) {
   }, [token]);
 
   useEffect(() => {
-    if (!session || graded) return;
-    const id = window.setInterval(() => setRemaining((s) => Math.max(0, s - 1)), 1000);
+    if (!session || graded || deadlineAt === null) return;
+    const syncRemaining = () => {
+      setRemaining(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)));
+    };
+    syncRemaining();
+    const id = window.setInterval(syncRemaining, 1000);
     return () => window.clearInterval(id);
-  }, [session, graded]);
+  }, [session, graded, deadlineAt]);
 
   const fileNames = Object.keys(files).sort((a, b) => {
     const order = (n: string) => (n === "TASK_BRIEF.md" ? 0 : n === "agent_app.py" ? 1 : n.endsWith(".md") ? 2 : 3);
@@ -115,7 +114,7 @@ export function ExamPage({ token }: { token: string }) {
   });
 
   async function handleUploadZip(file: File | null) {
-    if (!file) return;
+    if (!file || remaining === 0) return;
     setErr("");
     setUploadMsg("正在安全解包项目压缩包...");
     const form = new FormData();
@@ -145,6 +144,7 @@ export function ExamPage({ token }: { token: string }) {
   }
 
   function handleAddFileConfirm() {
+    if (remaining === 0) return;
     const clean = newFilename.trim().replace(/\\/g, "/").replace(/^\/+/, "");
     if (!clean || clean.includes("..")) {
       setErr("请输入合法的相对文件名（例如 guardrails.py 或 README.md）");
@@ -220,6 +220,7 @@ export function ExamPage({ token }: { token: string }) {
     }
   }
 
+  const isTimeUp = remaining === 0;
   const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
   const ss = String(remaining % 60).padStart(2, "0");
 
@@ -241,7 +242,7 @@ export function ExamPage({ token }: { token: string }) {
       {graded ? (
         <section className="panel">
           <h2 className="panel-heading">
-            <span>项目与答卷已提交并完成评分</span>
+            <span>{graded.exam_status === "EXPIRED" ? "本次笔试已超时自动封存" : "项目与答卷已提交并完成评分"}</span>
             <span className={`status-tag ${graded.passed ? "pass" : "warn"}`}>{graded.exam_status}</span>
           </h2>
           <p style={{ fontSize: 15 }}>
@@ -281,20 +282,30 @@ export function ExamPage({ token }: { token: string }) {
                   >
                     下载脚手架 starter-kit.zip
                   </a>
-                  <label className="btn-secondary" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center" }}>
+                  <label
+                    className="btn-secondary"
+                    aria-disabled={isTimeUp}
+                    style={{
+                      cursor: isTimeUp ? "not-allowed" : "pointer",
+                      opacity: isTimeUp ? 0.55 : 1,
+                      display: "inline-flex",
+                      alignItems: "center",
+                    }}
+                  >
                     上传项目 .zip 包
                     <input
                       ref={fileInputRef}
                       type="file"
                       accept=".zip"
+                      disabled={isTimeUp}
                       style={{ display: "none" }}
                       onChange={(e) => handleUploadZip(e.target.files?.[0] ?? null)}
                     />
                   </label>
-                  <button type="button" className="btn-secondary" onClick={() => addDialogRef.current?.showModal()}>
+                  <button type="button" className="btn-secondary" disabled={isTimeUp} onClick={() => addDialogRef.current?.showModal()}>
                     + 新增文件
                   </button>
-                  <button type="button" className="btn-primary" onClick={handleSmoke} disabled={smokeLoading || remaining === 0}>
+                  <button type="button" className="btn-primary" onClick={handleSmoke} disabled={smokeLoading || isTimeUp}>
                     {smokeLoading ? "运行中..." : "运行公开黑盒场景自测"}
                   </button>
                 </div>
@@ -327,6 +338,7 @@ export function ExamPage({ token }: { token: string }) {
               <textarea
                 className="code-block"
                 style={{ width: "100%", minHeight: 340, maxHeight: 540, resize: "vertical" }}
+                disabled={isTimeUp}
                 value={files[activeFile] ?? ""}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -384,6 +396,7 @@ export function ExamPage({ token }: { token: string }) {
                   <textarea
                     className="text-input"
                     style={{ width: "100%", minHeight: 88 }}
+                    disabled={isTimeUp}
                     value={answers[q.qid] || ""}
                     onChange={(e) => setAnswers((prev) => ({ ...prev, [q.qid]: e.target.value }))}
                     placeholder="请写清楚真实边界、可执行参数与验收红线（约 80～200 字）"

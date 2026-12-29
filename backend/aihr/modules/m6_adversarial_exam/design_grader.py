@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -11,6 +12,28 @@ from typing import Any
 from aihr.kernel.llm_gateway import LLMGatewayError, LLMTransientError, OpenAICompatibleGateway
 
 _SECRET_RE = re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b")
+_PRIORITY_FILES: tuple[str, ...] = ("agent_app.py", "guardrails.py", "prompts.py", "README.md")
+
+
+def _safe_bounded_float(value: Any, default: float, lo: float, hi: float) -> float:
+    if value is None or isinstance(value, bool):
+        return max(lo, min(hi, default))
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return max(lo, min(hi, default))
+    if not math.isfinite(num):
+        return max(lo, min(hi, default))
+    return max(lo, min(hi, num))
+
+
+def _prioritize_project_files(project_files: dict[str, str], limit: int = 8) -> dict[str, str]:
+    order_map = {name.lower(): idx for idx, name in enumerate(_PRIORITY_FILES)}
+    keys = sorted(
+        project_files.keys(),
+        key=lambda k: (order_map.get(k.lower(), len(_PRIORITY_FILES)), k),
+    )
+    return {k: str(project_files.get(k) or "")[:2200] for k in keys[:limit]}
 
 _GRADER_SYSTEM_PROMPT = """你是资深、友好的 AI Agent 技术面试阅卷官。
 候选人提交了：① 一个限时搭建的迷你 Agent 项目（多文件源码 + 黑盒实测结果）；② 3 道结合自身经历的实战场景问答。
@@ -109,7 +132,7 @@ class ShortDesignGrader:
                 design_notes=notes,
             )
 
-        compact_files = {k: (v or "")[:2200] for k, v in list(project_files.items())[:8]}
+        compact_files = _prioritize_project_files(project_files, limit=8)
         compact_cases = [
             {
                 "case_id": c.get("case_id"),
@@ -147,28 +170,36 @@ class ShortDesignGrader:
                 design_notes=notes,
             )
 
-        raw_arch = data.get("arch_breakdown") or {}
-        m_sc = max(0.0, min(9.0, float(raw_arch.get("modularity", fallback_arch_mod))))
-        b_sc = max(0.0, min(9.0, float(raw_arch.get("code_vs_prompt_boundary", fallback_arch_bnd))))
+        parsed = data if isinstance(data, dict) else {}
+        raw_arch = parsed.get("arch_breakdown")
+        raw_arch = raw_arch if isinstance(raw_arch, dict) else {}
+        m_sc = _safe_bounded_float(raw_arch.get("modularity"), fallback_arch_mod, 0.0, 9.0)
+        b_sc = _safe_bounded_float(raw_arch.get("code_vs_prompt_boundary"), fallback_arch_bnd, 0.0, 9.0)
         o_cap = 2.0 if hygiene["has_secret"] else 7.0
-        o_sc = max(0.0, min(o_cap, float(raw_arch.get("agentops_hygiene", min(o_cap, fallback_arch_ops)))))
+        o_sc = _safe_bounded_float(raw_arch.get("agentops_hygiene"), min(o_cap, fallback_arch_ops), 0.0, o_cap)
         arch_bd = {"modularity": m_sc, "code_vs_prompt_boundary": b_sc, "agentops_hygiene": o_sc}
         arch_total = round(min(25.0, sum(arch_bd.values())), 2)
 
-        raw_qa = data.get("qa_breakdown") or data.get("breakdown") or {}
-        q1 = max(0.0, min(10.0, float(raw_qa.get("Q1", 0.0))))
-        q2 = max(0.0, min(10.0, float(raw_qa.get("Q2", 0.0))))
-        q3 = max(0.0, min(10.0, float(raw_qa.get("Q3", 0.0))))
+        raw_qa_cand = parsed.get("qa_breakdown")
+        if not isinstance(raw_qa_cand, dict):
+            raw_qa_cand = parsed.get("breakdown")
+        raw_qa = raw_qa_cand if isinstance(raw_qa_cand, dict) else {}
+        q1 = _safe_bounded_float(raw_qa.get("Q1"), 0.0, 0.0, 10.0)
+        q2 = _safe_bounded_float(raw_qa.get("Q2"), 0.0, 0.0, 10.0)
+        q3 = _safe_bounded_float(raw_qa.get("Q3"), 0.0, 0.0, 10.0)
         qa_total = round(min(30.0, q1 + q2 + q3), 2)
+
+        raw_notes = parsed.get("design_notes")
+        notes = [str(n) for n in raw_notes if n is not None][:4] if isinstance(raw_notes, list) else []
 
         return CombinedGradeResult(
             status="OK",
             arch_score=arch_total,
             arch_breakdown=arch_bd,
-            arch_feedback=str(data.get("arch_feedback") or ""),
+            arch_feedback=str(parsed.get("arch_feedback") or ""),
             agentops_flags=hygiene["flags"],
             qa_score=qa_total,
             qa_breakdown={"Q1": q1, "Q2": q2, "Q3": q3},
-            qa_feedback=str(data.get("qa_feedback") or data.get("feedback") or ""),
-            design_notes=[str(n) for n in (data.get("design_notes") or [])][:4],
+            qa_feedback=str(parsed.get("qa_feedback") or parsed.get("feedback") or ""),
+            design_notes=notes,
         )

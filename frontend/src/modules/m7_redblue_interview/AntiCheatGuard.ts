@@ -40,7 +40,13 @@ export function attachThreeInOneAntiCheat(
     }
   };
 
+  const isEditableTarget = (target: EventTarget | null): boolean => {
+    const el = target as HTMLElement | null;
+    return Boolean(el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT"));
+  };
+
   const onCopy = (e: ClipboardEvent) => {
+    if (isEditableTarget(e.target)) return;
     e.preventDefault();
     onEvent({ event_type: "COPY_BLOCKED", detail: "已拦截网页复制行为" });
   };
@@ -53,8 +59,7 @@ export function attachThreeInOneAntiCheat(
   const onKeyDown = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && ["c", "x", "p", "s", "a"].includes(key)) {
-      const target = e.target as HTMLElement | null;
-      const isInput = target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT");
+      const isInput = isEditableTarget(e.target);
       if (key === "c" && !isInput) {
         e.preventDefault();
         onEvent({ event_type: "COPY_BLOCKED", detail: `拦截快捷键 ${key.toUpperCase()}` });

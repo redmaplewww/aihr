@@ -163,23 +163,6 @@ def plan_next_freeflow_move(
     min_clarity = min(float(v.get("clarity", 0.0)) for v in facet_ledger.values())
     all_high_clarity = all(float(v.get("clarity", 0.0)) >= 0.75 for v in facet_ledger.values())
 
-    should_finish = False
-    if turn_count >= max_turns:
-        should_finish = True
-    elif turn_count >= 7 and min_clarity >= 0.65 and consecutive_evasions == 0:
-        should_finish = True
-    elif turn_count >= 6 and all_high_clarity:
-        should_finish = True
-
-    sorted_facets = sorted(
-        FACET_IDS,
-        key=lambda fid: (float(facet_ledger.get(fid, {}).get("clarity", 0.0)), int(facet_ledger.get(fid, {}).get("turns_touched", 0))),
-    )
-    blurry = sorted_facets[:3]
-
-    used_anchor_ids = {str(t.get("used_anchor_id") or "") for t in turns if t.get("used_anchor_id")}
-    unprobed_anchors = [a for a in (ammo.get("anchors") or []) if a.get("anchor_id") not in used_anchor_ids]
-
     intent_counts: dict[str, int] = {}
     for t in turns:
         tag = str(t.get("intent_tag") or "")
@@ -190,6 +173,23 @@ def plan_next_freeflow_move(
     last_intent = str(turns[-1].get("intent_tag") or "") if turns else ""
     allow_fundamental = fundamentals_count < 2 and last_intent != "随境原理八股" and turn_count >= 1
     bait_used = intent_counts.get("架构定力辨伪", 0) >= 1
+
+    should_finish = False
+    if turn_count >= max_turns:
+        should_finish = True
+    elif turn_count >= 7 and min_clarity >= 0.65 and consecutive_evasions == 0 and (bait_used or turn_count >= 8):
+        should_finish = True
+    elif turn_count >= 6 and all_high_clarity and consecutive_evasions == 0 and (bait_used or turn_count >= 8):
+        should_finish = True
+
+    sorted_facets = sorted(
+        FACET_IDS,
+        key=lambda fid: (float(facet_ledger.get(fid, {}).get("clarity", 0.0)), int(facet_ledger.get(fid, {}).get("turns_touched", 0))),
+    )
+    blurry = sorted_facets[:3]
+
+    used_anchor_ids = {str(t.get("used_anchor_id") or "") for t in turns if t.get("used_anchor_id")}
+    unprobed_anchors = [a for a in (ammo.get("anchors") or []) if a.get("anchor_id") not in used_anchor_ids]
 
     selected_anchor = unprobed_anchors[0] if unprobed_anchors else None
     follow_up_mode = "NORMAL"

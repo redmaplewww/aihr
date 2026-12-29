@@ -26,6 +26,13 @@ class LlmReviewOutput:
     primary_project_title: str = ""
 
 
+def _coerce_dict_list(value: Any) -> list[dict[str, Any]]:
+    """过滤非列表及列表内的非字典元素，避免模型畸形 JSON 触发下游崩溃。"""
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, dict)]
+
+
 class FullLlmForensicReviewer:
     """100% 由 LLM 执行必查五项深度审查与开放洞察；故障一律诚实停驻 QUARANTINE_RETRY。"""
 
@@ -68,14 +75,18 @@ class FullLlmForensicReviewer:
                 raw_prompt_used=user_prompt,
             )
 
+        tpl_review = five.get("template_and_similarity")
+        tpl_label = tpl_review.get("label") if isinstance(tpl_review, dict) else None
+        kb_verdict = str(payload.get("kb_verdict") or tpl_label or "COMMON_STACK_ORIGINAL")
+
         return LlmReviewOutput(
             status="OK",
             raw_prompt_used=user_prompt,
             mandatory_five_reviews=five,
-            open_ended_insights=list(payload.get("open_ended_insights") or []),
-            kb_verdict=str(payload.get("kb_verdict") or five.get("template_and_similarity", {}).get("label", "COMMON_STACK_ORIGINAL")),
-            dimension_assessments=list(payload.get("dimension_assessments") or []),
-            initial_hypotheses=list(payload.get("initial_hypotheses") or []),
-            observation_candidates=list(payload.get("observation_candidates") or []),
+            open_ended_insights=_coerce_dict_list(payload.get("open_ended_insights")),
+            kb_verdict=kb_verdict,
+            dimension_assessments=_coerce_dict_list(payload.get("dimension_assessments")),
+            initial_hypotheses=_coerce_dict_list(payload.get("initial_hypotheses")),
+            observation_candidates=_coerce_dict_list(payload.get("observation_candidates")),
             primary_project_title=str(payload.get("primary_project_title") or ""),
         )
