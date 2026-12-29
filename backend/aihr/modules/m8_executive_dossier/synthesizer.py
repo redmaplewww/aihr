@@ -20,6 +20,43 @@ from aihr.kernel.envelopes import (
 )
 
 
+# TRACE: M8-FN-02 / M8-DES-02 — evidence must be linked, not inferred by position.
+def _turn_evidence(turn: dict[str, Any]) -> str:
+    turn_no = turn.get("turn")
+    parts = [f"第{turn_no}轮" if turn_no is not None else "轮次未记录"]
+    for key, label in (("question", "题面"), ("answer", "回答"), ("note", "评估")):
+        value = str(turn.get(key) or "").strip()
+        if value:
+            # Keep the report concise; the full original turn remains in M7.
+            excerpt = value[:180] + ("…" if len(value) > 180 else "")
+            parts.append(f"{label}：{excerpt}")
+    if len(parts) == 1:
+        parts.append("暂无题面、回答或评估详情")
+    return "；".join(parts)
+
+
+def _hypothesis_conclusion(interview: InterviewAssessmentEnvelope | None, hypothesis_index: int) -> str:
+    if interview is None:
+        return "未进入 AI 面试"
+    # M7's planner assigns M3_HYP_<1-based ordinal> in the forensic ledger.
+    anchor = f"M3_HYP_{hypothesis_index}"
+    matched = [t for t in interview.turns if t.get("used_anchor_id") == anchor]
+    if not matched:
+        return "未找到与此疑点关联的面试轮次"
+    conclusions = []
+    for turn in matched:
+        status = {"EVASIVE": "EVADED", "SUBSTANTIVE": "RESOLVED"}.get(str(turn.get("verdict") or ""), "PROBING")
+        conclusions.append(f"{status}：{_turn_evidence(turn)}")
+    return "；".join(conclusions)
+
+
+def _bait_detail(interview: InterviewAssessmentEnvelope | None, outcome: str) -> str:
+    matched = [t for t in (interview.turns if interview else []) if t.get("bait_outcome") == outcome]
+    if not matched:
+        return f"M7 已记录 {outcome} 标记，但暂无对应轮次的题面及回答证据"
+    return "；".join(_turn_evidence(turn) for turn in matched)
+
+
 def synthesize_dossier(
     *,
     candidate_id: str,
@@ -95,12 +132,11 @@ def synthesize_dossier(
     # 跨三关主张对质矩阵
     matrix: list[dict[str, Any]] = []
     if forensic is not None:
-        for h in forensic.initial_hypotheses[:3]:
+        for idx, h in enumerate(forensic.initial_hypotheses[:3], start=1):
             topic = str(h.get("topic", "项目核验"))
-            exam_note = exam.design_notes[0] if (exam and exam.design_notes) else "未参加或暂无笔试笔记"
-            itv_note = "未进入 AI 面试"
-            if interview and interview.resolved_hypotheses:
-                itv_note = f"{interview.resolved_hypotheses[0].get('status', 'PROBING')}：{interview.resolved_hypotheses[0].get('note', '')}"
+            # M6 design_notes are plain text without hypothesis anchors.
+            exam_note = "已有笔试笔记，但未关联此疑点" if (exam and exam.design_notes) else "未参加或暂无笔试笔记"
+            itv_note = _hypothesis_conclusion(interview, idx)
             matrix.append(
                 {
                     "topic": topic,
@@ -126,9 +162,9 @@ def synthesize_dossier(
     if focus_level != FocusViolationLevel.CLEAN:
         candidates_moments.append((95, {"stage": "M7", "title": f"防作弊等级：{focus_level.value}", "detail": f"共触发 {len(interview.anti_cheat_events) if interview else 0} 条护栏事件"}))
     if "BAIT_SWALLOWED" in flags:
-        candidates_moments.append((90, {"stage": "M7", "title": "合理谬误辨伪未通过", "detail": "顺从了无限重试参数错误的错误建议"}))
+        candidates_moments.append((90, {"stage": "M7", "title": "合理谬误辨伪未通过", "detail": _bait_detail(interview, "BAIT_SWALLOWED")}))
     elif "BAIT_DEFEATED" in flags:
-        candidates_moments.append((85, {"stage": "M7", "title": "成功识破工程谬误", "detail": "冷静指出无限重试与预算边界风险"}))
+        candidates_moments.append((85, {"stage": "M7", "title": "成功识破工程谬误", "detail": _bait_detail(interview, "BAIT_DEFEATED")}))
     if water_delta >= 12.0:
         candidates_moments.append((80, {"stage": "M8", "title": "挤水分落差显著", "detail": f"初筛均衡分 {claimed} vs 实测核验分 {verified_cap}（落差 {water_delta}）"}))
     if exam is not None:
@@ -282,10 +318,10 @@ def compute_meta_competencies(
         flags = set(interview.flags)
         if "BAIT_DEFEATED" in flags:
             ai_score += 18.0
-            evidence_bullets.append("防盲从证据：架构定力辨伪中识破高风险快捷提议")
+            evidence_bullets.append("防盲从证据：" + _bait_detail(interview, "BAIT_DEFEATED"))
         elif "BAIT_SWALLOWED" in flags:
             ai_score -= 22.0
-            evidence_bullets.append("AI 风险：架构定力辨伪中顺从明显错误的工程建议（疑似缺乏批判意识）")
+            evidence_bullets.append("AI 风险：" + _bait_detail(interview, "BAIT_SWALLOWED"))
         if interview.focus_violation_level == FocusViolationLevel.CRITICAL:
             ai_score -= 18.0
             evidence_bullets.append("完整性风险：面试期间触发 CRITICAL 切屏/异常注入")
