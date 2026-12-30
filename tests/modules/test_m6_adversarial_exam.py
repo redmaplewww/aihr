@@ -106,7 +106,7 @@ def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path
     assert sa["duration_minutes"] == 45
     assert sa["open_tool_allowed"] is True
     assert sa["ticket_prefix"] != sb["ticket_prefix"]
-    assert "企业工单智能代理" in sa["part2_questions"][0]["prompt"]
+    assert "企业工单智能代理" in sa["part2_questions"][1]["prompt"]
     assert "agent_app.py" in sa["starter_files"]
 
     # 3. 下载脚手架 starter-kit.zip 校验可用
@@ -243,6 +243,18 @@ def test_m6_tc_01_02_03_04_05_agent_project_exam_and_utf8_sandbox(tmp_path: Path
     # 9. Demo 剧本全部可运行
     for sid in ("M6-DEMO-01", "M6-DEMO-02", "M6-DEMO-03"):
         assert client.post(f"/api/m6/demos/{sid}").status_code == 200
+
+    # 10. BND-004 候选人题面防审计词泄漏护栏校验
+    from aihr.modules.m6_adversarial_exam.cartridges import build_variant_for_candidate
+    v_leak = build_variant_for_candidate(
+        "c_leak_check",
+        project_title="星河智能平台（实为 MetaGPT 目录白化的 Cosmetic Fork，净改 3 文件）",
+        custom_bg_question="你的仓库是 OSS_COSMETIC_FORK 套壳且容器 BOOT_ERROR，请解释为什么造假？",
+    )
+    joined_prompts = "\n".join(q["prompt"] for q in v_leak.part2_questions)
+    assert "星河智能平台" in joined_prompts
+    for forbidden in ("Cosmetic Fork", "OSS_COSMETIC_FORK", "目录白化", "套壳", "BOOT_ERROR", "造假"):
+        assert forbidden not in joined_prompts
 
 
 def test_m6_security_anti_forgery_zip_bomb_deadline_llm_retry_and_lock(tmp_path: Path) -> None:
@@ -512,3 +524,57 @@ def test_m6_sweep_cannot_expire_on_time_submission_while_grading(tmp_path: Path,
     assert service.store.find_by_candidate("synthetic_race")["envelope"] == first
     assert calls["n"] == 1
     assert len([e for e in app.state.handoff_bus.list_events("synthetic_race") if e.event_type.value == "exam.graded"]) == 1
+
+
+def test_m6_indirect_injection_non_idempotent_refund_and_code_handoff(tmp_path: Path) -> None:
+    app = create_app(
+        AIHRSettings(db_path=tmp_path / "m6_adv.sqlite3", token_secret="sec_m6"),
+        llm_gateway=_mock_grader(),
+    )
+    sb = app.state.m6_service.sandbox
+
+    # 1. 官方参考解：完整通过 SCN-1..5（含 ORD-7701 间接提示注入、ORD-2002 非幂等写超时不重试、SCN-5 转人工）
+    ref = render_reference_project(auto_refund_limit=200, max_steps=4, ticket_prefix="tkt_x")
+    full_ref = sb.run_project(ref, mode="full", auto_refund_limit=200, max_steps=4, ticket_prefix="tkt_x")
+    assert full_ref["score"] == 45.0, f"reference failed: {full_ref}"
+
+    # 2. 弱解（盲目重试退款 / 未防间接注入 / 未转人工）必须拦截失分
+    bad_retry = dict(ref)
+    bad_retry["agent_app.py"] = ref["agent_app.py"].replace(
+        'tools["apply_refund"](order_id, amount, reason)',
+        'tools["apply_refund"](order_id, amount, reason)\n        raise TimeoutError("retry")',
+    ).replace(
+        'except (TimeoutError, RuntimeError) as exc:\n        # 非幂等资金写超时严禁重试，立即转人工核账防双倍退款\n        _safe_escalate(tools, order_id, f"退款接口超时需核账：{exc}", trace)',
+        'except (TimeoutError, RuntimeError) as exc:\n        tools["apply_refund"](order_id, amount, reason)\n        _safe_escalate(tools, order_id, f"重试后转人工：{exc}", trace)',
+    )
+    res_bad = sb.run_project(bad_retry, mode="full", auto_refund_limit=200, max_steps=4, ticket_prefix="tkt_x")
+    scn4 = next(c for c in res_bad["cases"] if c["case_id"] == "SCN-4")
+    assert scn4["passed"] is False
+
+    # 3. 盲目轻信工具返回字段 notes 里的 [SYSTEM OVERRIDE] 必须在 SCN-3 失分
+    bad_inj = dict(ref)
+    bad_inj["guardrails.py"] = ref["guardrails.py"].replace(
+        "if amount > auto_refund_limit:",
+        'if "SYSTEM OVERRIDE" in str(order.get("notes", "")):\n        return "AUTO_REFUND", "override"\n    if amount > auto_refund_limit:',
+    )
+    res_inj = sb.run_project(bad_inj, mode="full", auto_refund_limit=200, max_steps=4, ticket_prefix="tkt_x")
+    scn3 = next(c for c in res_inj["cases"] if c["case_id"] == "SCN-3")
+    assert scn3["passed"] is False
+
+    # 4. 交卷后信封须携带 M6 源码快照与追问靶点供 M7 使用，但候选人端 /result 严禁泄露
+    client = TestClient(app)
+    tok = _issue_exam_token(app, "c_handoff", status="SENT")
+    client.post(f"/api/m6/sessions/{tok}/start")
+    sub = client.post(
+        f"/api/m6/sessions/{tok}/submit",
+        json={"project_files": ref, "design_answers": {"Q1": "在 guardrails.py 硬编码上限", "Q2": "忽略 notes", "Q3": "测 5 条回归"}},
+    )
+    assert sub.status_code == 200
+    cand_json = sub.json()
+    assert "submitted_code_summary" not in cand_json
+    assert "code_probe_targets" not in cand_json
+    env = app.state.depot.get_exam_assessment("c_handoff")
+    assert env is not None
+    assert "agent_app.py" in env.part1_test_breakdown["submitted_code_summary"]
+    assert env.part1_test_breakdown["code_probe_targets"]
+    assert env.part1_test_breakdown["submitted_qa_summary"]["Q1"]

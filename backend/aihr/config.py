@@ -30,6 +30,21 @@ class AIHRSettings:
     host: str = field(default_factory=lambda: os.environ.get("AIHR_HOST", "127.0.0.1"))
     port: int = field(default_factory=lambda: int(os.environ.get("AIHR_PORT", "8765")))
     frontend_dist: Path = field(default_factory=lambda: PROJECT_ROOT / "frontend" / "dist")
+    repo_mirror_root: Path | None = field(
+        default_factory=lambda: (
+            Path(os.environ["AIHR_REPO_MIRROR_ROOT"])
+            if os.environ.get("AIHR_REPO_MIRROR_ROOT", "").strip()
+            else None
+        )
+    )
+    enable_remote_git_clone: bool = field(
+        default_factory=lambda: os.environ.get("AIHR_ENABLE_REMOTE_GIT_CLONE", "1").strip()
+        not in ("0", "false", "False")
+    )
+    auto_docker_build: bool = field(
+        default_factory=lambda: os.environ.get("AIHR_AUTO_DOCKER_BUILD", "0").strip()
+        in ("1", "true", "True")
+    )
 
     @property
     def llm_configured(self) -> bool:

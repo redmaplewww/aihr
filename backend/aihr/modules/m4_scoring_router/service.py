@@ -96,7 +96,36 @@ class ScoringRouterService:
                     ConfidenceAdjustment(
                         code="OSS_FORK:cosmetic",
                         delta=-7.0,
-                        reason="对照上游开源库真实 git diff 几乎无净改动（套壳降权）",
+                        reason="对照上游开源库真实 git diff 几乎无核心净改动（套壳降权）",
+                    )
+                )
+            gf = audit.git_forensics or {}
+            if gf.get("bulk_dump_suspected"):
+                raw_adjustments.append(
+                    ConfidenceAdjustment(
+                        code="GIT_HISTORY:bulk_dump",
+                        delta=-5.0,
+                        reason="代码仓仅 1~2 次大体积突击提交，缺少自然开发迭代轨迹",
+                    )
+                )
+            elif gf.get("multi_author_upstream_trace") and audit.originality_tier == OriginalityTier.OSS_COSMETIC_FORK:
+                raw_adjustments.append(
+                    ConfidenceAdjustment(
+                        code="GIT_HISTORY:upstream_authors",
+                        delta=-4.0,
+                        reason="Git 历史主要由外部上游作者提交构成，本人净提交占比极低",
+                    )
+                )
+
+        bg_align = forensic.mandatory_five_reviews.get("_background_project_alignment")
+        if isinstance(bg_align, dict):
+            bg_verdict = str(bg_align.get("overall_verdict") or "").upper()
+            if bg_verdict in {"OVERSTATED_SCOPE", "CONTEXT_MISMATCH", "TIMELINE_CONFLICT"}:
+                raw_adjustments.append(
+                    ConfidenceAdjustment(
+                        code=f"BG_ALIGN:{bg_verdict.lower()}",
+                        delta=-6.0,
+                        reason=f"项目主张与脱敏背景存在错位疑点（{bg_verdict}），移交实测重点核验",
                     )
                 )
         kb_verdict = str(forensic.kb_similarity_and_benchmark.get("verdict", ""))

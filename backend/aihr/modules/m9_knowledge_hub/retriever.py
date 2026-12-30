@@ -78,17 +78,27 @@ class HybridRetriever:
                 df[t] = df.get(t, 0) + 1
         avgdl = (total_len / len(chunks)) if chunks else 1.0
 
-        # 开源指纹命中检查
+        # 开源指纹命中检查（同时比对骨架特征词 signature_tokens 与真实仓库目录树 key_paths）
         oss_fps = self.store.list_oss_fingerprints()
+        q_norm_paths = q_lower.replace("\\", "/")
         matched_fp_by_url: dict[str, float] = {}
+        matched_fp_detail_by_url: dict[str, str] = {}
         for fp in oss_fps:
             fp_toks = [str(t).lower() for t in fp["signature_tokens"]]
-            if not fp_toks:
-                continue
-            hit_cnt = sum(1 for t in fp_toks if t in q_lower or t in q_tokens)
-            ratio = hit_cnt / len(fp_toks)
-            if hit_cnt >= 2 or ratio >= 0.34:
-                matched_fp_by_url[fp["upstream_repo_url"]] = round(min(1.0, ratio + 0.25), 4)
+            fp_paths = [str(p).lower().replace("\\", "/").strip("/") for p in fp.get("key_paths", []) if str(p).strip()]
+            hit_toks = [t for t in fp_toks if t in q_lower or t in q_tokens]
+            hit_paths = [p for p in fp_paths if p and p in q_norm_paths]
+            tok_ratio = (len(hit_toks) / len(fp_toks)) if fp_toks else 0.0
+            path_ratio = (len(hit_paths) / len(fp_paths)) if fp_paths else 0.0
+            if len(hit_paths) >= 1 or len(hit_toks) >= 2 or tok_ratio >= 0.34:
+                conf = min(1.0, tok_ratio * 0.65 + path_ratio * 0.75 + (0.35 if hit_paths else 0.25))
+                matched_fp_by_url[fp["upstream_repo_url"]] = round(conf, 4)
+                detail_parts: list[str] = []
+                if hit_paths:
+                    detail_parts.append(f"命中上游核心目录/文件：{', '.join(hit_paths)}")
+                if hit_toks:
+                    detail_parts.append(f"命中骨架特征词：{', '.join(hit_toks)}")
+                matched_fp_detail_by_url[fp["upstream_repo_url"]] = "；".join(detail_parts)
 
         best_by_doc: dict[str, KnowledgeQueryHit] = {}
         q_set = set(q_tokens)
@@ -135,11 +145,14 @@ class HybridRetriever:
             for fp in oss_fps:
                 url = fp["upstream_repo_url"]
                 if url in matched_fp_by_url and url not in existing_urls:
+                    hit_detail = matched_fp_detail_by_url.get(url) or (
+                        f"命中关键骨架词：{', '.join(fp['signature_tokens'])}；核心目录：{', '.join(fp['key_paths'])}"
+                    )
                     best_by_doc[fp["fp_id"]] = KnowledgeQueryHit(
                         doc_id=fp["fp_id"],
                         asset_type=KnowledgeAssetType.TEMPLATE_AND_OSS_FINGERPRINT,
                         title=f"开源指纹：{fp['repo_name']}",
-                        excerpt=f"命中关键骨架词：{', '.join(fp['signature_tokens'])}；核心目录：{', '.join(fp['key_paths'])}",
+                        excerpt=hit_detail,
                         score=round(matched_fp_by_url[url] * 3.0, 4),
                         upstream_repo_url=url,
                         tags=["开源指纹", fp["repo_name"]],

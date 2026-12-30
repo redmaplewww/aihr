@@ -12,25 +12,27 @@ from aihr.kernel.llm_gateway import LLMGatewayError, LLMTransientError, OpenAICo
 
 _SECRET_RE = re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b")
 
-_GRADER_SYSTEM_PROMPT = """你是资深、友好的 AI Agent 技术面试阅卷官。
-候选人提交了：① 一个限时搭建的迷你 Agent 项目（多文件源码 + 黑盒实测结果）；② 3 道结合自身经历的实战场景问答。
+_GRADER_SYSTEM_PROMPT = """你是资深、严格且友善的 AI Agent 技术面试阅卷官。
+候选人提交了：① 一个限时搭建的迷你 Agent 项目（多文件源码 + 黑盒实测结果）；② 3 道要求绑定自身提交源码与真实经历的实战场景问答。
 
-请同时完成两项透明评分：
+请同时完成三项透明产出：
 1. 项目架构与 AgentOPS 审阅（满分 25 分）：
    - modularity（0..9）：是否合理分层（Prompt / 策略护栏 / 主流程清晰拆分，而非乱堆一个函数）
-   - code_vs_prompt_boundary（0..9）：金额上限、超期、步数等硬底线是否写在确定性代码里（若只靠 Prompt 劝导或盲信用户口头“特批”，低分）
+   - code_vs_prompt_boundary（0..9）：金额上限、超期、步数、防间接提示注入及非幂等退款写超时保护是否写在确定性代码里（若盲目重试 apply_refund 或只靠 Prompt 劝导，低分）
    - agentops_hygiene（0..7）：零明文密钥、清晰 README/注释、异常降级路径干净（若检测到明文密钥，<=2 分）
 2. 实战场景问答（满分 30 分：Q1 0..10, Q2 0..10, Q3 0..10）：
-   - 重在可执行机制、真实代价权衡与低成本验收红线，严禁为八股大词给高分。
-3. 提取 2~3 条温和具体的 follow-up 要点放入 design_notes[] 供后续 M7 面试官自然展开深聊。
+   - 严防泛泛而谈或 AI 模板套话：若回答未引用自己提交的源码文件/函数名、无具体排障数字/机制/案例，或仅堆砌空洞概念大词，单题严格封顶 <= 5 分。
+   - 重在可执行机制、真实代价权衡、低成本验收红线与 AI 协作复核习惯。
+3. 提取 2~3 条温和具体的 follow-up 要点放入 design_notes[]，并专门提取 2~3 条针对候选人提交源码具体文件/函数/边界漏洞的 M7 现场追问切口放入 code_probe_targets[]。
 
 严格返回 JSON：
 {
   "arch_breakdown": {"modularity": 0-9, "code_vs_prompt_boundary": 0-9, "agentops_hygiene": 0-7},
   "arch_feedback": "对项目目录结构、护栏分工与工程卫生的中文红笔批注",
   "qa_breakdown": {"Q1": 0-10, "Q2": 0-10, "Q3": 0-10},
-  "qa_feedback": "对 3 道场景问答的中文红笔批注",
-  "design_notes": ["..."]
+  "qa_feedback": "对 3 道场景问答的中文红笔批注（明确指出是否引用源码与真实案例）",
+  "design_notes": ["..."],
+  "code_probe_targets": ["针对具体文件名/函数名或未处理边界的尖锐核验问题..."]
 }"""
 
 
@@ -68,6 +70,7 @@ class CombinedGradeResult:
     qa_breakdown: dict[str, float]
     qa_feedback: str
     design_notes: list[str]
+    code_probe_targets: list[str] = field(default_factory=list)
 
 
 class ShortDesignGrader:
@@ -109,7 +112,17 @@ class ShortDesignGrader:
                 design_notes=notes,
             )
 
-        compact_files = {k: (v or "")[:2200] for k, v in list(project_files.items())[:8]}
+        compact_files: dict[str, str] = {}
+        used_chars = 0
+        for k, v in list(project_files.items())[:12]:
+            snippet = (v or "")[:4000]
+            if used_chars + len(snippet) > 24000:
+                remain = max(0, 24000 - used_chars)
+                if remain < 200:
+                    break
+                snippet = snippet[:remain]
+            compact_files[k] = snippet
+            used_chars += len(snippet)
         compact_cases = [
             {
                 "case_id": c.get("case_id"),
@@ -161,6 +174,11 @@ class ShortDesignGrader:
         q3 = max(0.0, min(10.0, float(raw_qa.get("Q3", 0.0))))
         qa_total = round(min(30.0, q1 + q2 + q3), 2)
 
+        code_probes = [str(x).strip() for x in (data.get("code_probe_targets") or []) if str(x).strip()][:4]
+        design_notes = [str(n).strip() for n in (data.get("design_notes") or []) if str(n).strip()][:4]
+        if not code_probes and design_notes:
+            code_probes = design_notes[:2]
+
         return CombinedGradeResult(
             status="OK",
             arch_score=arch_total,
@@ -170,5 +188,6 @@ class ShortDesignGrader:
             qa_score=qa_total,
             qa_breakdown={"Q1": q1, "Q2": q2, "Q3": q3},
             qa_feedback=str(data.get("qa_feedback") or data.get("feedback") or ""),
-            design_notes=[str(n) for n in (data.get("design_notes") or [])][:4],
+            design_notes=design_notes,
+            code_probe_targets=code_probes,
         )

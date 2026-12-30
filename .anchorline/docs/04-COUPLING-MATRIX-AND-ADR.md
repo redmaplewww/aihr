@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: adb5ca327b209a4799de9899cfee2f814110793007b633ebd43a727fab608fe9 -->
-<!-- anchorline-doc-sha256: 8e6e3c77827680f9877574ee5408a497e958c3240e39e3c4dda5b1c57760f8ea -->
+<!-- anchorline-source-sha256: 9ba089caac8521a41db29e270174f6b6520cf61452d3cbd865da7edabada66d8 -->
+<!-- anchorline-doc-sha256: 613501b9704dd03fb8401f2b71954f548c489105d6ff7e7fa496e42b8bd6391a -->
 # 04 · 代码·功能·产品三维耦合矩阵与受控变更日志
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r53` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.10) ｜ **Revision**：`r55` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 全链路三维耦合追踪表 (`Product ↔ Function ↔ Workflow/Prompt ↔ Code`)
@@ -38,6 +38,7 @@ _暂无待审或已裁决的 `PAMD-*` 变更单。_
 | `AMD-007` | `v2.6` → `v2.7` | `PRD-004` | 修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分） | PRD-004/FN-006/WF-002 切换至 ai-agent-project-challenge-v2（45分钟、支持 .zip 下载与上传），保持公共 URL 与 zero-90s-popup 纪律 | user_chat_20261227 | 2026-12-27T00:22:35+00:00 |
 | `AMD-008` | `v2.7` → `v2.8` | `FN-006` | 修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分） | PRD-004/FN-006/WF-002 切换至 ai-agent-project-challenge-v2（45分钟、支持 .zip 下载与上传），保持公共 URL 与 zero-90s-popup 纪律 | user_chat_20261227 | 2026-12-27T00:22:35+00:00 |
 | `AMD-009` | `v2.8` → `v2.9` | `WF-002` | 修复 M6 Windows 子进程 UTF-8 乱码，并按用户批准废除单文件代码修补，升级为 45 分钟开放工具迷你 Agent 项目实战（70分）+ 场景问答（30分） | PRD-004/FN-006/WF-002 切换至 ai-agent-project-challenge-v2（45分钟、支持 .zip 下载与上传），保持公共 URL 与 zero-90s-popup 纪律 | user_chat_20261227 | 2026-12-27T00:22:36+00:00 |
+| `AMD-010` | `v2.9` → `v2.10` | `PRM-003` | 响应用户 /goal 指令补齐项目评分系统的开源痕迹语义裁定（repo_verdicts 回写，废除硬编码文件数阈值）与项目×脱敏背景五维对齐审查（background_project_alignment） | 完全向下兼容 ForensicLedgerEnvelope 现有契约，强化 M3->M4/M6/M7/M8 证据精度，不改变公开 REST 端点签名与五态防误杀路由原则 | user-explicit | 2026-12-30T11:56:41+00:00 |
 
 ## 4. 三线验证证据台账 (`EVD-*`)
 

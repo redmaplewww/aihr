@@ -80,3 +80,15 @@ def test_m9_tc_04_clusters(tmp_path: Path) -> None:
     clu = client.get("/api/m9/clusters")
     assert clu.status_code == 200
     assert clu.json()["count"] >= 1
+
+
+def test_m9_tc_05_directory_tree_key_paths_detect_renamed_oss_wrapper(tmp_path: Path) -> None:
+    _client, app = _make_client(tmp_path)
+    # 候选人把项目名字和简介全部换壳改名，零出现 MetaGPT/Planner/Coder 字样，但目录树保留了上游骨架路径
+    res = app.state.depot.query_knowledge(
+        "星河企业级全自动智能体研发底座 REPO_TREE: README.md metagpt/roles/architect.py metagpt/team.py app.py",
+        asset_types=["TEMPLATE_AND_OSS_FINGERPRINT"],
+        top_k=5,
+    )
+    assert res.hits
+    assert any("FoundationAgents/MetaGPT" in h.upstream_repo_url for h in res.hits)

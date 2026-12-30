@@ -6,8 +6,6 @@ from __future__ import annotations
 from threading import Lock, RLock
 import time
 import uuid
-from _thread import RLock
-from threading import Lock
 from typing import Any, Callable
 
 from aihr.kernel.db_core import SQLiteKernel
@@ -143,10 +141,18 @@ class ExamService:
         blueprint = self.depot.require_blueprint(inv.job_slug)
         forensic = self.depot.get_forensic_ledger(inv.candidate_id)
         project_title = ""
+        custom_bg_q = ""
         if forensic is not None:
             project_title = str(forensic.mandatory_five_reviews.get("_primary_project_title") or "")
+            bg_align = forensic.mandatory_five_reviews.get("_background_project_alignment")
+            if isinstance(bg_align, dict):
+                custom_bg_q = str(bg_align.get("m6_custom_probe_question") or "").strip()
 
-        variant = build_variant_for_candidate(inv.candidate_id, project_title=project_title)
+        variant = build_variant_for_candidate(
+            inv.candidate_id,
+            project_title=project_title,
+            custom_bg_question=custom_bg_q,
+        )
         session_id = f"exm_{uuid.uuid4().hex[:10]}"
         started_ts = self.clock_fn()
         duration_min = int(blueprint.exam_duration_minutes or variant.duration_minutes)
@@ -392,6 +398,15 @@ class ExamService:
         pass_line = float(blueprint.thresholds.get("exam_pass", 60.0))
         passed = total >= pass_line
 
+        submitted_code_summary = {
+            k: (v or "")[:1600]
+            for k, v in sorted(
+                ((fn, content) for fn, content in files.items() if fn.endswith((".py", ".md")) and fn != "mock_tools.py"),
+                key=lambda item: (0 if item[0] == "agent_app.py" else 1 if item[0].endswith(".py") else 2, item[0]),
+            )[:6]
+        }
+        submitted_qa_summary = {str(k): str(v or "")[:600] for k, v in list((design_answers or {}).items())[:5]}
+
         env = ExamAssessmentEnvelope(
             exam_session_id=sess["exam_session_id"],
             candidate_id=inv.candidate_id,
@@ -412,6 +427,9 @@ class ExamService:
                 "design_feedback": graded.qa_feedback,
                 "design_status": graded.status,
                 "design_breakdown": graded.qa_breakdown,
+                "code_probe_targets": graded.code_probe_targets,
+                "submitted_code_summary": submitted_code_summary,
+                "submitted_qa_summary": submitted_qa_summary,
             },
             part2_design_score=part2_total,
             design_notes=graded.design_notes,
@@ -501,38 +519,6 @@ class ExamService:
         if sess is None:
             return None
         return self._format_admin_paper(sess)
-
-    def _seal_expired(self, sess: dict[str, Any]) -> ExamAssessmentEnvelope:
-        # Caller holds the candidate lock and has established that the deadline passed.
-        internal = sess["internal"]
-        bp = self.depot.require_blueprint(sess["job_slug"])
-        hits = self.depot.evaluate_hard_gates(
-            bp,
-            HardGateCheckInput(candidate_id=sess["candidate_id"], job_slug=sess["job_slug"], exam_expired=True),
-        )
-        hit_id = hits[0].rule_id if hits else "GATE_EXAM_EXPIRED"
-        env = ExamAssessmentEnvelope(
-            exam_session_id=sess["exam_session_id"],
-            candidate_id=sess["candidate_id"],
-            job_slug=sess["job_slug"],
-            cartridge_id=str(internal.get("cartridge_id", CARTRIDGE_ID)),
-            duration_minutes=int(internal.get("duration_minutes", 45)),
-            exam_status="EXPIRED",
-            exam_total_score=0.0,
-            passed=False,
-            basic_telemetry=internal["basic_telemetry"],
-            hard_gate_hit=hit_id,
-        )
-        self.store.save_session(
-            exam_session_id=env.exam_session_id,
-            candidate_id=env.candidate_id,
-            job_slug=env.job_slug,
-            exam_status="EXPIRED",
-            internal_state=internal,
-            envelope=env,
-        )
-        self.depot.publish_envelope("ExamAssessmentEnvelope", env.candidate_id, "EXPIRED", "M6", env)
-        return env
 
     def sweep_expired(self) -> list[str]:
         expired_ids: list[str] = []

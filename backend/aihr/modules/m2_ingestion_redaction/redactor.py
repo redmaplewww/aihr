@@ -16,6 +16,26 @@ _NAME_LINE_RE = re.compile(r"(?:姓\s*名|Name)\s*[:：]\s*([^\s,，;；|｜]{2,
 _GENDER_AGE_RE = re.compile(r"(?:性\s*别\s*[:：]\s*[男女]|年\s*龄\s*[:：]\s*\d{2}\s*岁?|[男女]\s*[|｜/]\s*\d{2}\s*岁|\b\d{2}\s*岁\b)")
 _TIME_SPAN_RE = re.compile(r"(?:20\d{2}[./\-年]\d{1,2}月?(?:\s*[-~至到]\s*(?:20\d{2}[./\-年]\d{1,2}月?|至今|现在))?)")
 _REPO_URL_RE = re.compile(r"https?://(?:github|gitlab|gitee)\.com/[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+", re.IGNORECASE)
+_BG_CUE_RE = re.compile(
+    r"(应届|在校|毕业|本科|硕士|博士|学历|实习|全职|兼职|独立开发|独立自研|主导|核心负责|参与|团队|人规模|内部工具|生产环境|日活|DAU|QPS|TPS|内网|金融|医疗|政企)",
+    re.IGNORECASE,
+)
+
+
+def _extract_anonymized_background_cues(redacted_text: str, *, max_cues: int = 12) -> list[str]:
+    """从已完成实名脱敏的盲评正文中提取资历阶段、经历性质与业务体量线索（零 PII）。"""
+    cues: list[str] = []
+    for raw_line in (redacted_text or "").splitlines():
+        ln = raw_line.strip().lstrip("-*•#0123456789.、 ").strip()
+        if len(ln) < 6:
+            continue
+        if _BG_CUE_RE.search(ln) or _TIME_SPAN_RE.search(ln):
+            snippet = ln[:160]
+            if snippet not in cues:
+                cues.append(snippet)
+        if len(cues) >= max_cues:
+            break
+    return cues
 
 
 def build_dual_views_and_verify_email(
@@ -67,9 +87,11 @@ def build_dual_views_and_verify_email(
         email_verified=email_verified,
         verification_reason=verify_reason,
     )
+    background_cues = _extract_anonymized_background_cues(redacted)
     blind = BlindEvalViewData(
         redacted_text=redacted,
         time_spans=time_spans,
         repo_urls=repo_urls,
+        background_cues=background_cues,
     )
     return vault, blind

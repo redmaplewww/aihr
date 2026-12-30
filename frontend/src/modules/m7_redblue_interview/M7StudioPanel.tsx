@@ -19,9 +19,12 @@ interface InterviewTurn {
 }
 
 interface PersonPortrait {
+  synthesis_mode?: string;
   facet_scores: Array<{ facet_id: string; label: string; title: string; score: number; clarity: number; observations: string[] }>;
   average_score: number;
+  contradictions?: string[];
   dev_ai_habits: { summary: string; tags: string[] };
+  self_learning_profile?: { summary: string; tags: string[] };
   personality_collab: { summary: string; attribution_style: string; challenge_stance: string; tags: string[] };
   knowledge_structure: { summary: string; fundamentals_vs_practice: string; fundamental_turns_count: number; tags: string[] };
   overall_persona_summary: string;
@@ -60,6 +63,7 @@ const INTENT_TONE: Record<string, string> = {
   "随境原理八股": "warn",
   "证据施压与拷打": "blocked",
   "开发与AI习惯侧写": "pass",
+  "自学与内驱探索": "pass",
   "性格与归因观察": "info",
   "架构定力辨伪": "warn",
 };
@@ -160,6 +164,25 @@ export function M7StudioPanel({ initialCandidateId = "" }: { initialCandidateId?
                     </div>
                   )}
                 </div>
+                {portrait.self_learning_profile && (
+                  <div className="step-row">
+                    <div className="step-head"><span>自学与内驱探索</span></div>
+                    <div className="step-detail">{portrait.self_learning_profile.summary}</div>
+                    {portrait.self_learning_profile.tags.length > 0 && (
+                      <div className="chip-row" style={{ marginTop: 6 }}>
+                        {portrait.self_learning_profile.tags.map((tg, i) => <span key={i} className="chip">{tg}</span>)}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {portrait.contradictions && portrait.contradictions.length > 0 && (
+                  <div className="step-row" style={{ borderColor: "#fecaca", background: "#fef2f2" }}>
+                    <div className="step-head"><span style={{ color: "#b91c1c" }}>前后矛盾与夸大落差</span></div>
+                    {portrait.contradictions.map((ct, i) => (
+                      <div key={i} className="step-detail" style={{ color: "#991b1b" }}>• {ct}</div>
+                    ))}
+                  </div>
+                )}
                 <div className="step-row">
                   <div className="step-head">
                     <span>性格与归因方式</span>

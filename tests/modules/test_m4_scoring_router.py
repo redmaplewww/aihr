@@ -95,3 +95,43 @@ def test_m4_tc_03_and_04_quarantine_sync_and_demos(tmp_path: Path) -> None:
     for sid in ("M4-DEMO-01", "M4-DEMO-02", "M4-DEMO-03"):
         dr = client.post(f"/api/m4/demos/{sid}")
         assert dr.status_code == 200
+
+
+def test_m4_tc_05_objective_repo_ux_anchoring_prevents_resume_brag_inflation(tmp_path: Path) -> None:
+    from aihr.kernel.envelopes import AgentOpsCheckResult, DockerBlindUxReport, OriginalityTier, OssUpstreamDiff, RepoAuditItem
+
+    app = create_app(AIHRSettings(db_path=tmp_path / "m4_obj.sqlite3", token_secret="sec_m4"))
+    bp = app.state.depot.require_blueprint("ai-agent-engineer")
+    resume_txt = "本项目交互体验极佳、零配置开箱即用，是我独立编写的核心原创框架。"
+    forensic = ForensicLedgerEnvelope(
+        candidate_id="c_obj",
+        job_slug=bp.slug,
+        mandatory_five_reviews={
+            "_dimension_assessments": [
+                {"dim_id": "dim_repo_originality", "raw_level": 3, "evidence_quote": "独立编写的核心原创框架"},
+                {"dim_id": "dim_product_ux", "raw_level": 3, "evidence_quote": "交互体验极佳、零配置开箱即用"},
+                {"dim_id": "dim_agent_ops", "raw_level": 3, "evidence_quote": "零配置开箱即用"},
+            ]
+        },
+        repo_audits=[
+            RepoAuditItem(
+                repo_url="https://github.com/u/forked",
+                originality_tier=OriginalityTier.OSS_COSMETIC_FORK,
+                oss_upstream_diff=OssUpstreamDiff(upstream_repo="https://github.com/up/repo", net_changed_files=1),
+                agentops_tier_and_checks=AgentOpsCheckResult(
+                    tier="T1",
+                    triggered_checks=[{"check_id": "OPS-01", "title": "零明文密钥", "passed": False, "detail": "检出 sk- 明文"}],
+                    score=40.0,
+                ),
+                docker_blind_ux_report=DockerBlindUxReport(boot_status="SKIPPED_NO_REPO"),
+            )
+        ],
+    )
+    dims = build_verified_dimension_scores(bp, forensic, resume_txt)
+    by_id = {d.dim_id: d for d in dims}
+    # 1. 套壳 Fork 严禁拿 3 档原创度
+    assert by_id["dim_repo_originality"].effective_level == 1
+    # 2. Docker 未实际运行时 dim_product_ux 必须标 is_missing=True，严禁拿简历自吹文字顶替盲盒体验分
+    assert by_id["dim_product_ux"].is_missing is True
+    # 3. 检出明文密钥硬编码时 dim_agent_ops 强制压为 0 档
+    assert by_id["dim_agent_ops"].effective_level == 0

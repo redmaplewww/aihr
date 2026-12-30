@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from aihr.kernel.envelopes import AntiCheatEvent
+from aihr.kernel.llm_gateway import LLMTransientError
 
 from .demo_cases import M7_DEMO_CATALOG, run_m7_demo
 from .playbooks import list_playbooks
@@ -39,7 +40,10 @@ def build_m7_router(service: InterviewService) -> APIRouter:
 
     @router.post("/sessions/{token}/start")
     def start_session(token: str):
-        return service.start_session(token)
+        try:
+            return service.start_session(token)
+        except LLMTransientError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @router.get("/sessions/{token}")
     def get_session(token: str):
@@ -50,7 +54,10 @@ def build_m7_router(service: InterviewService) -> APIRouter:
 
     @router.post("/sessions/{token}/turn")
     def submit_turn(token: str, req: InterviewTurnRequest):
-        return service.submit_turn(token, req.answer)
+        try:
+            return service.submit_turn(token, req.answer)
+        except LLMTransientError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @router.post("/sessions/{token}/anti-cheat-event")
     def report_anti_cheat(token: str, event: AntiCheatEvent):
@@ -59,7 +66,10 @@ def build_m7_router(service: InterviewService) -> APIRouter:
     @router.post("/sessions/{token}/finish")
     def finish_session(token: str):
         # 硬红线：禁止 0 轮提前交白卷，且候选人端仅返回脱敏公共视图（严禁泄露 person_portrait、分值与内部 flags）
-        service.finish_session(token, require_min_turns=1)
+        try:
+            service.finish_session(token, require_min_turns=1)
+        except LLMTransientError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         view = service.get_session(token)
         assert view is not None
         return view

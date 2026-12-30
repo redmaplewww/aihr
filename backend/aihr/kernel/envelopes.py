@@ -129,6 +129,7 @@ class BlindEvalViewData(BaseModel):
     redacted_text: str
     time_spans: list[str] = Field(default_factory=list)
     repo_urls: list[str] = Field(default_factory=list)
+    background_cues: list[str] = Field(default_factory=list)
 
 
 class ShadowBacktestResult(BaseModel):
@@ -175,6 +176,7 @@ class RepoAuditItem(BaseModel):
     oss_upstream_diff: OssUpstreamDiff | None = None
     agentops_tier_and_checks: AgentOpsCheckResult | None = None
     docker_blind_ux_report: DockerBlindUxReport | None = None
+    git_forensics: dict[str, Any] = Field(default_factory=dict)
 
 
 class DimensionScore(BaseModel):

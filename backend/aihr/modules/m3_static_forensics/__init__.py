@@ -29,7 +29,15 @@ def mount_m3(
         base_url=cfg.llm_base_url,
         model=cfg.llm_model,
     )
-    service = ForensicsService(kernel, depot, handoff_bus, gateway)
+    service = ForensicsService(
+        kernel,
+        depot,
+        handoff_bus,
+        gateway,
+        repo_mirror_root=cfg.repo_mirror_root,
+        enable_remote_git_clone=cfg.enable_remote_git_clone,
+        auto_docker_build=cfg.auto_docker_build,
+    )
     handoff_bus.subscribe(HandoffEventType.RESUME_PARSED, "M3", service.on_resume_parsed)
     app.state.m3_service = service
     app.include_router(build_m3_router(service))

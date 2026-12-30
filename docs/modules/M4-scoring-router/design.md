@@ -26,8 +26,9 @@
 
 ## 2. 核心架构机制设计
 
-### M4-DES-01：行为锚定取证与“无原文真引证自动降档”铁律
-- 延续严格防幻觉护栏：对任何基于简历内容给出的高档评估（`raw_level >= 2`），运行时必须在 `M2 blind_eval_view.redacted_text` 逐字核验 `evidence_quote`；未命中或为空一律强制压回 `effective_level = 1, downgraded = True`。
+### M4-DES-01：行为锚定取证、“无原文真引证自动降档”与客观实测证据硬锚定
+- 对简历声称类维度（`dim_system_design`、`dim_llm_forensics`、`dim_growth_signal` 及无仓时的 `dim_agent_ops`），高档评估（`raw_level >= 2`）必须在 `M2 blind_eval_view.redacted_text` 逐字核验 `evidence_quote`；未命中一律压回 `effective_level = 1, downgraded = True`。
+- 对仓库与实测维度（`dim_repo_originality`、`dim_agent_ops`、`dim_product_ux`），由 `M3` 客观审计结果硬锚定：套壳 `OSS_COSMETIC_FORK` 原创维封顶 `<= 1` 档；检出明文密钥时 `dim_agent_ops` 压为 `0` 档；容器未实际运行时 `dim_product_ux` 标 `is_missing=True`（杜绝简历自吹文字冒充盲盒体验分）；叠加 Git 突击搬运与背景错位置信度修正。
 
 ### M4-DES-02：六维融合评分模型与三大防单点失衡数学护栏
 1. **默认六大评估维度（总和 `100%`）**：

@@ -1,8 +1,8 @@
-<!-- anchorline-source-sha256: adb5ca327b209a4799de9899cfee2f814110793007b633ebd43a727fab608fe9 -->
-<!-- anchorline-doc-sha256: b4cc660dd057bb9633e9e7289d5992a1a99a1013c35e13e40e1975baf94f57bf -->
+<!-- anchorline-source-sha256: 9ba089caac8521a41db29e270174f6b6520cf61452d3cbd865da7edabada66d8 -->
+<!-- anchorline-doc-sha256: 3c73642076cb89310a22a621fd23651dd34559c0257d5f0233e6b9813a18a2c1 -->
 # 00 · 最高基线宪章与开发路线 (Supreme Baseline)
 
-> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.9) ｜ **Revision**：`r53` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
+> **所属项目**：AIHR 模块化智能招聘攻防系统 ｜ **基线状态**：已锁定 (v2.10) ｜ **Revision**：`r55` ｜ **同源渲染**：由 `.anchorline/baseline.json` 自动生成，严禁手改本文档
 
 
 ## 1. 北极星定位与开发主线
@@ -16,15 +16,15 @@
 
 ## 2. 当前修改焦点与下一步航向
 
-- **当前认领节点**：`PRD-002, PRD-004, PRD-005, FN-002, FN-006, FN-007, FN-008, FN-009, CD-002, CD-006, CD-007, CD-008, CD-009`
-- **当前修改内容说明**：全量修复 15 项代码审计缺陷（M6 沙箱防伪造/超时锁/并发锁/ZIP炸弹/LLM容错、M7 /finish防泄露与幂等/防作弊时区500、M2公网单文件与邮箱强校验、前端刷新恢复与422解析）并同步129
-- **允许触碰的代码范围**：`.gitignore, .mcp.json, AGENTS.md, README.md, backend/aihr/__init__.py, backend/aihr/app.py, backend/aihr/config.py, backend/aihr/kernel/**, backend/aihr/modules/__init__.py, backend/aihr/modules/m0_studio/**, backend/aihr/modules/m1_blueprint_gates/**, backend/aihr/modules/m2_ingestion_redaction/**, backend/aihr/modules/m3_static_forensics/**, backend/aihr/modules/m5_outbox_gate/**, backend/aihr/modules/m6_adversarial_exam/**, backend/aihr/modules/m7_redblue_interview/**, backend/aihr/modules/m8_executive_dossier/**, backend/aihr/modules/m9_knowledge_hub/**, docs/0*.md, docs/modules/M0-kernel-studio/**, docs/modules/M1-blueprint-gates/**, docs/modules/M2-ingestion-redaction/**, docs/modules/M3-static-forensics/**, docs/modules/M5-outbox-gate/**, docs/modules/M6-adversarial-exam/**, docs/modules/M7-redblue-interview/**, docs/modules/M8-executive-dossier/**, docs/modules/M9-knowledge-hub/**, frontend/index.html, frontend/package.json, frontend/src/App.tsx, frontend/src/kernel/**, frontend/src/main.tsx, frontend/src/modules/m1_blueprint_gates/**, frontend/src/modules/m2_ingestion_redaction/**, frontend/src/modules/m3_static_forensics/**, frontend/src/modules/m5_outbox_gate/**, frontend/src/modules/m6_adversarial_exam/**, frontend/src/modules/m7_redblue_interview/**, frontend/src/modules/m8_executive_dossier/**, frontend/src/modules/m9_knowledge_hub/**, frontend/tsconfig.json, frontend/vite.config.mjs, pyproject.toml, run_server.py, scripts/setup_anchorline.py, tests/conftest.py, tests/modules/test_m0_kernel_studio.py, tests/modules/test_m1_blueprint_gates.py, tests/modules/test_m2_ingestion_redaction.py, tests/modules/test_m3_static_forensics.py, tests/modules/test_m5_outbox_gate.py, tests/modules/test_m6_adversarial_exam.py, tests/modules/test_m7_redblue_interview.py, tests/modules/test_m8_executive_dossier.py, tests/modules/test_m9_knowledge_hub.py`
-- **受牵连耦合面**：产品 `PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007` ｜ 功能 `FN-000, FN-001, FN-002, FN-003, FN-005, FN-006, FN-007, FN-008, FN-009` ｜ 工作流 `WF-001, WF-002, WF-003, WF-004` ｜ 提示词 `PRM-001, PRM-002, PRM-003, PRM-004`
+- **当前认领节点**：`PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007, FN-002, FN-003, FN-004, FN-006, FN-007, FN-008, FN-009, CD-000, CD-002, CD-003, CD-004, CD-006, CD-007, CD-008, CD-009`
+- **当前修改内容说明**：补齐项目评分与取证系统：M9 开源目录树指纹扩容、M3 自动浅克隆+零PII git log 演进取证+非Fork强行上游Diff+LLM原创度回写+项目×背景五维对齐审查、M4 实测分硬锚定、M6/M7/M8 背景与代码跨关对质及隔离无上下文真LLM攻防验收
+- **允许触碰的代码范围**：`.gitignore, .mcp.json, AGENTS.md, README.md, backend/aihr/__init__.py, backend/aihr/app.py, backend/aihr/config.py, backend/aihr/kernel/**, backend/aihr/modules/__init__.py, backend/aihr/modules/m0_studio/**, backend/aihr/modules/m10_evolution_observer/**, backend/aihr/modules/m1_blueprint_gates/**, backend/aihr/modules/m2_ingestion_redaction/**, backend/aihr/modules/m3_static_forensics/**, backend/aihr/modules/m4_scoring_router/**, backend/aihr/modules/m5_outbox_gate/**, backend/aihr/modules/m6_adversarial_exam/**, backend/aihr/modules/m7_redblue_interview/**, backend/aihr/modules/m8_executive_dossier/**, backend/aihr/modules/m9_knowledge_hub/**, docs/0*.md, docs/modules/M0-kernel-studio/**, docs/modules/M1-blueprint-gates/**, docs/modules/M10-evolution-observer/**, docs/modules/M2-ingestion-redaction/**, docs/modules/M3-static-forensics/**, docs/modules/M4-scoring-router/**, docs/modules/M5-outbox-gate/**, docs/modules/M6-adversarial-exam/**, docs/modules/M7-redblue-interview/**, docs/modules/M8-executive-dossier/**, docs/modules/M9-knowledge-hub/**, frontend/index.html, frontend/package.json, frontend/src/App.tsx, frontend/src/kernel/**, frontend/src/main.tsx, frontend/src/modules/m10_evolution_observer/**, frontend/src/modules/m1_blueprint_gates/**, frontend/src/modules/m2_ingestion_redaction/**, frontend/src/modules/m3_static_forensics/**, frontend/src/modules/m4_scoring_router/**, frontend/src/modules/m5_outbox_gate/**, frontend/src/modules/m6_adversarial_exam/**, frontend/src/modules/m7_redblue_interview/**, frontend/src/modules/m8_executive_dossier/**, frontend/src/modules/m9_knowledge_hub/**, frontend/tsconfig.json, frontend/vite.config.mjs, pyproject.toml, run_server.py, scripts/setup_anchorline.py, tests/conftest.py, tests/modules/test_m0_kernel_studio.py, tests/modules/test_m10_evolution_observer.py, tests/modules/test_m1_blueprint_gates.py, tests/modules/test_m2_ingestion_redaction.py, tests/modules/test_m3_static_forensics.py, tests/modules/test_m4_scoring_router.py, tests/modules/test_m5_outbox_gate.py, tests/modules/test_m6_adversarial_exam.py, tests/modules/test_m7_redblue_interview.py, tests/modules/test_m8_executive_dossier.py, tests/modules/test_m9_knowledge_hub.py`
+- **受牵连耦合面**：产品 `PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-006, PRD-007` ｜ 功能 `FN-000, FN-001, FN-002, FN-003, FN-004, FN-005, FN-006, FN-007, FN-008, FN-009, FN-010` ｜ 工作流 `WF-001, WF-002, WF-003, WF-004` ｜ 提示词 `PRM-001, PRM-002, PRM-003, PRM-004`
 - **下一步推进方向**：
-  1. 新增 M6/M7/M8 管理端阅卷、聊天记录与元能力后端接口并升级种子数据
-  1. 在 frontend/src/kernel/ 构建 EnterpriseCharts.tsx 与 ModuleDemoDrawer.tsx
-  1. 重构企业级左侧边栏布局与 M0..M10 全量图表化面板（M6 试卷批改、M7 聊天记录）
-  1. 补齐测试、构建前端、重启 aispot-ds 服务验真并打标签 enterprise-ui-charts-verified
+  1. 修订并定锁 PRM-003 提示词契约
+  1. 实现 M9/M3/M4/M6/M7/M8 补齐与前端 M3 展示同步
+  1. 补齐确定性单元测试并跑通全量回归
+  1. 搭建 scratch 隔离沙场启动子代理真 LLM 攻防与独立子代理审计
 - **拓扑就绪推荐节点**：`PRD-002` 配置岗位要求、收集简历并隐去个人隐私
 
 ## 3. 严禁漂移红线与非目标边界 (`BND-*`)

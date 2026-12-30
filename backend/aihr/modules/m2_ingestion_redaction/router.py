@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from aihr.kernel.envelopes import HandoffEventType
 from aihr.kernel.security import sign_purpose_token, verify_purpose_token
@@ -158,7 +159,8 @@ def build_m2_router(service: IngestionService) -> APIRouter:
         if len(raw) > MAX_IMPORT_BYTES:
             raise HTTPException(status_code=413, detail="上传文件超过 50MB 大小限制")
         try:
-            return service.ingest_upload(
+            return await run_in_threadpool(
+                service.ingest_upload,
                 job_slug,
                 file.filename or "resume.zip",
                 raw,

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ipaddress
+from pathlib import Path
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -137,3 +138,61 @@ class HardenedDockerRunner:
                 container_cmd=cmd,
                 stderr_excerpt=str(exc),
             )
+
+    def build_and_run_repo_probe(
+        self,
+        repo_dir: Path,
+        *,
+        image_tag: str,
+        container_name: str,
+        build_timeout_seconds: int = 120,
+    ) -> DockerRunResult:
+        """从候选人仓库 Dockerfile 自动构建临时镜像并在无网加固容器中启动黑盒探针，结束后强制销毁镜像。"""
+        if not repo_dir.is_dir() or not (repo_dir / "Dockerfile").is_file():
+            return DockerRunResult(
+                boot_status="SKIPPED_NO_REPO",
+                container_cmd=[],
+                stdout_excerpt="仓库未提供 Dockerfile，跳过容器构建",
+            )
+        if shutil.which("docker") is None:
+            return DockerRunResult(
+                boot_status="DOCKER_UNAVAILABLE",
+                container_cmd=[],
+                stderr_excerpt="宿主机未检测到 docker 可执行文件",
+            )
+        build_cmd = ["docker", "build", "-q", "-t", image_tag, str(repo_dir)]
+        try:
+            b_proc = subprocess.run(
+                build_cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=min(build_timeout_seconds, DEFAULT_TIMEOUT_SECONDS),
+            )
+            if b_proc.returncode != 0:
+                return DockerRunResult(
+                    boot_status="BUILD_FAILED",
+                    container_cmd=build_cmd,
+                    stdout_excerpt=(b_proc.stdout or "")[:800],
+                    stderr_excerpt=(b_proc.stderr or "")[:1200],
+                )
+            return self.run_probe(
+                image=image_tag,
+                container_name=container_name,
+                network_mode="none",
+            )
+        except subprocess.TimeoutExpired:
+            return DockerRunResult(
+                boot_status="BUILD_FAILED",
+                container_cmd=build_cmd,
+                stderr_excerpt="Docker 镜像构建超时，已中止",
+            )
+        except OSError as exc:
+            return DockerRunResult(
+                boot_status="BOOT_ERROR",
+                container_cmd=build_cmd,
+                stderr_excerpt=str(exc),
+            )
+        finally:
+            subprocess.run(["docker", "rmi", "-f", image_tag], capture_output=True, timeout=15)

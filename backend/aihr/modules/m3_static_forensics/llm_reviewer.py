@@ -1,4 +1,4 @@
-# TRACE: M3-FN-01 / M3-FN-02 / M3-DES-01 / M3-DES-02 / M3-IMPL-01 / M3-IMPL-02 -> docs/modules/M3-static-forensics/functional.md
+# TRACE: M3-FN-01 / M3-FN-02 / M3-FN-04 / M3-DES-01..04 / M3-IMPL-01..04 -> docs/modules/M3-static-forensics/functional.md
 """M3 全量 LLM 深度审查器（严格遵循 BND-005：严禁编写任何正则/关键词打分 fallback）。"""
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ class LlmReviewOutput:
     quarantine_reason: str = ""
     raw_prompt_used: str = ""
     mandatory_five_reviews: dict[str, Any] | None = None
+    background_project_alignment: dict[str, Any] | None = None
+    repo_verdicts: list[dict[str, Any]] | None = None
     open_ended_insights: list[dict[str, Any]] | None = None
     kb_verdict: str = "UNKNOWN"
     dimension_assessments: list[dict[str, Any]] | None = None
@@ -27,7 +29,7 @@ class LlmReviewOutput:
 
 
 class FullLlmForensicReviewer:
-    """100% 由 LLM 执行必查五项深度审查与开放洞察；故障一律诚实停驻 QUARANTINE_RETRY。"""
+    """100% 由 LLM 执行必查五项、背景五维对齐、逐仓原创裁定与开放洞察；故障一律诚实停驻 QUARANTINE_RETRY。"""
 
     def __init__(self, gateway: OpenAICompatibleGateway) -> None:
         self.gateway = gateway
@@ -41,6 +43,7 @@ class FullLlmForensicReviewer:
         kb_context: dict[str, Any],
         repo_evidence: list[dict[str, Any]],
         evolution_rules: list[EvolutionRuleEnvelope],
+        background_cues: list[str] | None = None,
     ) -> LlmReviewOutput:
         user_prompt = build_forensics_user_prompt(
             blueprint=blueprint,
@@ -49,6 +52,7 @@ class FullLlmForensicReviewer:
             kb_context=kb_context,
             repo_evidence=repo_evidence,
             evolution_rules=evolution_rules,
+            background_cues=background_cues,
         )
         # BND-005 硬红线：任何 LLM 故障或未配置密钥一律停驻重试，绝不静默降级为正则假审查！
         try:
@@ -68,12 +72,24 @@ class FullLlmForensicReviewer:
                 raw_prompt_used=user_prompt,
             )
 
+        bg_align = payload.get("background_project_alignment")
+        if not isinstance(bg_align, dict):
+            bg_align = {}
+
+        raw_repo_verdicts = payload.get("repo_verdicts")
+        repo_verdicts = [v for v in raw_repo_verdicts if isinstance(v, dict)] if isinstance(raw_repo_verdicts, list) else []
+
         return LlmReviewOutput(
             status="OK",
             raw_prompt_used=user_prompt,
             mandatory_five_reviews=five,
+            background_project_alignment=bg_align,
+            repo_verdicts=repo_verdicts,
             open_ended_insights=list(payload.get("open_ended_insights") or []),
-            kb_verdict=str(payload.get("kb_verdict") or five.get("template_and_similarity", {}).get("label", "COMMON_STACK_ORIGINAL")),
+            kb_verdict=str(
+                payload.get("kb_verdict")
+                or five.get("template_and_similarity", {}).get("label", "COMMON_STACK_ORIGINAL")
+            ),
             dimension_assessments=list(payload.get("dimension_assessments") or []),
             initial_hypotheses=list(payload.get("initial_hypotheses") or []),
             observation_candidates=list(payload.get("observation_candidates") or []),

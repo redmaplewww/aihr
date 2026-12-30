@@ -5,8 +5,8 @@
     "project_name": "AIHR 模块化智能招聘攻防系统",
     "one_liner": "十一模块内部独立、前后统一经 M0 交接：含 M3 全量 LLM 深度查假与 Docker 盲盒用户测试、M9 招聘全景知识库、M10 经验自进化、M4 六维防失衡评分、M6 18 分钟轻量笔试与 M7 七层追问防作弊面试。",
     "vision": "构建内部工作逻辑高度独立、跨模块通过 M0 交接仓与三大只读端口显式耦合、越筛越准的全链路 AI 招聘核验系统：M3 全量 LLM 深度审查与盲盒真实用户实测为核心，M9 知识库沉淀标杆与开源指纹，M10 观察经验受控自进化，M4 六维防失衡，M6 18 分钟轻量友好笔试，M7 七层深挖与三位一体防作弊护栏。",
-    "revision": 53,
-    "baseline_version": "v2.9",
+    "revision": 55,
+    "baseline_version": "v2.10",
     "sandbox_whitelist": [
       "scratch/**",
       "playground/**",
@@ -17,15 +17,15 @@
     ],
     "baseline_lock": {
       "locked": true,
-      "locked_version": "v2.9",
+      "locked_version": "v2.10",
       "locked_at": "2026-12-25T18:15:09+00:00",
       "locked_by": "project-owner",
-      "constitution_sha256": "64dc1b18204bc76dc30d9a8be9ea575c9263a7cc8bac199150f30a8599719188",
+      "constitution_sha256": "7f419e6af195a659106a5c866f4481b1a1002fa45113d2762af04475adb5eda2",
       "unlock_policy": "amendment_required",
       "fingerprint_version": 2
     },
     "created_at": "2026-12-25T18:09:18+00:00",
-    "updated_at": "2026-12-28T08:23:16+00:00"
+    "updated_at": "2026-12-30T11:56:41+00:00"
   },
   "boundaries": [
     {
@@ -2891,7 +2891,7 @@
           "scenario": "审查看似精美实则逻辑拼凑或包含小众硬核亮点的简历时"
         }
       ],
-      "canonical_text": "你是 M3 简历深度审查与自由洞察官（LlmForensicReviewer）。必须基于语义理解与真实工程经验独立完成审查：1. 完整覆盖必查五项（业绩指标与因果逻辑、工程亲历感与取舍伤疤、时间线与技术演进自洽、结合 M9 召回材料的雷同性质与优质标杆含金量、代码仓原创/开源 git diff 与盲盒 Docker 产品实测表现）；2. 必查五项只是最低底线，绝不限制你的思考范围：请在 open_ended_insights[] 自由记录任何非常规破绽或隐性工程闪光点；3. 参考注入的 M10 已批准团队补充经验规则，如发现值得沉淀的新型规律请写入 observation_candidates[] 上报 M10；4. 对个人真实自研项目（哪怕是简易 toy 小工具）给予积极原创肯定，对仅换皮的开源 fork 依据净 git diff 客观降权；5. 每条结论必附原文引号或上游证据位置，严禁无依据臆测。",
+      "canonical_text": "你是 M3 简历深度审查与自由洞察官（LlmForensicReviewer）。必须基于语义理解与真实工程经验独立完成审查：1. 完整覆盖必查五项（业绩指标与因果逻辑、工程亲历感与取舍伤疤、时间线与技术演进自洽、结合 M9 召回材料的雷同性质与优质标杆含金量、代码仓原创/开源 git diff/零PII git log 演进与盲盒 Docker 产品实测表现）；2. 执行项目×脱敏背景五维交叉对齐（background_project_alignment：资历阶段与架构拍板权自洽、业务土壤基建与技术指标匹配、简历周期与技术发布及 Git 活跃日历三维闭合、技能演进连续性，输出针对性 M6 问答追问与 M7 面试对质锚点，启发式错位绝不直接硬淘汰）；3. 基于客观净 git diff 与零 PII git log 演化证据逐仓语义裁定 repo_verdicts[]（originality_tier 与 llm_contribution_assessment），对个人真实自研项目（含简易 toy 小工具）积极提权，对换皮/突击单次搬运开源库客观降权，未拉取成功的无效链接严禁冒充原创加分；4. 必查五项只是最低底线，绝不限制思考范围：在 open_ended_insights[] 自由记录非常规破绽或隐性工程闪光点，并参考 M10 演进规则将新规律写入 observation_candidates[]；5. 每条结论必附原文引号或客观取证证据，严禁正则替代或无依据臆测。",
       "design_rationale": "贯彻 BND-005 全量 LLM 深度审查铁律，给 AI 留足自由发现空间并打通 M10 自进化线索来源。",
       "id": "PRM-003",
       "input_variables": [
@@ -2912,7 +2912,7 @@
         "以缺少企业级 RBAC/多租户扣个人小工具分数"
       ],
       "original_intent": "用真 AI 理解力而非死板正则，深挖简历真伪并发现新型规律与真才实学。",
-      "output_contract": "LlmForensicReview(mandatory_five_reviews, open_ended_insights[], kb_verdict, observation_candidates[])",
+      "output_contract": "LlmForensicReview(mandatory_five_reviews, background_project_alignment, repo_verdicts[], open_ended_insights[], kb_verdict, dimension_assessments[], initial_hypotheses[], observation_candidates[])",
       "plain_detail": "全权主导 M3 简历与项目综合语义审查：兜底必查五项、放开自由洞察、消费 M10 经验并上报新线索。",
       "plain_summary": "M3 全量 LLM 深度审查官提示词（必查五项+自由洞察+上报经验）。",
       "short_label": "PRM-003 M3深度审查官",
@@ -2922,9 +2922,33 @@
         "target_path": "backend/aihr/modules/m3_static_forensics/llm_reviewer.py"
       },
       "title": "M3 全量 LLM 深度审查与自由洞察官提示词",
-      "version": 1,
-      "content_sha256": "8c1819215fdef4f25ff49731ff414a151d7f8db9fccc85c2ec2a63b185f97534",
-      "history": [],
+      "version": 2,
+      "content_sha256": "a2c77a7f086cb167ad592b7eb21733658640ca2a0b07b6c9d0e7d61e77274b61",
+      "history": [
+        {
+          "version": 1,
+          "archived_at": "2026-12-30T11:56:41+00:00",
+          "reason": "响应用户 /goal 指令补齐项目评分系统的开源痕迹语义裁定（repo_verdicts 回写，废除硬编码文件数阈值）与项目×脱敏背景五维对齐审查（background_project_alignment）",
+          "canonical_text": "你是 M3 简历深度审查与自由洞察官（LlmForensicReviewer）。必须基于语义理解与真实工程经验独立完成审查：1. 完整覆盖必查五项（业绩指标与因果逻辑、工程亲历感与取舍伤疤、时间线与技术演进自洽、结合 M9 召回材料的雷同性质与优质标杆含金量、代码仓原创/开源 git diff 与盲盒 Docker 产品实测表现）；2. 必查五项只是最低底线，绝不限制你的思考范围：请在 open_ended_insights[] 自由记录任何非常规破绽或隐性工程闪光点；3. 参考注入的 M10 已批准团队补充经验规则，如发现值得沉淀的新型规律请写入 observation_candidates[] 上报 M10；4. 对个人真实自研项目（哪怕是简易 toy 小工具）给予积极原创肯定，对仅换皮的开源 fork 依据净 git diff 客观降权；5. 每条结论必附原文引号或上游证据位置，严禁无依据臆测。",
+          "content_sha256": "8c1819215fdef4f25ff49731ff414a151d7f8db9fccc85c2ec2a63b185f97534",
+          "must_keep_invariants": [
+            "100% LLM 语义审查，严禁正则替代",
+            "必查五项覆盖且必设 open_ended_insights 与 observation_candidates 槽位",
+            "个人真实 Toy 提权、开源套壳依净 git diff 客观评价"
+          ],
+          "source_binding": {
+            "module": "M3-static-forensics",
+            "target_path": "backend/aihr/modules/m3_static_forensics/llm_reviewer.py"
+          },
+          "output_contract": "LlmForensicReview(mandatory_five_reviews, open_ended_insights[], kb_verdict, observation_candidates[])",
+          "anti_regression_cases": [
+            {
+              "forbidden_behavior": "用死板正则关键词替代语义分析，或仅局限必查五项拒绝记录自由洞察与新经验线索",
+              "scenario": "审查看似精美实则逻辑拼凑或包含小众硬核亮点的简历时"
+            }
+          ]
+        }
+      ],
       "status": "implemented"
     },
     {
@@ -2971,20 +2995,28 @@
   "current_focus": {
     "active_node_ids": [
       "PRD-002",
+      "PRD-003",
       "PRD-004",
       "PRD-005",
+      "PRD-006",
+      "PRD-007",
       "FN-002",
+      "FN-003",
+      "FN-004",
       "FN-006",
       "FN-007",
       "FN-008",
       "FN-009",
+      "CD-000",
       "CD-002",
+      "CD-003",
+      "CD-004",
       "CD-006",
       "CD-007",
       "CD-008",
       "CD-009"
     ],
-    "active_summary": "全量修复 15 项代码审计缺陷（M6 沙箱防伪造/超时锁/并发锁/ZIP炸弹/LLM容错、M7 /finish防泄露与幂等/防作弊时区500、M2公网单文件与邮箱强校验、前端刷新恢复与422解析）并同步129",
+    "active_summary": "补齐项目评分与取证系统：M9 开源目录树指纹扩容、M3 自动浅克隆+零PII git log 演进取证+非Fork强行上游Diff+LLM原创度回写+项目×背景五维对齐审查、M4 实测分硬锚定、M6/M7/M8 背景与代码跨关对质及隔离无上下文真LLM攻防验收",
     "editing_scope_paths": [
       ".gitignore",
       ".mcp.json",
@@ -2996,9 +3028,11 @@
       "backend/aihr/kernel/**",
       "backend/aihr/modules/__init__.py",
       "backend/aihr/modules/m0_studio/**",
+      "backend/aihr/modules/m10_evolution_observer/**",
       "backend/aihr/modules/m1_blueprint_gates/**",
       "backend/aihr/modules/m2_ingestion_redaction/**",
       "backend/aihr/modules/m3_static_forensics/**",
+      "backend/aihr/modules/m4_scoring_router/**",
       "backend/aihr/modules/m5_outbox_gate/**",
       "backend/aihr/modules/m6_adversarial_exam/**",
       "backend/aihr/modules/m7_redblue_interview/**",
@@ -3007,8 +3041,10 @@
       "docs/0*.md",
       "docs/modules/M0-kernel-studio/**",
       "docs/modules/M1-blueprint-gates/**",
+      "docs/modules/M10-evolution-observer/**",
       "docs/modules/M2-ingestion-redaction/**",
       "docs/modules/M3-static-forensics/**",
+      "docs/modules/M4-scoring-router/**",
       "docs/modules/M5-outbox-gate/**",
       "docs/modules/M6-adversarial-exam/**",
       "docs/modules/M7-redblue-interview/**",
@@ -3019,9 +3055,11 @@
       "frontend/src/App.tsx",
       "frontend/src/kernel/**",
       "frontend/src/main.tsx",
+      "frontend/src/modules/m10_evolution_observer/**",
       "frontend/src/modules/m1_blueprint_gates/**",
       "frontend/src/modules/m2_ingestion_redaction/**",
       "frontend/src/modules/m3_static_forensics/**",
+      "frontend/src/modules/m4_scoring_router/**",
       "frontend/src/modules/m5_outbox_gate/**",
       "frontend/src/modules/m6_adversarial_exam/**",
       "frontend/src/modules/m7_redblue_interview/**",
@@ -3034,29 +3072,31 @@
       "scripts/setup_anchorline.py",
       "tests/conftest.py",
       "tests/modules/test_m0_kernel_studio.py",
+      "tests/modules/test_m10_evolution_observer.py",
       "tests/modules/test_m1_blueprint_gates.py",
       "tests/modules/test_m2_ingestion_redaction.py",
       "tests/modules/test_m3_static_forensics.py",
+      "tests/modules/test_m4_scoring_router.py",
       "tests/modules/test_m5_outbox_gate.py",
       "tests/modules/test_m6_adversarial_exam.py",
       "tests/modules/test_m7_redblue_interview.py",
       "tests/modules/test_m8_executive_dossier.py",
       "tests/modules/test_m9_knowledge_hub.py"
     ],
-    "intent_statement": "响应用户要求打造真正可交付的企业工作台：全模块图表化、M6 试卷批改清晰可读、M7 面试聊天记录清晰可读，并落地自学能力与 AI 意识等抽象能力评估",
+    "intent_statement": "响应用户 /goal 指令：彻底补齐项目评分系统的开源痕迹抓取、自研 Git 演进核验与背景五维对应闭环，并在无上下文隔离环境完成双角色求职者子代理真 LLM 攻防与独立子代理审核",
     "next_direction": {
       "immediate_next": [
-        "新增 M6/M7/M8 管理端阅卷、聊天记录与元能力后端接口并升级种子数据",
-        "在 frontend/src/kernel/ 构建 EnterpriseCharts.tsx 与 ModuleDemoDrawer.tsx",
-        "重构企业级左侧边栏布局与 M0..M10 全量图表化面板（M6 试卷批改、M7 聊天记录）",
-        "补齐测试、构建前端、重启 aispot-ds 服务验真并打标签 enterprise-ui-charts-verified"
+        "修订并定锁 PRM-003 提示词契约",
+        "实现 M9/M3/M4/M6/M7/M8 补齐与前端 M3 展示同步",
+        "补齐确定性单元测试并跑通全量回归",
+        "搭建 scratch 隔离沙场启动子代理真 LLM 攻防与独立子代理审计"
       ],
       "recommended_node_ids": [],
       "upcoming_milestone_id": "MS-10",
       "blockers": []
     },
     "owner": "agent",
-    "updated_at": "2026-12-28T08:14:38+00:00"
+    "updated_at": "2026-12-30T11:55:50+00:00"
   },
   "pending_amendments": [],
   "evidence": [
@@ -3882,6 +3922,21 @@
       "usage_logic_impact": "PRD-004/FN-006/WF-002 切换至 ai-agent-project-challenge-v2（45分钟、支持 .zip 下载与上传），保持公共 URL 与 zero-90s-popup 纪律",
       "approved_by": "user_chat_20261227",
       "approved_at": "2026-12-27T00:22:36+00:00"
+    },
+    {
+      "id": "AMD-010",
+      "baseline_version_from": "v2.9",
+      "baseline_version_to": "v2.10",
+      "target_ids": [
+        "PRM-003"
+      ],
+      "collection": "prompts",
+      "reason": "响应用户 /goal 指令补齐项目评分系统的开源痕迹语义裁定（repo_verdicts 回写，废除硬编码文件数阈值）与项目×脱敏背景五维对齐审查（background_project_alignment）",
+      "before_summary": "PRM-003 v1",
+      "after_summary": "PRM-003 v2",
+      "usage_logic_impact": "完全向下兼容 ForensicLedgerEnvelope 现有契约，强化 M3->M4/M6/M7/M8 证据精度，不改变公开 REST 端点签名与五态防误杀路由原则",
+      "approved_by": "user-explicit",
+      "approved_at": "2026-12-30T11:56:41+00:00"
     }
   ],
   "change_audits": [

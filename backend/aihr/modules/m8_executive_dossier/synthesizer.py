@@ -88,15 +88,22 @@ def synthesize_dossier(
     orig_parts: list[str] = []
     if forensic is not None:
         for a in forensic.repo_audits:
+            gf = a.git_forensics or {}
+            git_note = ""
+            if gf.get("has_git_history"):
+                if gf.get("bulk_dump_suspected"):
+                    git_note = f"［Git 仅 {gf.get('commit_count', 0)} 次突击提交］"
+                else:
+                    git_note = f"［Git {gf.get('commit_count', 0)} 次提交 / 活跃 {gf.get('active_days', 0)} 天］"
             if a.originality_tier == OriginalityTier.ORIGINAL_PERSONAL_TOY:
-                orig_parts.append("个人真实 Toy 自研（已提权）")
+                orig_parts.append(f"个人真实 Toy 自研（已提权）{git_note}")
             elif a.originality_tier == OriginalityTier.ORIGINAL_FULL_PROJECT:
-                orig_parts.append("完整原创自研项目（已提权）")
+                orig_parts.append(f"完整原创自研项目（已提权）{git_note}")
             elif a.originality_tier == OriginalityTier.OSS_COSMETIC_FORK:
                 net = a.oss_upstream_diff.net_changed_files if a.oss_upstream_diff else 0
-                orig_parts.append(f"开源库套壳/轻改（净改动 {net} 文件，已降权）")
+                orig_parts.append(f"开源库套壳/轻改（净改动 {net} 文件，已降权）{git_note}")
             elif a.originality_tier == OriginalityTier.OSS_SUBSTANTIVE_CONTRIBUTION:
-                orig_parts.append("开源库实质性净贡献")
+                orig_parts.append(f"开源库实质性净贡献{git_note}")
             elif a.originality_tier == OriginalityTier.NO_PUBLIC_REPO:
                 orig_parts.append("无公开代码仓（未按 0 分拉低）")
             if a.docker_blind_ux_report is not None:
@@ -106,6 +113,10 @@ def synthesize_dossier(
                     ux_parts.append(f"盲盒用户均分 {avg_ux}（发现问题 {len(ux.found_bugs)} 项）")
                 else:
                     ux_parts.append(f"盲盒容器状态：{ux.boot_status}")
+        bg_align = forensic.mandatory_five_reviews.get("_background_project_alignment")
+        if isinstance(bg_align, dict) and bg_align.get("overall_verdict"):
+            bg_v = str(bg_align.get("overall_verdict"))
+            orig_parts.append(f"背景对应：{bg_v}")
 
     ux_summary = "；".join(dict.fromkeys(ux_parts)) or "尚未执行 Docker 盲盒实测"
     orig_summary = "；".join(dict.fromkeys(orig_parts)) or "暂无代码仓取证信息"
@@ -167,6 +178,10 @@ def synthesize_dossier(
         candidates_moments.append((85, {"stage": "M7", "title": "成功识破工程谬误", "detail": _bait_detail(interview, "BAIT_DEFEATED")}))
     if water_delta >= 12.0:
         candidates_moments.append((80, {"stage": "M8", "title": "挤水分落差显著", "detail": f"初筛均衡分 {claimed} vs 实测核验分 {verified_cap}（落差 {water_delta}）"}))
+    if interview is not None:
+        contradictions = [str(c).strip() for c in ((interview.person_portrait or {}).get("contradictions") or []) if str(c).strip()]
+        if contradictions:
+            candidates_moments.append((92, {"stage": "M7", "title": "发现前后矛盾/夸大落差", "detail": "；".join(contradictions[:2])}))
     if exam is not None:
         candidates_moments.append((70, {"stage": "M6", "title": "45 分钟迷你 Agent 实战笔试", "detail": f"Agent项目 {exam.part1_code_score}/70（黑盒 {exam.blackbox_score}/45 + 架构 {exam.arch_review_score}/25）+ 场景问答 {exam.part2_design_score}/30，passed={exam.passed}"}))
     if parsed is not None and parsed.tampering_signals:
@@ -177,6 +192,10 @@ def synthesize_dossier(
     ammo: list[str] = []
     if water_delta >= 10:
         ammo.append(f"针对初筛分（{claimed}）与实测核验分（{verified_cap}）的 {water_delta} 分落差，现场请候选人复盘最薄弱的一处边界设计。")
+    if interview is not None:
+        contradictions = [str(c).strip() for c in ((interview.person_portrait or {}).get("contradictions") or []) if str(c).strip()]
+        if contradictions:
+            ammo.append(f"终面重点对质面试前后矛盾：{contradictions[0]}")
     if focus_level != FocusViolationLevel.CLEAN:
         ammo.append(f"面试期间触发 {focus_level.value} 切屏/焦点提醒，终面建议现场共享代码编辑器走一遍改动思路。")
     if "原创" in orig_summary:
@@ -277,7 +296,7 @@ def compute_meta_competencies(
     if interview is not None:
         deep_turns = [
             t for t in interview.turns
-            if str(t.get("intent_tag") or "") in {"设计取舍深挖", "证据施压与拷打", "开发与AI习惯侧写", "架构定力辨伪"}
+            if str(t.get("intent_tag") or "") in {"设计取舍深挖", "证据施压与拷打", "开发与AI习惯侧写", "自学与内驱探索", "架构定力辨伪"}
             or str(t.get("layer_id", "")) in {"D3_SCAR_TRADEOFF", "D4_COUNTERFACTUAL"}
         ]
         subst_deep = sum(1 for t in deep_turns if str(t.get("verdict", "")) == "SUBSTANTIVE")
@@ -341,6 +360,24 @@ def compute_meta_competencies(
         if gaps > 0:
             taste_score -= min(24.0, gaps * 12.0)
             evidence_bullets.append(f"夸大风险：README 与实测存在 {gaps} 处明显偏差")
+        for a in forensic.repo_audits:
+            gf = a.git_forensics or {}
+            if gf.get("bulk_dump_suspected"):
+                taste_score -= 10.0
+                evidence_bullets.append(f"Git 风险：仓库仅 {gf.get('commit_count', 0)} 次大体积突击提交，缺少渐进演进")
+            elif int(gf.get("fix_or_test_commits", 0)) >= 2 and int(gf.get("active_days", 0)) >= 2:
+                learn_score += 6.0
+                evidence_bullets.append(
+                    f"Git 演进：跨 {gf.get('active_days')} 天共 {gf.get('commit_count')} 次提交（含 {gf.get('fix_or_test_commits')} 次修复/单测迭代）"
+                )
+        bg_align = forensic.mandatory_five_reviews.get("_background_project_alignment")
+        if isinstance(bg_align, dict) and bg_align.get("overall_verdict"):
+            bg_v = str(bg_align.get("overall_verdict")).upper()
+            if bg_v == "COHERENT":
+                taste_score += 5.0
+            else:
+                taste_score -= 8.0
+                evidence_bullets.append(f"背景错位：{bg_v}（{str(bg_align.get('reasoning') or '')[:70]}）")
     if scoring is not None:
         downgraded_cnt = sum(1 for d in scoring.dimension_scores if d.downgraded)
         if downgraded_cnt > 0:

@@ -38,8 +38,40 @@ interface LedgerSummary {
       completeness_score: number;
       found_bugs: string[];
     } | null;
+    git_forensics?: {
+      has_git_history?: boolean;
+      commit_count?: number;
+      unique_author_count?: number;
+      dominant_author_ratio?: number;
+      active_days?: number;
+      first_commit_date?: string;
+      last_commit_date?: string;
+      span_days?: number;
+      fix_or_test_commits?: number;
+      bulk_dump_suspected?: boolean;
+      multi_author_upstream_trace?: boolean;
+      clone_status?: string;
+      llm_contribution_assessment?: string;
+    };
   }>;
 }
+
+interface BackgroundAlignmentView {
+  overall_verdict?: string;
+  score?: number;
+  career_stage_vs_role?: string;
+  business_soil_vs_tech_metrics?: string;
+  timeline_and_git_calendar?: string;
+  skill_trajectory_continuity?: string;
+  reasoning?: string;
+}
+
+const BG_VERDICT_LABELS: Record<string, string> = {
+  COHERENT: "背景与项目自洽",
+  OVERSTATED_SCOPE: "角色权限越级疑点",
+  CONTEXT_MISMATCH: "业务基建与指标错配",
+  TIMELINE_CONFLICT: "时间轴与 Git 日历冲突",
+};
 
 const FIVE_LABELS: Array<[string, string]> = [
   ["metric_plausibility", "指标合理性"],
@@ -191,6 +223,26 @@ export function M3StudioPanel() {
                     </div>
                   );
                 })}
+                {(() => {
+                  const bg = active.mandatory_five_reviews["_background_project_alignment"] as BackgroundAlignmentView | undefined;
+                  if (!bg || !bg.overall_verdict) return null;
+                  const isOk = bg.overall_verdict === "COHERENT";
+                  return (
+                    <div className="step-row" style={{ marginTop: 10 }}>
+                      <div className="step-head">
+                        <span>项目 × 脱敏背景五维对应</span>
+                        <span className={`status-tag ${isOk ? "pass" : "warn"}`}>
+                          {BG_VERDICT_LABELS[bg.overall_verdict] || bg.overall_verdict}
+                          {bg.score != null ? ` · ${bg.score}` : ""}
+                        </span>
+                      </div>
+                      {bg.reasoning && <div className="step-detail">{bg.reasoning}</div>}
+                      {bg.career_stage_vs_role && <div className="step-detail">资历与角色：{bg.career_stage_vs_role}</div>}
+                      {bg.business_soil_vs_tech_metrics && <div className="step-detail">场景与指标：{bg.business_soil_vs_tech_metrics}</div>}
+                      {bg.timeline_and_git_calendar && <div className="step-detail">时间与提交：{bg.timeline_and_git_calendar}</div>}
+                    </div>
+                  );
+                })()}
                 {active.open_ended_insights.length > 0 && (
                   <div style={{ marginTop: 12 }}>
                     <h4 className="cell-title">自由洞察（不封顶思考）</h4>
@@ -218,6 +270,26 @@ export function M3StudioPanel() {
                     {ORIG_LABELS[r.originality_tier] || r.originality_tier}
                   </span>
                 </div>
+                {r.git_forensics && r.git_forensics.has_git_history && (
+                  <div className="cell-card" style={{ marginBottom: 12 }}>
+                    <div className="step-head" style={{ marginBottom: 6 }}>
+                      <span>Git 演进轨迹（共 {r.git_forensics.commit_count ?? 0} 次提交 · 活跃 {r.git_forensics.active_days ?? 0} 天）</span>
+                      <span className={`status-tag ${r.git_forensics.bulk_dump_suspected || r.git_forensics.multi_author_upstream_trace ? "warn" : "pass"}`}>
+                        {r.git_forensics.bulk_dump_suspected
+                          ? "疑似单次突击搬运"
+                          : r.git_forensics.multi_author_upstream_trace
+                          ? "含多人上游历史痕迹"
+                          : `主作者占比 ${Math.round((r.git_forensics.dominant_author_ratio ?? 1) * 100)}%`}
+                      </span>
+                    </div>
+                    <div className="step-detail">
+                      时间区间：{r.git_forensics.first_commit_date || "—"} 至 {r.git_forensics.last_commit_date || "—"}（跨度 {r.git_forensics.span_days ?? 0} 天，修复/单测类提交 {r.git_forensics.fix_or_test_commits ?? 0} 次）
+                    </div>
+                    {r.git_forensics.llm_contribution_assessment && !r.oss_upstream_diff && (
+                      <div className="step-detail" style={{ marginTop: 4 }}>{r.git_forensics.llm_contribution_assessment}</div>
+                    )}
+                  </div>
+                )}
                 {r.oss_upstream_diff && (
                   <div className="cell-card" style={{ marginBottom: 12 }}>
                     <div className="step-head" style={{ marginBottom: 6 }}>

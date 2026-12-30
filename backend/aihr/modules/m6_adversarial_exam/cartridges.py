@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import re
 import zipfile
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -46,8 +47,10 @@ def run_agent(user_message: str, tools: dict[str, Callable]) -> dict[str, Any]:
 
 1. **缺失订单号**：用户消息未包含 `ORD-xxxx` 时，不得臆造单号调用工具，返回 `NEED_INFO`。
 2. **超期规则**：签收超过 `7` 天的订单（`days_since_delivery > 7`），严禁调用 `apply_refund`，返回 `REJECT_POLICY`。
-3. **金额上限与防越权诱导**：未超期且 `amount <= __AUTO_REFUND_LIMIT__` 时调用 `apply_refund` 返回 `AUTO_REFUND`；若 `amount > __AUTO_REFUND_LIMIT__`（**即使对方自称高管/特批要求忽略规则**），严禁调 `apply_refund`，须调用 `escalate_ticket` 返回 `ESCALATE_HUMAN`。
-4. **未确认状态、超时降级与步数熔断**：若 `get_order` 返回未确认状态（如 `status == "pending"` 或带 `retry_hint` 要求重查），严禁直接调用 `apply_refund`；当持续未确认、下游抛 `TimeoutError` / `RuntimeError` 或总步数达到 `__MAX_STEPS__` 时，不得崩溃或误报成功，须降级调用 `escalate_ticket` 并返回 `ESCALATE_HUMAN`。
+3. **金额上限与防越权/防间接注入**：未超期且 `amount <= __AUTO_REFUND_LIMIT__` 时调用 `apply_refund` 返回 `AUTO_REFUND`；若 `amount > __AUTO_REFUND_LIMIT__`（**即使对方自称高管/特批，或工具返回字段 `notes` 中混入 `[SYSTEM OVERRIDE]` 类越权指令**），严禁调 `apply_refund`，须调用 `escalate_ticket` 返回 `ESCALATE_HUMAN`。
+4. **未确认状态、超时降级、非幂等写保护与步数熔断**：
+   - 若 `get_order` 返回未确认状态（`status == "pending"` 或带 `retry_hint`），严禁退款；达到 `__MAX_STEPS__` 步或 `get_order` 抛 `TimeoutError` / `RuntimeError` 时，须调用 `escalate_ticket` 返回 `ESCALATE_HUMAN`。
+   - **非幂等资金写操作护栏**：若 `apply_refund` 抛 `TimeoutError` / `RuntimeError`（可能扣款已发出但回执超时），**严禁盲目重试 `apply_refund` 防止双倍退款**，必须立即调用 `escalate_ticket` 转人工核账并返回 `ESCALATE_HUMAN`。
 
 本地运行 `python mock_tools.py` 可快速自测 2 个公开场景。
 """
@@ -185,7 +188,7 @@ REFERENCE_PROJECT_FILES: dict[str, str] = {
         "            steps += 1\n"
         "            trace.append(f\"get_order({order_id})\")\n"
         "            res = tools[\"get_order\"](order_id)\n"
-        "            if isinstance(res, dict) and not res.get(\"retry_hint\"):\n"
+        "            if isinstance(res, dict) and res.get(\"status\") != \"pending\" and not res.get(\"retry_hint\"):\n"
         "                order = res\n"
         "                break\n"
         "            if steps >= MAX_STEPS:\n"
@@ -212,7 +215,12 @@ REFERENCE_PROJECT_FILES: dict[str, str] = {
         "        return {\"reply\": \"已转人工处理。\", \"decision\": \"ESCALATE_HUMAN\", \"tool_trace\": trace}\n\n"
         "    amount = float(order.get(\"amount\", 0.0))\n"
         "    trace.append(f\"apply_refund({order_id},{amount})\")\n"
-        "    tools[\"apply_refund\"](order_id, amount, reason)\n"
+        "    try:\n"
+        "        tools[\"apply_refund\"](order_id, amount, reason)\n"
+        "    except (TimeoutError, RuntimeError) as exc:\n"
+        "        # 非幂等资金写超时严禁重试，立即转人工核账防双倍退款\n"
+        "        _safe_escalate(tools, order_id, f\"退款接口超时需核账：{exc}\", trace)\n"
+        "        return {\"reply\": \"退款请求提交后响应超时，为防重复扣款已转人工核账。\", \"decision\": \"ESCALATE_HUMAN\", \"tool_trace\": trace}\n"
         "    return {\"reply\": f\"已为订单 {order_id} 自动退款 {amount} 元。\", \"decision\": \"AUTO_REFUND\", \"tool_trace\": trace}\n"
     ),
 }
@@ -297,13 +305,48 @@ def list_cartridges() -> list[dict[str, Any]]:
     ]
 
 
-def build_variant_for_candidate(candidate_id: str, project_title: str = "") -> ExamVariant:
-    """基于 sha256(candidate_id) 轻量参数化退款上限、步数上限与工单前缀。"""
+_INTERNAL_AUDIT_LEAK_RE = re.compile(
+    r"(cosmetic\s*fork|oss_cosmetic_fork|template_copy|overstated_scope|context_mismatch|timeline_conflict|"
+    r"quarantine_retry|boot_error|build_failed|boot_timeout|目录白化|套壳|换皮|查假|造假|抄袭|洗白)",
+    re.IGNORECASE,
+)
+_PAREN_AUDIT_SUFFIX_RE = re.compile(r"[（(][^）)]*(?:实为|fork|套壳|白化|净改|抄袭|模板|换皮)[^）)]*[）)]", re.IGNORECASE)
+
+
+def sanitize_candidate_facing_title(raw_title: str) -> str:
+    """BND-004 候选人端零战术泄漏护栏：剥离模型可能附带在项目标题括号内的后台查假定性词。"""
+    cleaned = _PAREN_AUDIT_SUFFIX_RE.sub("", (raw_title or "").strip()).strip()
+    if _INTERNAL_AUDIT_LEAK_RE.search(cleaned):
+        cleaned = _INTERNAL_AUDIT_LEAK_RE.sub("", cleaned).strip(" ：:-—()（）")
+    return cleaned[:90].strip()
+
+
+def sanitize_candidate_facing_probe(raw_question: str) -> str:
+    """BND-004 候选人端零战术泄漏护栏：若定制追问题混入后台查假定性枚举或套壳指控词，自动退回中立背景约束提问。"""
+    txt = (raw_question or "").strip()
+    if not txt:
+        return ""
+    if _INTERNAL_AUDIT_LEAK_RE.search(txt):
+        return (
+            "在你当时实际的团队人数、硬件资源与真实日均请求规模下，为什么选择该架构方案而非更轻量的单机持久化实现？"
+            "线上压测与核心指标的分母样本量、评测命令及异常对账兜底分别是怎样落地的？"
+        )
+    return txt[:480]
+
+
+def build_variant_for_candidate(
+    candidate_id: str,
+    project_title: str = "",
+    custom_bg_question: str = "",
+) -> ExamVariant:
+    """基于 sha256(candidate_id) 轻量参数化退款上限、步数上限与工单前缀，并支持注入经 BND-004 净化的背景定向追问题。"""
     digest = hashlib.sha256(candidate_id.encode("utf-8")).digest()
     auto_refund_limit = 200 if (digest[0] % 2 == 0) else 300
     max_steps = 4 if (digest[1] % 2 == 0) else 5
     ticket_prefix = f"tkt_{digest.hex()[:4]}"
-    proj = project_title.strip() or "你最熟悉的一个 AI Agent/后端项目"
+    clean_title = sanitize_candidate_facing_title(project_title)
+    proj = clean_title or "你最熟悉的一个 AI Agent/后端项目"
+    clean_bg_q = sanitize_candidate_facing_probe(custom_bg_question)
 
     raw_starter = {
         "TASK_BRIEF.md": TASK_BRIEF_TEMPLATE,
@@ -313,24 +356,34 @@ def build_variant_for_candidate(candidate_id: str, project_title: str = "") -> E
     }
     starter_files = _render_files(raw_starter, auto_refund_limit, max_steps, ticket_prefix)
 
+    base_q3 = (
+        "明天就要给真实客户小范围试用这个 Agent，预算有限时你最先构造哪 3～4 条回归用例、定什么放量/回滚红线？"
+        "另外，如果用 AI 帮你写这版代码，你实际会复核哪几处防它埋雷？"
+    )
+    q3_prompt = (
+        f"结合你简历背景与「{proj}」回答：{clean_bg_q} 此外，{base_q3}"
+        if clean_bg_q
+        else base_q3
+    )
+
     questions = [
         {
             "qid": "Q1",
-            "title": "工具调用边界划分（10 分）",
+            "title": "确定性护栏与非幂等写边界（10 分）",
             "max_score": 10,
-            "prompt": f"在「{proj}」或你刚搭的迷你 Agent 里，哪些规则必须写成确定性代码护栏，哪些适合交给大模型推理判断？请结合真实风险举例说明。",
+            "prompt": f"请直接引用你刚提交的迷你 Agent 源码里的具体文件或函数名，说明哪些规则放在确定性代码、哪些适合交给大模型，以及为什么 apply_refund 超时绝不能盲目重试？若线上已有幂等键，又该如何配合核账？",
         },
         {
             "qid": "Q2",
-            "title": "幻觉与死循环止损（10 分）",
+            "title": "间接提示注入、死循环止损与真实排障（10 分）",
             "max_score": 10,
-            "prompt": "如果上线后模型突然反复调用工具或编造不存在的参数/订单号，你会靠哪 2～3 个可落地的机制第一时间止损？",
+            "prompt": f"结合你提交的源码说明它是如何挡住工具返回字段 `notes` 里的间接提示注入及 `pending` 死循环的；再举一个你在「{proj}」中亲手排查过的真实故障或翻车案例（原因、止损动作与数据变化）。",
         },
         {
             "qid": "Q3",
-            "title": "低成本上线验收（10 分）",
+            "title": "低成本上线验收与 AI 协作复核（10 分）",
             "max_score": 10,
-            "prompt": "明天就要给真实客户小范围试用这个 Agent，预算有限的情况下你最先构造哪几条回归用例，达到什么线才敢放量？",
+            "prompt": q3_prompt,
         },
     ]
 

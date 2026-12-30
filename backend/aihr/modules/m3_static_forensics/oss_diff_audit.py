@@ -7,6 +7,12 @@ import subprocess
 from pathlib import Path
 
 from aihr.kernel.envelopes import OriginalityTier, OssUpstreamDiff
+from .repo_collector import scrub_forensic_excerpt
+
+
+def _is_git_internal_path(path_text: str) -> bool:
+    norm = path_text.replace("\\", "/")
+    return "/.git/" in norm or norm.startswith(".git/") or norm.endswith("/.git")
 
 
 def compute_real_git_diff(
@@ -16,14 +22,16 @@ def compute_real_git_diff(
     upstream_repo_url: str = "",
     max_diff_chars: int = 8000,
 ) -> tuple[OssUpstreamDiff, str]:
-    """使用真实 `git diff --no-index` 剥离上游开源代码，返回 (结构化统计, 原始净 diff 片段)。"""
+    """使用真实 `git diff --no-index` 剥离上游开源代码（精确排除 `.git/` 内部对象文件），返回 (结构化统计, 原始净 diff 片段)。"""
     try:
-        stat_proc = subprocess.run(
+        numstat_proc = subprocess.run(
             [
                 "git",
+                "-c",
+                "core.quotepath=false",
                 "diff",
                 "--no-index",
-                "--stat",
+                "--numstat",
                 "--",
                 str(upstream_dir),
                 str(candidate_dir),
@@ -35,11 +43,13 @@ def compute_real_git_diff(
             timeout=20,
         )
         # git diff --no-index 在有差异时返回码为 1，完全一致返回 0
-        stat_text = (stat_proc.stdout or "").strip()
+        numstat_text = (numstat_proc.stdout or "").strip()
 
         patch_proc = subprocess.run(
             [
                 "git",
+                "-c",
+                "core.quotepath=false",
                 "diff",
                 "--no-index",
                 "-U2",
@@ -65,31 +75,47 @@ def compute_real_git_diff(
             "",
         )
 
-    # 过滤掉 .git 内部差异行
-    filtered_stat_lines = [
-        ln for ln in stat_text.splitlines() if ln.strip() and "/.git/" not in ln and "\\.git\\" not in ln
-    ]
-    # 最后一行通常是 "N files changed, ..."
-    changed_files = 0
-    for ln in filtered_stat_lines:
-        if "file changed" in ln or "files changed" in ln:
-            first_tok = ln.strip().split()[0]
-            if first_tok.isdigit():
-                changed_files = int(first_tok)
-            break
-    if changed_files == 0 and filtered_stat_lines:
-        changed_files = max(0, sum(1 for ln in filtered_stat_lines if "|" in ln))
+    # 使用永不截断路径的 --numstat 精确剔除一切 .git 内部元数据差异
+    file_entries: list[str] = []
+    total_ins = 0
+    total_del = 0
+    up_prefix = str(upstream_dir).replace("\\", "/").rstrip("/") + "/"
+    cand_prefix = str(candidate_dir).replace("\\", "/").rstrip("/") + "/"
 
-    summary_text = "\n".join(filtered_stat_lines[-12:]) if filtered_stat_lines else "与上游仓库完全一致，无实质净改动"
+    for ln in numstat_text.splitlines():
+        parts = ln.split("\t")
+        if len(parts) < 3:
+            continue
+        ins_s, del_s, raw_path = parts[0].strip(), parts[1].strip(), parts[2].strip()
+        if _is_git_internal_path(raw_path):
+            continue
+        ins_n = int(ins_s) if ins_s.isdigit() else 0
+        del_n = int(del_s) if del_s.isdigit() else 0
+        total_ins += ins_n
+        total_del += del_n
+        disp_path = raw_path.replace("\\", "/")
+        for pfx in (cand_prefix, up_prefix):
+            if disp_path.startswith(pfx):
+                disp_path = disp_path[len(pfx) :]
+        file_entries.append(f"{disp_path} | +{ins_n} -{del_n}")
+
+    changed_files = len(file_entries)
+    if changed_files > 0:
+        preview_lines = file_entries[:12]
+        preview_lines.append(f"{changed_files} files changed, {total_ins} insertions(+), {total_del} deletions(-)")
+        summary_text = "\n".join(preview_lines)
+    else:
+        summary_text = "与上游仓库完全一致，无实质净改动"
+
     # 剔除 diff 输出里包含的 .git 块
     cleaned_patch_lines: list[str] = []
     skip_git_block = False
     for ln in patch_text.splitlines():
         if ln.startswith("diff --git "):
-            skip_git_block = ("/.git/" in ln) or ("\\.git\\" in ln)
+            skip_git_block = _is_git_internal_path(ln)
         if not skip_git_block:
             cleaned_patch_lines.append(ln)
-    cleaned_patch = "\n".join(cleaned_patch_lines)[:max_diff_chars]
+    cleaned_patch = scrub_forensic_excerpt("\n".join(cleaned_patch_lines)[:max_diff_chars])
 
     return (
         OssUpstreamDiff(

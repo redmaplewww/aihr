@@ -14,10 +14,11 @@ from aihr.kernel.envelopes import (
     FocusViolationLevel,
     HandoffEventType,
     InterviewAssessmentEnvelope,
+    ParsedResumeEnvelope,
     utc_now_iso,
 )
 from aihr.kernel.handoff import HandoffBus
-from aihr.kernel.llm_gateway import OpenAICompatibleGateway
+from aihr.kernel.llm_gateway import LLMTransientError, OpenAICompatibleGateway
 
 from .actor import compose_interviewer_question
 from .anti_cheat import (
@@ -26,7 +27,12 @@ from .anti_cheat import (
     is_duplicate_or_stale_event,
     max_violation_level,
 )
-from .evaluator import InterviewTurnEvaluator, apply_facet_deltas, build_person_portrait
+from .evaluator import (
+    InterviewTurnEvaluator,
+    apply_facet_deltas,
+    build_person_portrait,
+    synthesize_final_person_portrait,
+)
 from .kiosk_protocol import BrowserOnlyBoundaryInfo
 from .planner import assemble_four_source_ammo, init_facet_ledger, plan_next_freeflow_move
 from .playbooks import PLAYBOOK_ID
@@ -82,11 +88,12 @@ class InterviewService:
             return self._public_view(existing)
 
         blueprint = self.depot.require_blueprint(inv.job_slug)
+        parsed = self.depot.get_latest_envelope("ParsedResumeEnvelope", inv.candidate_id, ParsedResumeEnvelope)
         forensic = self.depot.get_forensic_ledger(inv.candidate_id)
         exam = self.depot.get_exam_assessment(inv.candidate_id)
         scoring = self.depot.get_scoring_route(inv.candidate_id)
 
-        ammo = assemble_four_source_ammo(forensic, exam)
+        ammo = assemble_four_source_ammo(forensic, exam, parsed=parsed)
         base_cap = float(scoring.capability_score) if scoring is not None else 70.0
         base_auth = float(scoring.authenticity_confidence) if scoring is not None else 75.0
         facet_ledger = init_facet_ledger(base_cap, base_auth)
@@ -98,19 +105,30 @@ class InterviewService:
             last_verdict="",
         )
         llm_fn = self.gateway.chat_json if (self.gateway and self.gateway.is_configured) else None
-        q_meta = compose_interviewer_question(
-            topic=ammo["primary_topic"],
-            persona_archetype=ammo.get("persona_archetype", "GENERAL_CANDIDATE"),
-            dialogue_history=[],
-            blurry_facets=plan.blurry_facets,
-            suggested_intent=plan.suggested_intent,
-            allow_contextual_fundamental=plan.allow_contextual_fundamental,
-            unprobed_anchors=plan.unprobed_anchors,
-            selected_anchor=plan.selected_anchor,
-            follow_up_mode=plan.follow_up_mode,
-            exam_behavior_summary=ammo.get("exam_behavior_summary", ""),
-            llm_call=llm_fn,
-        )
+        try:
+            q_meta = compose_interviewer_question(
+                topic=ammo["primary_topic"],
+                persona_archetype=ammo.get("persona_archetype", "GENERAL_CANDIDATE"),
+                dialogue_history=[],
+                blurry_facets=plan.blurry_facets,
+                suggested_intent=plan.suggested_intent,
+                allow_contextual_fundamental=plan.allow_contextual_fundamental,
+                unprobed_anchors=plan.unprobed_anchors,
+                selected_anchor=plan.selected_anchor,
+                follow_up_mode=plan.follow_up_mode,
+                exam_behavior_summary=ammo.get("exam_behavior_summary", ""),
+                resume_excerpt=ammo.get("resume_excerpt", ""),
+                exam_code_excerpt=ammo.get("exam_code_excerpt", {}),
+                exam_qa_excerpt=ammo.get("exam_qa_excerpt", {}),
+                llm_call=llm_fn,
+                strict_llm=bool(llm_fn),
+            )
+        except LLMTransientError:
+            raise
+        except Exception as exc:
+            if llm_fn is not None:
+                raise LLMTransientError(f"AI 面试官生成首题暂不可用：{exc}") from exc
+            raise
         session_id = f"itv_{uuid.uuid4().hex[:10]}"
 
         state = {
@@ -127,6 +145,8 @@ class InterviewService:
             "resolved_hypotheses": [],
             "anti_cheat_events": [],
             "flags": [],
+            "initial_capability_score": base_cap,
+            "initial_authenticity_confidence": base_auth,
             "capability_score": base_cap,
             "authenticity_confidence": base_auth,
         }
@@ -181,7 +201,12 @@ class InterviewService:
             )
             new_cap = round(max(0.0, min(100.0, float(st["capability_score"]) + ev.capability_delta)), 2)
             new_auth = round(max(0.0, min(100.0, float(st["authenticity_confidence"]) + ev.auth_delta)), 2)
-            facet_ledger = apply_facet_deltas(st.get("facet_ledger") or init_facet_ledger(new_cap, new_auth), ev.facet_deltas, target_facets)
+            facet_ledger = apply_facet_deltas(
+                st.get("facet_ledger") or init_facet_ledger(new_cap, new_auth),
+                ev.facet_deltas,
+                target_facets,
+                answer_verdict=ev.answer_verdict,
+            )
 
             consec_ev = int(st.get("consecutive_evasions", 0)) + 1 if ev.answer_verdict in {"EVASIVE", "EMPTY"} else 0
             flags = list(dict.fromkeys([*st.get("flags", []), *ev.flags]))
@@ -211,6 +236,7 @@ class InterviewService:
                 turns=turns,
                 consecutive_evasions=consec_ev,
                 last_verdict=ev.answer_verdict,
+                last_intent=intent_tag,
             )
             resolved = list(st.get("resolved_hypotheses") or [])
             resolved.append(
@@ -248,19 +274,31 @@ class InterviewService:
                 return self._public_view(updated)
 
             llm_fn = self.gateway.chat_json if (self.gateway and self.gateway.is_configured) else None
-            q_meta = compose_interviewer_question(
-                topic=st["ammo"]["primary_topic"],
-                persona_archetype=st["ammo"].get("persona_archetype", "GENERAL_CANDIDATE"),
-                dialogue_history=turns,
-                blurry_facets=plan.blurry_facets,
-                suggested_intent=plan.suggested_intent,
-                allow_contextual_fundamental=plan.allow_contextual_fundamental,
-                unprobed_anchors=plan.unprobed_anchors,
-                selected_anchor=plan.selected_anchor,
-                follow_up_mode=plan.follow_up_mode,
-                exam_behavior_summary=st["ammo"].get("exam_behavior_summary", ""),
-                llm_call=llm_fn,
-            )
+            try:
+                q_meta = compose_interviewer_question(
+                    topic=st["ammo"]["primary_topic"],
+                    persona_archetype=st["ammo"].get("persona_archetype", "GENERAL_CANDIDATE"),
+                    dialogue_history=turns,
+                    blurry_facets=plan.blurry_facets,
+                    suggested_intent=plan.suggested_intent,
+                    allow_contextual_fundamental=plan.allow_contextual_fundamental,
+                    unprobed_anchors=plan.unprobed_anchors,
+                    selected_anchor=plan.selected_anchor,
+                    follow_up_mode=plan.follow_up_mode,
+                    exam_behavior_summary=st["ammo"].get("exam_behavior_summary", ""),
+                    resume_excerpt=st["ammo"].get("resume_excerpt", ""),
+                    exam_code_excerpt=st["ammo"].get("exam_code_excerpt", {}),
+                    exam_qa_excerpt=st["ammo"].get("exam_qa_excerpt", {}),
+                    last_turn_note=ev.note,
+                    llm_call=llm_fn,
+                    strict_llm=bool(llm_fn),
+                )
+            except LLMTransientError:
+                raise
+            except Exception as exc:
+                if llm_fn is not None:
+                    raise LLMTransientError(f"AI 面试官生成追问暂不可用：{exc}") from exc
+                raise
             st["current_question"] = q_meta["question"]
             st["current_intent_tag"] = q_meta["intent_tag"]
             st["current_target_facets"] = q_meta["target_facets"]
@@ -328,7 +366,7 @@ class InterviewService:
                 envelope=sess["envelope"],
             )
             if should_auto_submit and sess["interview_status"] != "COMPLETED":
-                self._finish_session_unlocked(inv)
+                self._finish_session_unlocked(inv, force_fallback_portrait=True)
             return {
                 "focus_violation_level": level.value,
                 "event_count": len(updated_events),
@@ -343,6 +381,7 @@ class InterviewService:
         *,
         emit_event: bool = True,
         require_min_turns: int = 0,
+        force_fallback_portrait: bool = False,
     ) -> InterviewAssessmentEnvelope:
         sess = self.store.find_by_candidate(inv.candidate_id)
         if sess is None:
@@ -365,11 +404,14 @@ class InterviewService:
         ev_list = [AntiCheatEvent.model_validate(e) for e in st["anti_cheat_events"]]
         evaluated_level, _, _ = evaluate_focus_violation(ev_list, bp.interview_focus_policy)
         level = max_violation_level(sess["focus_violation_level"], evaluated_level)
-        portrait = build_person_portrait(
-            st.get("facet_ledger") or init_facet_ledger(float(st.get("capability_score", 70.0)), float(st.get("authenticity_confidence", 75.0))),
-            list(st.get("turns") or []),
-            list(st.get("flags") or []),
-            level,
+        portrait = synthesize_final_person_portrait(
+            self.gateway,
+            facet_ledger=st.get("facet_ledger") or init_facet_ledger(float(st.get("capability_score", 70.0)), float(st.get("authenticity_confidence", 75.0))),
+            turns=list(st.get("turns") or []),
+            flags=list(st.get("flags") or []),
+            focus_level=level,
+            ammo=st.get("ammo"),
+            strict_llm=bool(self.gateway and self.gateway.is_configured and not force_fallback_portrait),
         )
         st["person_portrait"] = portrait
 
@@ -434,10 +476,14 @@ class InterviewService:
         final_cap = float(env.verified_capability_score) if env is not None else float(st.get("capability_score", 70.0))
         final_auth = float(env.verified_authenticity_confidence) if env is not None else float(st.get("authenticity_confidence", 75.0))
 
-        sum_cap_d = sum(float(t.get("capability_delta", 0.0)) for t in turns)
-        sum_auth_d = sum(float(t.get("auth_delta", 0.0)) for t in turns)
-        cur_cap = round(max(0.0, min(100.0, final_cap - sum_cap_d)), 2)
-        cur_auth = round(max(0.0, min(100.0, final_auth - sum_auth_d)), 2)
+        if "initial_capability_score" in st and "initial_authenticity_confidence" in st:
+            cur_cap = round(max(0.0, min(100.0, float(st["initial_capability_score"]))), 2)
+            cur_auth = round(max(0.0, min(100.0, float(st["initial_authenticity_confidence"]))), 2)
+        else:
+            sum_cap_d = sum(float(t.get("capability_delta", 0.0)) for t in turns)
+            sum_auth_d = sum(float(t.get("auth_delta", 0.0)) for t in turns)
+            cur_cap = round(max(0.0, min(100.0, final_cap - sum_cap_d)), 2)
+            cur_auth = round(max(0.0, min(100.0, final_auth - sum_auth_d)), 2)
         trajectory: list[dict[str, Any]] = [{"label": "初始", "capability": cur_cap, "authenticity": cur_auth}]
         for idx, t in enumerate(turns, start=1):
             cur_cap = round(max(0.0, min(100.0, cur_cap + float(t.get("capability_delta", 0.0)))), 2)

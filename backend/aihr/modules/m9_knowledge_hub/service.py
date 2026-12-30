@@ -84,16 +84,14 @@ class KnowledgeHubService:
                     ),
                     emit_event=False,
                 )
-        existing_fps = {fp["fp_id"] for fp in self.store.list_oss_fingerprints()}
         for fp in BUILTIN_OSS_FINGERPRINTS:
-            if fp["fp_id"] not in existing_fps:
-                self.store.save_oss_fingerprint(
-                    fp_id=str(fp["fp_id"]),
-                    upstream_repo_url=str(fp["upstream_repo_url"]),
-                    repo_name=str(fp["repo_name"]),
-                    signature_tokens=list(fp["signature_tokens"]),  # type: ignore[arg-type]
-                    key_paths=list(fp["key_paths"]),  # type: ignore[arg-type]
-                )
+            self.store.save_oss_fingerprint(
+                fp_id=str(fp["fp_id"]),
+                upstream_repo_url=str(fp["upstream_repo_url"]),
+                repo_name=str(fp["repo_name"]),
+                signature_tokens=list(fp["signature_tokens"]),  # type: ignore[arg-type]
+                key_paths=list(fp["key_paths"]),  # type: ignore[arg-type]
+            )
 
     def ingest_document(
         self,

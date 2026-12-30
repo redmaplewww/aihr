@@ -58,13 +58,15 @@
   - `COMMON_STACK_ORIGINAL`（虽然用了同样热门技术栈，但解决了不同真实问题且有独特工程细节）；
   - `EXCEEDS_BENCHMARK`（工程深度、指标可信度或设计思考达到乃至超越标杆库样本）。
 
-### M3-DES-04：GitHub/代码仓原创性鉴权 — 个人 Toy 提权 vs 开源库套壳降权 + 上游真实 `git diff`
-- **多仓库精选**：候选人附带多个仓库时，先做轻量元信息与文件树采样，挑选最具个人原创代表性的 **Top 2~3 个仓库**做深度审查与 Docker 实测；若无公开仓库，客观标 **`NO_PUBLIC_REPO`**（交 `M4` 动态重归一化，绝不重罚 0 分）。
+### M3-DES-04：GitHub/代码仓原创性鉴权 — 个人 Toy 提权 vs 开源库套壳降权 + 上游真实 `git diff` + 零 PII `git log` 演进与背景五维对齐
+- **多仓库精选与安全浅克隆**：从盲评链接精选 Top 2~3 代表仓，支持隔离镜像仓（`AIHR_REPO_MIRROR_ROOT`）与公网受控浅克隆（`--depth 50`、防 SSRF）；未能拉取核实的死链客观标 `NO_PUBLIC_REPO` 与 AgentOPS `UNVERIFIED`，严禁伪造原创加分。
+- **零 PII `git log` 演进取证**：提取提交次数、活跃天数、时间跨度、作者哈希主占比（彻底剥离姓名邮箱）、单次突击上传标记（`bulk_dump_suspected`）与多人上游历史痕迹（`multi_author_upstream_trace`）。
 - **个人真实自研项目提权**：哪怕仓库不大、形态是个简易小工具或个人 toy 项目，只要经 Git 提交演进与 LLM 研判确认是本人亲手编写、解决真实小痛点、有修 Bug/迭代痕迹，明确标为 **`ORIGINAL_PERSONAL_TOY`** 或 **`ORIGINAL_FULL_PROJECT`** 并给予正向原创提权。
-- **开源库衍生/套壳降权与上游真实 `git diff`**：
-  - 通过 GitHub fork 元信息、历史提交来源以及 `M9` 热门开源库骨架指纹库识别疑似开源衍生仓库；
-  - **强制拉取对应上游开源库基准 commit，执行真实 `git diff --stat` 与净增量代码 diff 提取，彻底剥离上游原始代码，只把候选人自己改写/新增的净 Diff 喂给 LLM 审查**；
-  - 区分 **`OSS_COSMETIC_FORK`**（仅改标题/README/换皮配置 → 显著降权）与 **`OSS_SUBSTANTIVE_CONTRIBUTION`**（有真实内核改造、新模块或复杂 Bug 修复 → 按净贡献客观打分）。
+- **开源库衍生/非 Fork 洗白搬运识别与上游真实 `git diff`**：
+  - 同时结合 GitHub fork 元信息与 `M9` 热门开源库目录树 `key_paths` / 骨架词指纹识别疑似开源衍生仓库（即便候选人删掉 `.git` 重新单次提交改名上传，也会按命中目录指纹自动拉取上游基准仓）；
+  - **强制执行真实 `git diff --no-index --stat` 与净增量代码 diff 提取，彻底剥离上游原始代码，将净 Diff 与 Git 演化统计交由 LLM 输出 `repo_verdicts[]` 回写 `originality_tier` 与 `llm_contribution_assessment`（彻底废除硬编码改动文件数拍板）**；
+- **项目 × 脱敏背景五维交叉对齐（`background_project_alignment`）**：
+  - 由 `PRM-003` 结合脱敏资历线索核对：① 资历阶段 vs 架构拍板权；② 业务土壤/行业合规 vs 技术选型与指标量级；③ 简历周期 vs 技术发布年月 vs Git 活跃日历；④ 技能演进连续性；输出定向 `m6_custom_probe_question` 与 `M7` 追问锚点（启发式错位绝不直接触发硬淘汰）。
 
 ### M3-DES-05：轻量化 `AgentOPS` 分级架构体检并入打分
 - 吸收用户本地 `agentops-awesome-list` Skill 核心原则：**先定项目档位，只查实际触发项，绝不拿企业标准羞辱个人小项目！**

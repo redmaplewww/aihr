@@ -63,6 +63,14 @@ def run_lightweight_agentops_probe(
                     pass
         total_loc = total_loc or computed_loc
 
+    if (repo_dir is None or not repo_dir.is_dir()) and file_count <= 0 and not readme_text.strip():
+        return AgentOpsCheckResult(
+            tier="UNVERIFIED",
+            triggered_checks=[],
+            readme_vs_runtime_gaps=[],
+            score=0.0,
+        )
+
     tier = classify_agentops_tier(file_count, total_loc, has_multi_service=False)
 
     # T0/T1 严格只跑 5 项轻量卫生检查（绝不包含多租户 / RBAC / A2A / Prometheus 企业级扣分）
